@@ -440,10 +440,17 @@ window.COURSE = {
   {
    "title": "8 · Storage",
    "items": [
-    "0028-volume-pv-pvc",
-    "0028b-volume-pv-pvc-thuc-hanh",
-    "0029-storageclass-va-csi",
-    "0029b-storageclass-va-csi-thuc-hanh"
+    "08-01-section-introduction",
+    "08-02-storage-in-docker",
+    "08-03-volume-driver-plugins-in-docker",
+    "08-04-container-storage-interface",
+    "08-05-volumes",
+    "08-06-persistent-volumes",
+    "08-07-persistent-volume-claims",
+    "08-08-using-pvcs-in-pods",
+    "08-09-lab-persistent-volumes-and-claims",
+    "08-10-storage-class",
+    "08-11-lab-storage-class"
    ]
   },
   {
@@ -3627,193 +3634,238 @@ window.COURSE = {
    },
    "md": "# Operator\n\nOperator là CRD cộng với controller, đóng gói kiến thức vận hành một ứng dụng cụ thể (cài, nâng cấp, sao lưu một database). Bạn cài operator một lần, rồi chỉ khai custom resource.\n\n**Từ đã biết:** CRD, custom controller ([7.30](07-30-custom-resource-definition.md), [7.32](07-32-custom-controllers.md)). **Từ mới:** operator, Operator Lifecycle Manager (OLM), OperatorHub. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** nhận ra một operator trên cluster và đọc được nó cài những CRD nào.\n\n## 1. Operator gồm gì\n\n\"Operators are software extensions to Kubernetes that make use of custom resources to manage applications and their components\" ([Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)). Một operator thường cài: các CRD, một Deployment chạy controller, ServiceAccount và RBAC cho nó.\n\n## 2. Cài thế nào\n\n- Helm chart của nhà cung cấp, hoặc `kubectl apply -f` manifest phát hành. Phần 12 cài cert-manager theo cách này.\n- Operator Lifecycle Manager (OLM): một operator để cài và nâng cấp các operator khác; danh mục ở OperatorHub.io ([OLM](https://github.com/operator-framework/operator-lifecycle-manager)).\n\n## Thử trên cluster\n\n```\nkubectl get crd | grep gateway       # CRD Gateway API do cloud-provider-kind cài (bài 1.1)\nkubectl api-resources --api-group=gateway.networking.k8s.io\n```\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)** (8 phút).\n\n"
   },
-  "0028-volume-pv-pvc": {
-   "id": "0028-volume-pv-pvc",
+  "08-01-section-introduction": {
+   "id": "08-01-section-introduction",
    "kind": "lesson",
-   "num": "0028",
-   "title": "28 · Volume, PersistentVolume, PersistentVolumeClaim",
-   "src": "lessons/0028-volume-pv-pvc.md",
-   "html": "lessons/0028-volume-pv-pvc.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "PV 1Gi RWO class manual, PVC xin 500Mi RWO class manual. Kết quả?",
-      "options": [
-       "Pending, vì dung lượng không bằng nhau",
-       "Bound, PVC nhận cả 1Gi",
-       "Bound, PV bị cắt còn 500Mi",
-       "Pending, phải ghi volumeName vào PVC"
-      ],
-      "answer": 1,
-      "why": "PV được lớn hơn yêu cầu; PVC nhận dung lượng của PV. Lab 28b: CAPACITY 1Gi."
-     },
-     {
-      "q": "PV Retain, xoá PVC. PV và dữ liệu ra sao?",
-      "options": [
-       "PV xoá, dữ liệu xoá theo",
-       "PV về Available, PVC khác bind được ngay",
-       "PV bị xoá nhưng dữ liệu trên node còn",
-       "PV thành Released, dữ liệu còn nguyên"
-      ],
-      "answer": 3,
-      "why": "Retain giữ PV ở Released kèm claimRef cũ; muốn dùng lại phải xoá claimRef."
-     },
-     {
-      "q": "PVC xin ReadWriteMany, chỉ có PV ReadWriteOnce cùng class. Kết quả?",
-      "options": [
-       "Pending, vì PV thiếu access mode",
-       "Bound, nhưng chỉ ghi được từ một node",
-       "Bound, access mode chỉ là gợi ý",
-       "Lỗi ngay khi tạo PVC"
-      ],
-      "answer": 0,
-      "why": "PV phải có đủ access mode mà PVC xin. Lab 28b: claim-rwx Pending."
-     }
-    ]
-   },
-   "md": "# Volume, PersistentVolume, PersistentVolumeClaim\n\nFile ghi trong container mất khi container mất. Volume sống lâu hơn container; PersistentVolume sống lâu hơn cả Pod. PV là ổ đĩa của cluster (admin lo), PVC là đơn xin ổ của ứng dụng (dev lo), và Kubernetes ghép đôi chúng.\n\n**Từ đã biết:** `emptyDir`, volume `configMap`/`secret` ([bài 14](0014-cau-hinh-ung-dung.md)), `hostPath` (static Pod, bài 9), StorageClass `standard` (bài 1b). **Từ mới:** PersistentVolume, PersistentVolumeClaim, binding, access mode, reclaim policy, phase PV, `claimRef`, finalizer `pvc-protection`. **Domain:** Storage. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** đoán đúng một PVC sẽ bind vào PV nào hay Pending, và biết dữ liệu đi đâu khi xoá PVC.\n\n## 1. Volume theo vòng đời\n\n| Loại | Sống tới khi |\n|---|---|\n| `emptyDir` | Pod rời node. Container crash không mất (lab 28b). `medium: Memory` là tmpfs, tính vào memory limit. |\n| `configMap`, `secret`, `projected`, `downwardAPI` | Theo Pod; nội dung lấy từ object |\n| `hostPath` | Theo node: thư mục thật trên node. Docs cảnh báo rủi ro bảo mật cao, chỉ để test một node |\n| `persistentVolumeClaim` | Theo PV, độc lập với Pod |\n\nNguồn: [Volumes](https://kubernetes.io/docs/concepts/storage/volumes/). `gitRepo` không còn trên v1.37.\n\n## 2. PV và PVC\n\n```\napiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name: pv-log\nspec:\n  capacity:\n    storage: 1Gi\n  accessModes: [ReadWriteOnce]\n  persistentVolumeReclaimPolicy: Retain\n  storageClassName: manual\n  hostPath:\n    path: /tmp/pv-log\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: claim-log\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 500Mi\n  storageClassName: manual\n```\n\nPV không thuộc namespace; PVC thuộc namespace và phải cùng namespace với Pod dùng nó. Pod dùng: `volumes: - name: log persistentVolumeClaim: claimName: claim-log` ([Persistent Volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)).\n\n## 3. Luật ghép đôi\n\nMột PVC bind vào một PV khi khớp đủ: cùng `storageClassName`, PV có đủ access mode, dung lượng PV >= yêu cầu, khớp `selector` (nếu có), cùng `volumeMode`. PV có thể lớn hơn: PVC xin 500Mi bind vào PV 1Gi và nhận đủ 1Gi. Ghép là một-một, ghi trong `spec.claimRef` của PV. Không có PV nào khớp: PVC `Pending` cho tới khi có.\n\n| Access mode | Nghĩa |\n|---|---|\n| `ReadWriteOnce` (RWO) | Gắn đọc ghi trên một node (nhiều Pod cùng node vẫn dùng được) |\n| `ReadOnlyMany` (ROX) | Gắn chỉ đọc trên nhiều node |\n| `ReadWriteMany` (RWX) | Gắn đọc ghi trên nhiều node (cần storage hỗ trợ, như NFS) |\n| `ReadWriteOncePod` (RWOP) | Chỉ một Pod trong cả cluster; GA từ v1.29, chỉ với CSI |\n\nAccess mode dùng để *ghép*, không phải để khoá ghi (trừ RWOP).\n\n## 4. Xoá PVC thì sao: reclaim policy\n\n| `persistentVolumeReclaimPolicy` | Sau khi PVC bị xoá |\n|---|---|\n| `Retain` (mặc định cho PV tạo tay) | PV thành `Released`, dữ liệu còn nguyên, không PVC mới nào bind vào được cho tới khi admin xử lý |\n| `Delete` (mặc định cho PV cấp động) | Xoá PV và cả ổ thật phía sau |\n| `Recycle` | Deprecated, chỉ nfs và hostPath; đừng dùng |\n\nPha của PV: `Available` → `Bound` → `Released` (hoặc `Failed`). Dùng lại PV `Released` (giữ dữ liệu): xoá `spec.claimRef` để nó về `Available`. PVC đang được Pod dùng mà bị xoá thì nằm `Terminating` (finalizer `kubernetes.io/pvc-protection`) cho tới khi Pod mất.\n\n## Mẹo phòng thi\n\n- Không có lệnh `kubectl create pv/pvc`: chép YAML từ trang Persistent Volumes, sửa tên, dung lượng, class.\n- PVC Pending: so từng điều kiện ghép với PV (`kubectl get pv` có đủ cột CAPACITY, ACCESS MODES, STORAGECLASS). Event của PVC có thể gây nhầm (lab 28b).\n- Đề cho sẵn PV có `claimRef` trỏ tới PVC cụ thể: chỉ PVC đó (đúng tên, đúng namespace) bind được.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Persistent Volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)** (30 phút): đọc \"Lifecycle of a volume and claim\", \"Access Modes\", \"Reclaim Policy\". Trang được mở trong phòng thi.\n\n",
-   "pair": "0028b-volume-pv-pvc-thuc-hanh"
+   "num": "08-01",
+   "title": "8.1 · Storage: Section Introduction",
+   "src": "lessons/08-01-section-introduction.md",
+   "html": "lessons/08-01-section-introduction.html",
+   "quizzes": {},
+   "md": "# Phần 8: lưu trữ\n\nContainer mất dữ liệu khi bị tạo lại. Phần này đi từ volume của Docker, qua giao diện CSI, tới volume của Pod, PersistentVolume, PersistentVolumeClaim và StorageClass cấp ổ đĩa tự động.\n\n**Từ đã biết:** Pod ([2.13](02-13-pods.md)). **Domain:** Storage. Thời gian: khoảng 2 phút.\n\n**Sau bài này bạn có:** biết thứ tự 11 bài và hai lab của phần.\n\n## Bản đồ phần\n\n| Bài | Nội dung | Lab |\n|---|---|---|\n| 8.2–8.4 | Lưu trữ của Docker, volume driver, CSI |  |\n| 8.5 | Volume của Pod (emptyDir, hostPath) |  |\n| 8.6–8.9 | PV, PVC, dùng PVC trong Pod | 8.9 |\n| 8.10–8.11 | StorageClass, cấp phát động | 8.11 (kind) |\n\nCluster `cka` có StorageClass mặc định `standard` (provisioner `rancher.io/local-path`, `WaitForFirstConsumer`).\n\n"
   },
-  "0028b-volume-pv-pvc-thuc-hanh": {
-   "id": "0028b-volume-pv-pvc-thuc-hanh",
-   "kind": "lab",
-   "num": "0028b",
-   "title": "28b · PV và PVC: thực hành",
-   "src": "lessons/0028b-volume-pv-pvc-thuc-hanh.md",
-   "html": "lessons/0028b-volume-pv-pvc-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Xoá PVC đang được Pod dùng. PVC ở trạng thái nào?",
-      "options": [
-       "Bị xoá ngay, Pod mất volume",
-       "Lost, cho tới khi Pod khởi động lại",
-       "Terminating, chờ Pod thôi dùng",
-       "Released, giống PV của nó"
-      ],
-      "answer": 2,
-      "why": "Finalizer kubernetes.io/pvc-protection giữ PVC tới khi không Pod nào dùng."
-     },
-     {
-      "q": "PVC Pending, event storageclass \"manual\" not found. Bạn nên làm gì trước?",
-      "options": [
-       "Tạo StorageClass tên manual cho hết lỗi",
-       "Đổi PVC sang class standard của kind",
-       "Xoá mọi PV rồi tạo lại từ đầu",
-       "So class, access mode, dung lượng với PV có sẵn"
-      ],
-      "answer": 3,
-      "why": "Event chỉ nói việc cấp động thất bại. Ý đề thường là bind vào PV tĩnh: tìm điều kiện ghép bị lệch."
-     },
-     {
-      "q": "Gỡ claimRef khỏi PV Released làm gì?",
-      "options": [
-       "Đưa PV về Available để PVC mới bind được",
-       "Xoá dữ liệu cũ trong PV cho sạch",
-       "Đổi reclaim policy thành Delete",
-       "Chuyển PV sang namespace của PVC mới"
-      ],
-      "answer": 0,
-      "why": "claimRef giữ chỗ cho PVC cũ. Gỡ nó thì PV Available, dữ liệu vẫn nguyên."
-     }
-    ]
-   },
-   "md": "# PV và PVC: thực hành\n\nemptyDir qua được crash, một PV `hostPath` tạo tay, PVC bind vào nó, Pod ghi dữ liệu, xoá PVC và giữ lại dữ liệu, dùng lại PV `Released`, và một PVC không bao giờ bind.\n\n**Từ đã biết:** PV, PVC, luật ghép, access mode, reclaim policy, `claimRef` ([bài 28](0028-volume-pv-pvc.md)). **Từ mới:** không. **Domain:** Storage. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** file `a.txt` sống qua việc xoá Pod và xoá PVC, đọc lại được từ PVC mới.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 28: reclaim policy mặc định của PV tạo tay là gì? PV `Released` dùng lại bằng cách nào?\n\n### Bước 1 · emptyDir sống qua crash\n\n```\nmkdir -p ~/cka/m8 && cd ~/cka/m8\ncat > ed.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: ed\nspec:\n  containers:\n  - name: c\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"echo lan-$(date +%s) >> /cache/log; cat /cache/log; sleep 5; exit 1\"]\n    volumeMounts:\n    - name: cache\n      mountPath: /cache\n  volumes:\n  - name: cache\n    emptyDir: {}\nEOF\nkubectl apply -f ed.yaml\nsleep 45; kubectl get pod ed; kubectl logs ed\nkubectl delete pod ed\n```\n\nMong đợi: RESTARTS 2 trở lên; log của lần chạy mới nhất in ba dòng `lan-...`: mỗi lần container chạy lại thêm một dòng vào cùng file. Container chết nhưng Pod còn, nên emptyDir còn.\n\nTôi đã xong bước 1\n\n### Bước 2 · PV và PVC\n\n```\ncat > pv.yaml <<'EOF'\napiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name: pv-log\nspec:\n  capacity:\n    storage: 1Gi\n  accessModes:\n    - ReadWriteOnce\n  persistentVolumeReclaimPolicy: Retain\n  storageClassName: manual\n  hostPath:\n    path: /tmp/pv-log\n    type: DirectoryOrCreate\nEOF\ncat > pvc.yaml <<'EOF'\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: claim-log\nspec:\n  accessModes:\n    - ReadWriteOnce\n  resources:\n    requests:\n      storage: 500Mi\n  storageClassName: manual\nEOF\nkubectl apply -f pv.yaml; kubectl get pv pv-log\nkubectl apply -f pvc.yaml; sleep 3\nkubectl get pvc claim-log; kubectl get pv pv-log\n```\n\nMong đợi: PV `1Gi RWO Retain Available manual`. Sau khi tạo PVC: `claim-log Bound pv-log 1Gi` (xin 500Mi, nhận 1Gi); PV `Bound default/claim-log`.\n\nTôi đã xong bước 2\n\n### Bước 3 · Pod ghi dữ liệu\n\n`hostPath` nằm trên node chạy Pod, nên ghim Pod vào một worker bằng nodeSelector.\n\n```\ncat > pod-pvc.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: ghi-log\nspec:\n  nodeSelector:\n    kubernetes.io/hostname: cka-worker\n  containers:\n  - name: c\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"echo du-lieu-quan-trong > /log/a.txt; sleep 3600\"]\n    volumeMounts:\n    - name: log\n      mountPath: /log\n  volumes:\n  - name: log\n    persistentVolumeClaim:\n      claimName: claim-log\nEOF\nkubectl apply -f pod-pvc.yaml\nkubectl wait --for=condition=Ready pod/ghi-log\ndocker exec cka-worker cat /tmp/pv-log/a.txt\n```\n\nMong đợi: `du-lieu-quan-trong`: file thật nằm trên node `cka-worker`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Xoá PVC đang được dùng\n\n```\nkubectl delete pvc claim-log --wait=false\nsleep 2; kubectl get pvc claim-log\nkubectl get pvc claim-log -o jsonpath='{.metadata.finalizers}{\"\\n\"}'\nkubectl delete pod ghi-log\nsleep 5; kubectl get pvc claim-log; kubectl get pv pv-log\n```\n\nMong đợi: PVC `Terminating`, finalizer `[\"kubernetes.io/pvc-protection\"]`: chưa xoá được vì Pod còn dùng. Xoá Pod xong, PVC biến mất, PV `Released`, CLAIM vẫn ghi `default/claim-log`.\n\nTôi đã xong bước 4\n\n### Bước 5 · Dùng lại PV Released\n\n```\nkubectl apply -f pvc.yaml; sleep 5\nkubectl get pvc claim-log\nkubectl describe pvc claim-log | grep -A3 Events | tail -1\nkubectl patch pv pv-log --type=json -p='[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"}]'\nsleep 5; kubectl get pv pv-log; kubectl get pvc claim-log\ndocker exec cka-worker cat /tmp/pv-log/a.txt\n```\n\nMong đợi: PVC mới cùng tên vẫn `Pending`: PV `Released` không nhận ai. Event gây nhầm: `ProvisioningFailed ... storageclass.storage.k8s.io \"manual\" not found` (không có PV nào khớp nên controller thử cấp động, mà không có StorageClass tên `manual`). Gỡ `claimRef` thì PV về `Available` và bind ngay: `Bound default/claim-log`. Dữ liệu cũ còn: `du-lieu-quan-trong`.\n\nTôi đã xong bước 5\n\n### Bước 6 · PVC không bao giờ bind, dọn dẹp\n\n```\nsed 's/name: claim-log/name: claim-rwx/; s/ReadWriteOnce/ReadWriteMany/' pvc.yaml | kubectl apply -f -\nsleep 5; kubectl get pvc claim-rwx\nkubectl delete pvc claim-rwx claim-log; kubectl delete pv pv-log\ndocker exec cka-worker rm -rf /tmp/pv-log\n```\n\nMong đợi: `claim-rwx Pending`: không PV nào có `ReadWriteMany`. Event lại là `storageclass \"manual\" not found`; lý do thật là access mode. Xoá PV không xoá thư mục trên node (Retain): dọn bằng tay.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nĐề cho PVC Pending với PV có sẵn: `kubectl get pv,pvc` rồi so ba cột STORAGECLASS, ACCESS MODES, CAPACITY. Sửa PVC (xoá, sửa, tạo lại) chứ không sửa PV đang có dữ liệu, trừ khi đề bảo.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure a Pod to Use a PersistentVolume for Storage](https://kubernetes.io/docs/tasks/configure-pod-container/configure-persistent-volume-storage/)** (15 phút): đúng chuỗi PV → PVC → Pod hostPath của lab này.\n\n",
-   "pair": "0028-volume-pv-pvc"
-  },
-  "0029-storageclass-va-csi": {
-   "id": "0029-storageclass-va-csi",
+  "08-02-storage-in-docker": {
+   "id": "08-02-storage-in-docker",
    "kind": "lesson",
-   "num": "0029",
-   "title": "29 · StorageClass, cấp phát động, CSI",
-   "src": "lessons/0029-storageclass-va-csi.md",
-   "html": "lessons/0029-storageclass-va-csi.html",
+   "num": "08-02",
+   "title": "8.2 · Storage in Docker",
+   "src": "lessons/08-02-storage-in-docker.md",
+   "html": "lessons/08-02-storage-in-docker.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "PVC mới tạo Pending, event waiting for first consumer. Bạn làm gì?",
+      "q": "Ghi file trong container rồi docker rm container. File thì sao?",
       "options": [
-       "Tạo PV bằng tay cho PVC này",
-       "Không cần làm gì cho tới khi có Pod dùng PVC",
-       "Đổi class sang Immediate rồi tạo lại",
-       "Khởi động lại provisioner của cluster"
+       "Còn trong image",
+       "Mất cùng lớp ghi",
+       "Chuyển vào volume",
+       "Còn tới khi reboot"
       ],
       "answer": 1,
-      "why": "WaitForFirstConsumer cố ý đợi Pod để cấp ổ đúng chỗ. Pending lúc này là trạng thái đúng."
-     },
-     {
-      "q": "PVC không ghi storageClassName, cluster có class mặc định standard. PVC nhận class nào?",
-      "options": [
-       "Không class nào, chỉ bind PV tĩnh",
-       "Class được tạo gần nhất bất kể mặc định",
-       "standard, do admission DefaultStorageClass điền",
-       "Lỗi: PVC phải ghi rõ class"
-      ],
-      "answer": 2,
-      "why": "Bỏ trống thì được điền class mặc định. Ghi \"\" mới là không dùng class."
-     },
-     {
-      "q": "PV cấp động từ class có reclaimPolicy Retain. Xoá PVC thì?",
-      "options": [
-       "PV thành Released, dữ liệu còn",
-       "PV và ổ bị xoá theo PVC",
-       "PV về Available cho PVC khác",
-       "PV chuyển sang class mặc định"
-      ],
-      "answer": 0,
-      "why": "PV cấp động thừa hưởng reclaimPolicy của class. Lab 29b: class giu-lai, PV Released sau khi xoá PVC."
+      "why": "Thay đổi nằm ở lớp ghi của container; xoá container là xoá lớp đó."
      }
     ]
    },
-   "md": "# StorageClass, cấp phát động, CSI\n\nKhông ai muốn tạo tay từng PV. StorageClass mô tả \"loại ổ\" và chỉ ra một provisioner; PVC xin theo loại đó thì provisioner tự tạo ổ và PV. Provisioner thời nay là driver CSI, chạy ngoài Kubernetes.\n\n**Từ đã biết:** PV, PVC, reclaim policy ([bài 28](0028-volume-pv-pvc.md)), admission plugin `DefaultStorageClass` ([bài 11](0011-admission-controller.md)), CRI (bài 2). **Từ mới:** StorageClass, provisioner, dynamic provisioning, `volumeBindingMode`, `WaitForFirstConsumer`, default StorageClass, `allowVolumeExpansion`, CSI, VolumeAttributesClass. **Domain:** Storage. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** viết StorageClass đúng mọi field đề hay hỏi, và đoán được khi nào PVC Pending là bình thường.\n\n## 1. StorageClass\n\nVí dụ docs ([Storage Classes](https://kubernetes.io/docs/concepts/storage/storage-classes/)):\n\n```\napiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n  name: low-latency\n  annotations:\n    storageclass.kubernetes.io/is-default-class: \"false\"\nprovisioner: csi-driver.example-vendor.example\nreclaimPolicy: Retain              # mặc định Delete\nallowVolumeExpansion: true\nvolumeBindingMode: WaitForFirstConsumer\nparameters:\n  guaranteedReadWriteLatency: \"true\"   # tuỳ provisioner\n```\n\n| Field | Ghi nhớ |\n|---|---|\n| `provisioner` | Bắt buộc. kind dùng `rancher.io/local-path`. Volume `local` tĩnh dùng `kubernetes.io/no-provisioner` (không cấp động). |\n| `reclaimPolicy` | `Delete` (mặc định) hoặc `Retain`; PV cấp động thừa hưởng giá trị này |\n| `volumeBindingMode` | `Immediate` (mặc định): cấp ổ ngay khi có PVC. `WaitForFirstConsumer`: đợi có Pod dùng PVC, rồi cấp ổ ở đúng node/vùng của Pod |\n| `allowVolumeExpansion` | Cho tăng dung lượng PVC bằng cách sửa `spec.resources.requests.storage`; chỉ tăng, không giảm |\n\n## 2. Default StorageClass\n\nPVC không ghi `storageClassName` sẽ được admission plugin `DefaultStorageClass` điền class mặc định: class có annotation `storageclass.kubernetes.io/is-default-class: \"true\"`. Đổi mặc định là patch annotation của hai class ([Change the default StorageClass](https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/)):\n\n```\nkubectl patch storageclass standard -p '{\"metadata\": {\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"false\"}}}'\nkubectl patch storageclass fast -p '{\"metadata\": {\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"true\"}}}'\n```\n\nPVC ghi `storageClassName: \"\"` (chuỗi rỗng) là \"không dùng class nào, không cấp động\": chỉ bind vào PV tĩnh không có class.\n\n## 3. Hai bẫy của `WaitForFirstConsumer`\n\n- PVC nằm `Pending` với event `WaitForFirstConsumer ... waiting for first consumer` là **bình thường**; tạo Pod thì nó bind.\n- Pod dùng `nodeName` (bỏ qua scheduler) thì PVC không bao giờ được cấp: docs nói dùng nodeSelector `kubernetes.io/hostname` thay vì `nodeName`. Lab 29b: Pod kẹt `ContainerCreating`, PVC kẹt `Pending`.\n\n## 4. CSI\n\nContainer Storage Interface là chuẩn để mọi hệ thống lưu trữ cắm vào Kubernetes mà không cần sửa mã Kubernetes, giống CRI cho runtime ([Kubernetes CSI](https://kubernetes-csi.github.io/docs/introduction.html)). Các driver cũ nằm trong mã Kubernetes (in-tree: AWS EBS, GCE PD, Azure Disk...) đều đã bị gỡ; giờ dùng driver CSI tương ứng.\n\n- Một driver CSI thường có phần controller (Deployment, kèm sidecar `external-provisioner`, `external-attacher`, `external-resizer`) và phần node (DaemonSet, kèm `node-driver-registrar`). kubelet gọi driver qua Unix socket.\n- `kubectl get csidrivers` liệt kê driver đã đăng ký.\n- **VolumeAttributesClass** (GA v1.34): đổi thuộc tính của ổ đang dùng (IOPS, throughput) mà không tạo ổ mới; chỉ với CSI hỗ trợ.\n\n## Mẹo phòng thi\n\n- Không có `kubectl create storageclass`: chép YAML từ trang Storage Classes.\n- Đề nói \"PV phải được giữ lại khi xoá PVC\": `reclaimPolicy: Retain` trong StorageClass (với PV cấp động), không phải trong PVC.\n- Mở rộng PVC bị `Forbidden ... the storageclass that provisions the pvc must support resize`: thêm `allowVolumeExpansion: true` vào class (nếu provisioner hỗ trợ).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Storage Classes](https://kubernetes.io/docs/concepts/storage/storage-classes/)** (20 phút): các field chung và mục \"Volume binding mode\". Bảng provisioner trong trang vẫn còn tên in-tree đã bị gỡ: đừng tin bảng đó.\n\n",
-   "pair": "0029b-storageclass-va-csi-thuc-hanh"
+   "md": "# Lưu trữ của Docker\n\nImage gồm các lớp chỉ đọc; container thêm một lớp ghi được ở trên cùng, và lớp đó mất khi xoá container. Muốn giữ dữ liệu thì gắn volume (do Docker quản) hoặc bind mount (thư mục của máy chủ).\n\n**Từ đã biết:** image, container. **Từ mới:** lớp image, lớp container, volume mount, bind mount, storage driver. **Domain:** Storage. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** biết dữ liệu ghi trong container nằm ở đâu và vì sao nó mất.\n\n## 1. Lớp\n\n- Mỗi lệnh trong Dockerfile tạo một lớp; các image dùng chung lớp giống nhau.\n- Container có lớp ghi riêng (copy-on-write): sửa một file của image là chép nó lên lớp ghi rồi sửa ở đó.\n- Xoá container là xoá lớp ghi.\n\n## 2. Giữ dữ liệu\n\n```\ndocker volume create data_volume\ndocker run -v data_volume:/var/lib/mysql mysql          # volume do Docker quản\ndocker run --mount type=bind,source=/data/mysql,target=/var/lib/mysql mysql   # bind mount\n```\n\nStorage driver (overlay2 trên Linux hiện nay) lo việc ghép các lớp ([Docker storage](https://docs.docker.com/engine/storage/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Docker: Storage](https://docs.docker.com/engine/storage/)** (8 phút).\n\n"
   },
-  "0029b-storageclass-va-csi-thuc-hanh": {
-   "id": "0029b-storageclass-va-csi-thuc-hanh",
-   "kind": "lab",
-   "num": "0029b",
-   "title": "29b · StorageClass và cấp phát động: thực hành",
-   "src": "lessons/0029b-storageclass-va-csi-thuc-hanh.md",
-   "html": "lessons/0029b-storageclass-va-csi-thuc-hanh.html",
+  "08-03-volume-driver-plugins-in-docker": {
+   "id": "08-03-volume-driver-plugins-in-docker",
+   "kind": "lesson",
+   "num": "08-03",
+   "title": "8.3 · Volume Driver Plugins in Docker",
+   "src": "lessons/08-03-volume-driver-plugins-in-docker.md",
+   "html": "lessons/08-03-volume-driver-plugins-in-docker.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "PV do local-path cấp có nodeAffinity ghim vào cka-worker. Hệ quả?",
+      "q": "Driver nào quyết định volume nằm trên ổ mạng hay ổ máy chủ?",
       "options": [
-       "Pod dùng PVC đó chỉ chạy được trên cka-worker",
-       "Pod dùng PVC chạy được trên mọi node",
-       "Dữ liệu được sao chép sang mọi worker",
-       "PV sẽ tự chuyển theo Pod sang node mới"
-      ],
-      "answer": 0,
-      "why": "Ổ là thư mục trên một node; nodeAffinity của PV buộc scheduler xếp Pod dùng nó lên đúng node đó."
-     },
-     {
-      "q": "Muốn PVC tăng từ 1Gi lên 2Gi. Điều kiện nào bắt buộc?",
-      "options": [
-       "PV phải có reclaimPolicy Retain",
-       "Pod dùng PVC phải đang dừng",
-       "StorageClass có allowVolumeExpansion: true",
-       "PVC phải ghi volumeName rõ ràng"
-      ],
-      "answer": 2,
-      "why": "Lab: Forbidden vì class không hỗ trợ resize. Và provisioner cũng phải hỗ trợ mở rộng thật."
-     },
-     {
-      "q": "Vì sao Pod dùng nodeName làm PVC WaitForFirstConsumer kẹt Pending?",
-      "options": [
-       "nodeName cấm mọi loại volume",
-       "Pod bỏ qua scheduler nên không ai chọn node cho PVC",
-       "local-path không hỗ trợ cka-worker",
-       "PVC cần thêm nhãn của node"
+       "Storage driver",
+       "Volume driver",
+       "Network driver",
+       "Log driver"
       ],
       "answer": 1,
-      "why": "WaitForFirstConsumer cấp ổ theo quyết định của scheduler. nodeName bỏ qua scheduler, nên PVC không bao giờ được cấp."
+      "why": "Storage driver chỉ ghép lớp; volume driver chọn nơi lưu volume."
      }
     ]
    },
-   "md": "# StorageClass và cấp phát động: thực hành\n\nĐọc class `standard` của kind, xem một PVC đợi Pod rồi mới có ổ, thử mở rộng và bị từ chối, tạo class `Retain` riêng, đổi class mặc định, và gặp bẫy `nodeName`.\n\n**Từ đã biết:** StorageClass, provisioner, binding mode, default class, expansion ([bài 29](0029-storageclass-va-csi.md)). **Từ mới:** không. **Domain:** Storage. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** class `giu-lai` do bạn viết đã cấp một PV `Retain`, và bạn đã đổi lại class mặc định của cluster an toàn.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 29: `volumeBindingMode` mặc định là gì? Đổi class mặc định bằng gì?\n\n### Bước 1 · Class có sẵn\n\n```\nmkdir -p ~/cka/m8 && cd ~/cka/m8\nkubectl get sc\nkubectl get sc standard -o yaml | grep -vE \"uid|resourceVersion|creationTimestamp|last-applied|apiVersion\\\":\"\nkubectl get csidrivers\n```\n\nMong đợi: `standard (default) rancher.io/local-path Delete WaitForFirstConsumer false`. YAML: annotation `storageclass.kubernetes.io/is-default-class: \"true\"`, `provisioner: rancher.io/local-path`, `reclaimPolicy: Delete`, `volumeBindingMode: WaitForFirstConsumer`. `csidrivers`: `No resources found`: local-path là provisioner không theo CSI.\n\nTôi đã xong bước 1\n\n### Bước 2 · PVC đợi Pod\n\n```\ncat > dyn.yaml <<'EOF'\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: dyn\nspec:\n  accessModes: [\"ReadWriteOnce\"]\n  resources:\n    requests:\n      storage: 1Gi\nEOF\nkubectl apply -f dyn.yaml\nsleep 5; kubectl get pvc dyn\nkubectl describe pvc dyn | grep -A3 Events | tail -1\nkubectl run dyn-user --image=busybox:1.37 --overrides='{\"spec\":{\"containers\":[{\"name\":\"c\",\"image\":\"busybox:1.37\",\"command\":[\"sh\",\"-c\",\"echo hi > /d/f; sleep 3600\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/d\"}]}],\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"dyn\"}}]}}'\nkubectl wait --for=condition=Ready pod/dyn-user\nkubectl get pvc dyn\nPV=$(kubectl get pvc dyn -o jsonpath='{.spec.volumeName}'); kubectl get pv $PV\nkubectl get pv $PV -o jsonpath='{.spec.hostPath.path}{\"\\n\"}{.spec.nodeAffinity}{\"\\n\"}'\n```\n\nMong đợi: PVC `Pending`, class `standard` (được điền vì không ghi), event `WaitForFirstConsumer ... waiting for first consumer to be created before binding`. Khi có Pod: `Bound` vào một PV tên `pvc-<uid>`, RECLAIM POLICY `Delete`. PV trỏ vào `/var/local-path-provisioner/pvc-..._default_dyn` trên node, và có `nodeAffinity` ghim vào đúng node của Pod (vd `cka-worker`).\n\nTôi đã xong bước 2\n\n### Bước 3 · Mở rộng bị từ chối, xoá kéo theo PV\n\n```\nkubectl patch pvc dyn -p '{\"spec\":{\"resources\":{\"requests\":{\"storage\":\"2Gi\"}}}}'\nkubectl delete pod dyn-user; kubectl delete pvc dyn\nsleep 10; kubectl get pv $PV\n```\n\nMong đợi: `Error from server (Forbidden): persistentvolumeclaims \"dyn\" is forbidden: only dynamically provisioned pvc can be resized and the storageclass that provisions the pvc must support resize`: class `standard` không có `allowVolumeExpansion`. Xoá PVC xong: `persistentvolumes \"pvc-...\" not found`: policy `Delete` xoá cả PV.\n\nTôi đã xong bước 3\n\n### Bước 4 · Class Retain của bạn\n\n```\ncat > sc-retain.yaml <<'EOF'\napiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n  name: giu-lai\nprovisioner: rancher.io/local-path\nreclaimPolicy: Retain\nvolumeBindingMode: WaitForFirstConsumer\nallowVolumeExpansion: false\nEOF\nkubectl apply -f sc-retain.yaml\nsed 's/name: dyn/name: dyn2/' dyn.yaml > dyn2.yaml; printf '  storageClassName: giu-lai\\n' >> dyn2.yaml\nkubectl apply -f dyn2.yaml\nkubectl run dyn2-user --image=busybox:1.37 --overrides='{\"spec\":{\"containers\":[{\"name\":\"c\",\"image\":\"busybox:1.37\",\"command\":[\"sleep\",\"3600\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/d\"}]}],\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"dyn2\"}}]}}'\nkubectl wait --for=condition=Ready pod/dyn2-user\nPV2=$(kubectl get pvc dyn2 -o jsonpath='{.spec.volumeName}'); kubectl get pv $PV2\nkubectl delete pod dyn2-user; kubectl delete pvc dyn2\nsleep 5; kubectl get pv $PV2\nkubectl delete pv $PV2\n```\n\nMong đợi: PV mới có RECLAIM POLICY `Retain`, STORAGECLASS `giu-lai`. Xoá PVC xong PV `Released`, không bị xoá. Xoá PV bằng tay rồi; thư mục trên node vẫn còn (Retain không dọn).\n\nTôi đã xong bước 4\n\n### Bước 5 · Đổi class mặc định, rồi trả lại\n\n```\nkubectl patch storageclass standard -p '{\"metadata\": {\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"false\"}}}'\nkubectl patch storageclass giu-lai -p '{\"metadata\": {\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"true\"}}}'\nkubectl get sc\nkubectl apply -f dyn.yaml\nkubectl get pvc dyn -o jsonpath='{.spec.storageClassName}{\"\\n\"}'\nkubectl delete pvc dyn\nkubectl patch storageclass giu-lai -p '{\"metadata\": {\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"false\"}}}'\nkubectl patch storageclass standard -p '{\"metadata\": {\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"true\"}}}'\nkubectl delete sc giu-lai\nkubectl get sc\n```\n\nMong đợi: `giu-lai (default)` và `standard` không còn chữ default. PVC `dyn` (không ghi class) nhận `giu-lai`. Sau khi trả lại: chỉ còn `standard (default)`.\n\nTôi đã xong bước 5\n\n### Bước 6 · Bẫy nodeName\n\n```\nkubectl apply -f dyn.yaml\nkubectl run nn --image=busybox:1.37 --overrides='{\"spec\":{\"nodeName\":\"cka-worker\",\"containers\":[{\"name\":\"c\",\"image\":\"busybox:1.37\",\"command\":[\"sleep\",\"3600\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/d\"}]}],\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"dyn\"}}]}}'\nsleep 20; kubectl get pod nn; kubectl get pvc dyn\nkubectl delete pod nn; kubectl delete pvc dyn\n```\n\nMong đợi: Pod `nn 0/1 ContainerCreating` mãi, PVC `dyn Pending`: PVC đợi scheduler chọn node, nhưng Pod có `nodeName` nên không qua scheduler. Sửa: thay `nodeName` bằng nodeSelector `kubernetes.io/hostname: cka-worker`.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nSau khi đổi class mặc định, kiểm bằng `kubectl get sc`: phải có đúng một chữ `(default)`. Hai class cùng default thì docs nói class tạo gần nhất được dùng, dễ gây nhầm.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Dynamic Volume Provisioning](https://kubernetes.io/docs/concepts/storage/dynamic-provisioning/)** (10 phút): cấp phát động từ phía admin và phía người dùng. Ví dụ trong trang dùng provisioner GCE in-tree đã bị gỡ; đọc ý, đừng chép provisioner.\n\n",
-   "pair": "0029-storageclass-va-csi"
+   "md": "# Volume driver\n\nVolume driver quyết định volume nằm ở đâu: driver `local` lưu trên máy chủ; driver của nhà cung cấp lưu trên ổ mạng hay dịch vụ cloud. Kubernetes đi theo đúng ý tưởng này, rồi chuẩn hoá nó thành CSI.\n\n**Từ đã biết:** volume của Docker ([8.2](08-02-storage-in-docker.md)). **Từ mới:** volume driver. **Domain:** Storage. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** phân biệt storage driver (ghép lớp) với volume driver (nơi lưu volume).\n\n## Hai loại driver\n\n| Loại | Lo việc | Ví dụ |\n|---|---|---|\n| Storage driver | Ghép lớp image và lớp ghi của container | overlay2 |\n| Volume driver | Nơi lưu volume | `local`, plugin của nhà cung cấp ổ mạng hay cloud |\n\n```\ndocker run --mount type=volume,src=data,dst=/data,volume-driver=<driver> ...\n```\n\nNguồn: [Docker volume plugins](https://docs.docker.com/engine/extend/plugins_volume/).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Docker volume plugins](https://docs.docker.com/engine/extend/plugins_volume/)** (5 phút).\n\n"
+  },
+  "08-04-container-storage-interface": {
+   "id": "08-04-container-storage-interface",
+   "kind": "lesson",
+   "num": "08-04",
+   "title": "8.4 · Container Storage Interface (CSI)",
+   "src": "lessons/08-04-container-storage-interface.md",
+   "html": "lessons/08-04-container-storage-interface.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Giao diện nào nối Kubernetes với hệ lưu trữ?",
+      "options": [
+       "CRI",
+       "CNI",
+       "CSI",
+       "OCI"
+      ],
+      "answer": 2,
+      "why": "CSI: Container Storage Interface."
+     }
+    ]
+   },
+   "md": "# CSI\n\nCSI là giao diện chuẩn giữa Kubernetes và hệ lưu trữ. Nhà cung cấp viết một driver CSI một lần; Kubernetes gọi nó để tạo, gắn, gỡ, xoá ổ. Code lưu trữ không còn nằm trong mã nguồn Kubernetes.\n\n**Từ đã biết:** CRI ([2.3](02-03-docker-vs-containerd.md)), volume driver ([8.3](08-03-volume-driver-plugins-in-docker.md)). **Từ mới:** CSI, CSI driver, `CSIDriver`, in-tree. **Domain:** Storage, Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** đặt CSI cạnh CRI và CNI, và biết tìm driver CSI trên cluster.\n\n## Ba giao diện\n\n| Giao diện | Giữa | Ví dụ |\n|---|---|---|\n| CRI | kubelet và container runtime | containerd, CRI-O |\n| CNI | runtime và plugin mạng | kindnet, Calico (Phần 9) |\n| CSI | Kubernetes và hệ lưu trữ | driver EBS, Ceph, NFS |\n\nCSI là các lời gọi gRPC như CreateVolume, DeleteVolume, ControllerPublishVolume, NodePublishVolume. Driver cũ viết sẵn trong Kubernetes (\"in-tree\") đã được chuyển dần sang CSI ([Volumes: CSI](https://kubernetes.io/docs/concepts/storage/volumes/#csi)).\n\n```\nkubectl get csidrivers           # driver CSI đã đăng ký\nkubectl get sc                   # cột PROVISIONER: tên driver cấp ổ\n```\n\nCluster `cka` không có driver CSI; StorageClass `standard` dùng local-path-provisioner, một provisioner ngoài cây không qua CSI.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Volumes: CSI](https://kubernetes.io/docs/concepts/storage/volumes/#csi)** (8 phút).\n\n"
+  },
+  "08-05-volumes": {
+   "id": "08-05-volumes",
+   "kind": "lesson",
+   "num": "08-05",
+   "title": "8.5 · Volumes",
+   "src": "lessons/08-05-volumes.md",
+   "html": "lessons/08-05-volumes.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Pod bị xoá. Dữ liệu trong emptyDir thì sao?",
+      "options": [
+       "Còn trên node",
+       "Mất",
+       "Chuyển sang PV",
+       "Còn tới khi node reboot"
+      ],
+      "answer": 1,
+      "why": "emptyDir được tạo khi Pod vào node và xoá khi Pod rời node."
+     }
+    ]
+   },
+   "md": "# Volume của Pod\n\nVolume khai ở `spec.volumes` và gắn vào container bằng `volumeMounts`. `emptyDir` sống cùng Pod; `hostPath` là thư mục của node; `configMap`, `secret` đưa cấu hình vào thành file; `persistentVolumeClaim` trỏ tới ổ bền (bài 8.6).\n\n**Từ đã biết:** Pod nhiều container ([5.13](05-13-multi-container-pods.md)). **Từ mới:** `volumes`, `volumeMounts`, `emptyDir`, `hostPath`. **Domain:** Storage. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** viết đúng cặp `volumes` / `volumeMounts` cho hai loại volume.\n\n## 1. Mẫu\n\n```\nspec:\n  containers:\n  - name: app\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"echo hi > /data/a; sleep 3600\"]\n    volumeMounts:\n    - name: data            # trùng tên ở volumes\n      mountPath: /data\n  volumes:\n  - name: data\n    emptyDir: {}            # hoặc: hostPath: {path: /var/log/webapp, type: DirectoryOrCreate}\n```\n\n## 2. Chọn loại\n\n| Loại | Sống tới khi | Dùng cho |\n|---|---|---|\n| `emptyDir` | Pod bị xoá | Chia file giữa container, cache |\n| `hostPath` | Node còn | Agent đọc file của node; lab một node. Pod chuyển node là thấy thư mục khác |\n| `configMap`, `secret` | Object còn | Cấu hình (bài 5.8, 5.10) |\n| `persistentVolumeClaim` | PV còn | Dữ liệu bền của ứng dụng |\n\nNguồn: [Volumes](https://kubernetes.io/docs/concepts/storage/volumes/). Docs cảnh báo hostPath có rủi ro bảo mật, nên tránh ngoài lab.\n\n## Mẹo phòng thi\n\nThêm volume vào Pod đang chạy: `get -o yaml`, thêm cả hai khối, `replace --force`. Quên một trong hai khối là lỗi hay gặp nhất.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Volumes](https://kubernetes.io/docs/concepts/storage/volumes/)** (15 phút).\n\n"
+  },
+  "08-06-persistent-volumes": {
+   "id": "08-06-persistent-volumes",
+   "kind": "lesson",
+   "num": "08-06",
+   "title": "8.6 · Persistent Volumes (PV)",
+   "src": "lessons/08-06-persistent-volumes.md",
+   "html": "lessons/08-06-persistent-volumes.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "PV reclaim Retain, PVC bị xoá. PV ở trạng thái nào?",
+      "options": [
+       "Available",
+       "Released",
+       "Bound",
+       "Failed"
+      ],
+      "answer": 1,
+      "why": "Retain giữ PV và dữ liệu; PV không tự quay lại Available."
+     }
+    ]
+   },
+   "md": "# PersistentVolume\n\nPersistentVolume là một ổ lưu trữ được khai cho cả cluster: dung lượng, cách truy cập, nơi lưu thật, và chuyện gì xảy ra khi không còn ai dùng. Admin tạo PV (hoặc StorageClass tạo tự động); người dùng chỉ xin qua PVC.\n\n**Từ đã biết:** volume ([8.5](08-05-volumes.md)). **Từ mới:** PV, `capacity`, `accessModes` (RWO, ROX, RWX, RWOP), `persistentVolumeReclaimPolicy` (Retain, Delete), trạng thái Available, Bound, Released. **Domain:** Storage. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** viết một PV và đọc đúng bốn access mode, hai reclaim policy.\n\n## 1. Mẫu\n\n```\napiVersion: v1\nkind: PersistentVolume\nmetadata:\n  name: pv-log\nspec:\n  capacity:\n    storage: 100Mi\n  accessModes: [ReadWriteMany]\n  persistentVolumeReclaimPolicy: Retain\n  storageClassName: \"\"        # PV không thuộc class nào\n  hostPath:\n    path: /pv/log\n```\n\n## 2. Access mode\n\n| Mode | Viết tắt | Nghĩa |\n|---|---|---|\n| ReadWriteOnce | RWO | Đọc ghi từ một node |\n| ReadOnlyMany | ROX | Chỉ đọc từ nhiều node |\n| ReadWriteMany | RWX | Đọc ghi từ nhiều node |\n| ReadWriteOncePod | RWOP | Đọc ghi từ đúng một Pod |\n\nMode là cam kết khai báo; loại ổ thật phải hỗ trợ nó ([Access Modes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes)).\n\n## 3. Reclaim policy\n\n| Policy | Xoá PVC thì PV |\n|---|---|\n| Retain | Chuyển sang `Released`, giữ dữ liệu; admin tự dọn rồi mới dùng lại được |\n| Delete | Bị xoá cùng ổ thật (mặc định với PV tạo bởi StorageClass) |\n\nRecycle đã deprecated.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Persistent Volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)** (20 phút).\n\n"
+  },
+  "08-07-persistent-volume-claims": {
+   "id": "08-07-persistent-volume-claims",
+   "kind": "lesson",
+   "num": "08-07",
+   "title": "8.7 · Persistent Volume Claims (PVC)",
+   "src": "lessons/08-07-persistent-volume-claims.md",
+   "html": "lessons/08-07-persistent-volume-claims.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "PVC RWO, PV RWX, cùng class và đủ dung lượng. Bind không?",
+      "options": [
+       "Có",
+       "Không",
+       "Chỉ khi PV Retain",
+       "Chỉ trên một node"
+      ],
+      "answer": 1,
+      "why": "Access mode PVC xin phải có trong PV; khi chạy thử lab 8.9, PVC RWO nằm Pending."
+     },
+     {
+      "q": "Cluster có StorageClass mặc định. PVC không ghi storageClassName muốn bind PV không class. Sửa?",
+      "options": [
+       "Đặt storageClassName: \"\"",
+       "Xoá StorageClass mặc định",
+       "Đổi PV sang RWO",
+       "Thêm label cho PV"
+      ],
+      "answer": 0,
+      "why": "Chuỗi rỗng nghĩa là \"không class\"; bỏ trống thì nhận class mặc định."
+     }
+    ]
+   },
+   "md": "# PersistentVolumeClaim\n\nPVC là yêu cầu ổ của người dùng: bao nhiêu dung lượng, access mode nào, class nào. Kubernetes tìm một PV khớp và gắn (bind) hai bên một-một. Không có PV khớp thì PVC nằm Pending.\n\n**Từ đã biết:** PV ([8.6](08-06-persistent-volumes.md)). **Từ mới:** PVC, bind, `storageClassName`, PVC Pending. **Domain:** Storage. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** tìm ra vì sao một PVC không bind trong một phút.\n\n## 1. Mẫu\n\n```\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: claim-log-1\nspec:\n  storageClassName: \"\"          # muốn bind PV không class\n  accessModes: [ReadWriteMany]\n  resources:\n    requests:\n      storage: 50Mi\n```\n\nPV 100Mi có thể bind PVC xin 50Mi; PVC nhận cả PV (`CAPACITY 100Mi`), phần dư không chia cho ai.\n\n## 2. PVC Pending: soát ba điều\n\n1. `accessModes` của PVC có trong PV không.\n2. Dung lượng xin không lớn hơn PV.\n3. `storageClassName` trùng nhau. Bẫy: PVC không ghi trường này thì admission DefaultStorageClass gán class mặc định (`standard` trên kind), và nó sẽ không bind PV không class. Muốn bind PV không class, ghi `storageClassName: \"\"` ([PV: Class](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#class-1)).\n\n```\nkubectl get pv,pvc\nkubectl describe pvc claim-log-1      # Events\n```\n\n## Mẹo phòng thi\n\nPVC không sửa được `accessModes` hay class sau khi tạo: xoá và tạo lại.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[PersistentVolumeClaims](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#persistentvolumeclaims)** (10 phút).\n\n"
+  },
+  "08-08-using-pvcs-in-pods": {
+   "id": "08-08-using-pvcs-in-pods",
+   "kind": "lesson",
+   "num": "08-08",
+   "title": "8.8 · Using PVCs in Pods",
+   "src": "lessons/08-08-using-pvcs-in-pods.md",
+   "html": "lessons/08-08-using-pvcs-in-pods.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Xoá PVC khi Pod còn gắn nó. PVC thế nào?",
+      "options": [
+       "Mất ngay",
+       "Terminating tới khi Pod bị xoá",
+       "Bị từ chối xoá",
+       "Chuyển thành Released"
+      ],
+      "answer": 1,
+      "why": "Finalizer pvc-protection giữ PVC tới khi không Pod nào dùng."
+     }
+    ]
+   },
+   "md": "# Dùng PVC trong Pod\n\nPod tham chiếu PVC theo tên, trong cùng namespace. PVC đang được Pod dùng thì không bị xoá ngay: nó nằm `Terminating` cho tới khi Pod buông ra.\n\n**Từ đã biết:** PVC ([8.7](08-07-persistent-volume-claims.md)), volume ([8.5](08-05-volumes.md)). **Từ mới:** `persistentVolumeClaim.claimName`, storage object in use protection. **Domain:** Storage. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** gắn PVC vào Pod và giải thích PVC kẹt Terminating.\n\n## 1. Mẫu\n\n```\nspec:\n  containers:\n  - name: app\n    image: busybox:1.37\n    command: [\"sleep\", \"3600\"]\n    volumeMounts:\n    - name: log\n      mountPath: /log\n  volumes:\n  - name: log\n    persistentVolumeClaim:\n      claimName: claim-log-1\n```\n\n## 2. Xoá PVC đang dùng\n\nPVC có finalizer `kubernetes.io/pvc-protection`: xoá khi Pod còn dùng thì PVC ở `Terminating`, xoá Pod xong PVC mới đi; PV tương tự có `pv-protection` ([Storage Object in Use Protection](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#storage-object-in-use-protection)).\n\nDeployment nhiều bản dùng chung một PVC RWO: các Pod nằm trên node khác sẽ không gắn được. StatefulSet có `volumeClaimTemplates` để mỗi Pod một PVC.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Claims As Volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#claims-as-volumes)** (5 phút).\n\n"
+  },
+  "08-09-lab-persistent-volumes-and-claims": {
+   "id": "08-09-lab-persistent-volumes-and-claims",
+   "kind": "lab",
+   "num": "08-09",
+   "title": "8.9 · Lab: Persistent Volumes & Persistent Volume Claims",
+   "src": "lessons/08-09-lab-persistent-volumes-and-claims.md",
+   "html": "lessons/08-09-lab-persistent-volumes-and-claims.html",
+   "quizzes": {},
+   "md": "# Lab: PV và PVC\n\nPod `webapp` ghi log vào thư mục trong container, mất khi Pod bị tạo lại. Bạn tạo PV, PVC, sửa một PVC không bind, và cho webapp ghi log vào ổ bền.\n\n**Từ đã biết:** PV, PVC ([8.6](08-06-persistent-volumes.md)–[8.8](08-08-using-pvcs-in-pods.md)). **Domain:** Storage. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6; PVC RWO nằm `Pending` như mô tả.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/08-09.sh chuan-bi\nkubectl config set-context --current --namespace=lab-pv\n```\n\nCâu 1, 3, 6: ghi vào `~/cka/lab/08-09.txt`.\n\n## Đề\n\n1. Pod `webapp` ghi log vào file nào trong container?\n2. Tạo PV `pv-log`: 100Mi, `ReadWriteMany`, hostPath `/pv/log`, reclaim `Retain`, không StorageClass.\n3. Tạo PVC `claim-log-1` xin 50Mi, `ReadWriteOnce`, không StorageClass. Nó không bind. Vì sao?\n4. Sửa để `claim-log-1` bind vào `pv-log`.\n5. Cho `webapp` ghi log vào `claim-log-1`, gắn ở `/log`.\n6. Nếu bây giờ xoá `claim-log-1` (chưa xoá Pod), PVC ở trạng thái gì? Không cần làm.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/08-09.sh kiem-tra\nbash scripts/lab/08-09.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get pod webapp -o yaml | grep -A2 command      # 1: /log/app.log\n# 2: YAML PV ở bài 8.6 (thêm storageClassName: \"\")\n# 3: PVC RWO, PV RWX → access mode không khớp; describe pvc: không có PV phù hợp\nkubectl delete pvc claim-log-1                         # 4: tạo lại với accessModes: [ReadWriteMany], storageClassName: \"\"\nkubectl get pvc claim-log-1                            #    Bound  pv-log\nkubectl get pod webapp -o yaml > w.yaml                # 5: thêm volumes + volumeMounts (bài 8.8)\nkubectl replace --force -f w.yaml\n# 6: Terminating (pvc-protection) cho tới khi webapp bị xoá\n```\n\nCâu 3: thiếu `storageClassName: \"\"` thì PVC nhận class `standard` và local-path cấp một PV mới thay vì dùng `pv-log`.\n\n</details>\n\n"
+  },
+  "08-10-storage-class": {
+   "id": "08-10-storage-class",
+   "kind": "lesson",
+   "num": "08-10",
+   "title": "8.10 · Storage Class",
+   "src": "lessons/08-10-storage-class.md",
+   "html": "lessons/08-10-storage-class.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "PVC dùng class WaitForFirstConsumer, chưa có Pod. PVC ở đâu?",
+      "options": [
+       "Bound",
+       "Pending",
+       "Failed",
+       "Released"
+      ],
+      "answer": 1,
+      "why": "Ổ chỉ được cấp khi có Pod dùng PVC được xếp lịch."
+     }
+    ]
+   },
+   "md": "# StorageClass và cấp phát động\n\nStorageClass mô tả một loại ổ và ai cấp nó (provisioner). PVC ghi tên class; provisioner tự tạo PV khớp. Class mặc định áp cho PVC không ghi class. `WaitForFirstConsumer` hoãn việc cấp ổ tới khi có Pod dùng PVC.\n\n**Từ đã biết:** PV, PVC ([8.6](08-06-persistent-volumes.md), [8.7](08-07-persistent-volume-claims.md)). **Từ mới:** StorageClass, provisioner, `volumeBindingMode`, `reclaimPolicy`, `allowVolumeExpansion`, class mặc định, PV `local`. **Domain:** Storage. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** viết một StorageClass và biết vì sao PVC của nó Pending trước khi có Pod.\n\n## 1. Mẫu\n\n```\napiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n  name: fast-retain\n  annotations:\n    storageclass.kubernetes.io/is-default-class: \"false\"\nprovisioner: rancher.io/local-path\nreclaimPolicy: Retain              # mặc định Delete\nvolumeBindingMode: WaitForFirstConsumer\nallowVolumeExpansion: true\n```\n\n```\nkubectl get sc     # standard (default)  rancher.io/local-path  Delete  WaitForFirstConsumer  (cluster cka)\n```\n\n## 2. volumeBindingMode\n\n| Mode | Cấp ổ khi |\n|---|---|\n| `Immediate` | Tạo PVC |\n| `WaitForFirstConsumer` | Có Pod dùng PVC được xếp lịch: ổ được tạo đúng node của Pod |\n\nVới `WaitForFirstConsumer`, PVC `Pending` trước khi có Pod là bình thường ([Volume binding mode](https://kubernetes.io/docs/concepts/storage/storage-classes/#volume-binding-mode)).\n\n## 3. PV local và no-provisioner\n\nProvisioner `kubernetes.io/no-provisioner` không cấp ổ: admin tạo sẵn PV kiểu `local` (thư mục trên một node, kèm `nodeAffinity`), class chỉ để PVC tìm được chúng và để hoãn bind tới khi biết Pod chạy ở node nào.\n\n## Mẹo phòng thi\n\nĐổi class mặc định: gỡ annotation `is-default-class` khỏi class cũ, đặt `\"true\"` cho class mới ([Change the default StorageClass](https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Storage Classes](https://kubernetes.io/docs/concepts/storage/storage-classes/)** (15 phút).\n\n"
+  },
+  "08-11-lab-storage-class": {
+   "id": "08-11-lab-storage-class",
+   "kind": "lab",
+   "num": "08-11",
+   "title": "8.11 · Lab: Storage Class",
+   "src": "lessons/08-11-lab-storage-class.md",
+   "html": "lessons/08-11-lab-storage-class.html",
+   "quizzes": {},
+   "md": "# Lab: StorageClass\n\nĐọc class mặc định, dùng một PV `local` qua class `local-storage`, tạo một class mới, và để class mặc định cấp ổ tự động.\n\n**Từ đã biết:** StorageClass ([8.10](08-10-storage-class.md)). **Domain:** Storage. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 7/7 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (script tạo thư mục `/opt/vol1` trên `cka-worker`).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/7, làm theo đáp án cho 7/7.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/08-11.sh chuan-bi\nkubectl config set-context --current --namespace=lab-sc8\n```\n\nCâu 1–3: ghi vào `~/cka/lab/08-11.txt`.\n\n## Đề\n\n1. StorageClass mặc định của cluster tên gì?\n2. Provisioner của nó là gì?\n3. Class `local-storage` có `volumeBindingMode` gì?\n4. Tạo PVC `local-pvc`: class `local-storage`, RWO, 500Mi. Nó Pending; giải thích cho mình.\n5. Tạo Pod `nginx` (`nginx:1.27`) gắn `local-pvc` ở `/var/www/html`. PVC phải bind vào `local-pv`.\n6. Tạo StorageClass `delayed-volume-sc`: provisioner `kubernetes.io/no-provisioner`, `WaitForFirstConsumer`.\n7. Tạo PVC `data-pvc` 1Gi không ghi class và một Pod `data-user` dùng nó. PVC phải Bound qua cấp phát động.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/08-11.sh kiem-tra\nbash scripts/lab/08-11.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get sc                         # 1: standard (default)  2: rancher.io/local-path  3: WaitForFirstConsumer\n# 4: PVC có storageClassName: local-storage; Pending vì WaitForFirstConsumer, chưa có Pod\n# 5: Pod có volumes: [{name: data, persistentVolumeClaim: {claimName: local-pvc}}]\nkubectl get pvc local-pvc              #    Bound local-pv; Pod chạy trên cka-worker (nodeAffinity của PV)\n# 6: YAML StorageClass ở bài 8.10, provisioner kubernetes.io/no-provisioner\n# 7: PVC không có storageClassName → nhận standard; tạo Pod dùng nó rồi\nkubectl get pvc data-pvc               #    Bound, VOLUME pvc-...\n```\n\nCâu 5: Pod nginx bị kéo về `cka-worker` vì PV `local` có `nodeAffinity` trỏ vào node đó.\n\n</details>\n\n"
   },
   "0030-nen-mang-linux": {
    "id": "0030-nen-mang-linux",
@@ -5517,14 +5569,28 @@ window.COURSE = {
   "lessons/07-32-custom-controllers.html": "07-32-custom-controllers",
   "lessons/07-33-operator-framework.md": "07-33-operator-framework",
   "lessons/07-33-operator-framework.html": "07-33-operator-framework",
-  "lessons/0028-volume-pv-pvc.md": "0028-volume-pv-pvc",
-  "lessons/0028-volume-pv-pvc.html": "0028-volume-pv-pvc",
-  "lessons/0028b-volume-pv-pvc-thuc-hanh.md": "0028b-volume-pv-pvc-thuc-hanh",
-  "lessons/0028b-volume-pv-pvc-thuc-hanh.html": "0028b-volume-pv-pvc-thuc-hanh",
-  "lessons/0029-storageclass-va-csi.md": "0029-storageclass-va-csi",
-  "lessons/0029-storageclass-va-csi.html": "0029-storageclass-va-csi",
-  "lessons/0029b-storageclass-va-csi-thuc-hanh.md": "0029b-storageclass-va-csi-thuc-hanh",
-  "lessons/0029b-storageclass-va-csi-thuc-hanh.html": "0029b-storageclass-va-csi-thuc-hanh",
+  "lessons/08-01-section-introduction.md": "08-01-section-introduction",
+  "lessons/08-01-section-introduction.html": "08-01-section-introduction",
+  "lessons/08-02-storage-in-docker.md": "08-02-storage-in-docker",
+  "lessons/08-02-storage-in-docker.html": "08-02-storage-in-docker",
+  "lessons/08-03-volume-driver-plugins-in-docker.md": "08-03-volume-driver-plugins-in-docker",
+  "lessons/08-03-volume-driver-plugins-in-docker.html": "08-03-volume-driver-plugins-in-docker",
+  "lessons/08-04-container-storage-interface.md": "08-04-container-storage-interface",
+  "lessons/08-04-container-storage-interface.html": "08-04-container-storage-interface",
+  "lessons/08-05-volumes.md": "08-05-volumes",
+  "lessons/08-05-volumes.html": "08-05-volumes",
+  "lessons/08-06-persistent-volumes.md": "08-06-persistent-volumes",
+  "lessons/08-06-persistent-volumes.html": "08-06-persistent-volumes",
+  "lessons/08-07-persistent-volume-claims.md": "08-07-persistent-volume-claims",
+  "lessons/08-07-persistent-volume-claims.html": "08-07-persistent-volume-claims",
+  "lessons/08-08-using-pvcs-in-pods.md": "08-08-using-pvcs-in-pods",
+  "lessons/08-08-using-pvcs-in-pods.html": "08-08-using-pvcs-in-pods",
+  "lessons/08-09-lab-persistent-volumes-and-claims.md": "08-09-lab-persistent-volumes-and-claims",
+  "lessons/08-09-lab-persistent-volumes-and-claims.html": "08-09-lab-persistent-volumes-and-claims",
+  "lessons/08-10-storage-class.md": "08-10-storage-class",
+  "lessons/08-10-storage-class.html": "08-10-storage-class",
+  "lessons/08-11-lab-storage-class.md": "08-11-lab-storage-class",
+  "lessons/08-11-lab-storage-class.html": "08-11-lab-storage-class",
   "lessons/0030-nen-mang-linux.md": "0030-nen-mang-linux",
   "lessons/0030-nen-mang-linux.html": "0030-nen-mang-linux",
   "lessons/0030b-nen-mang-linux-thuc-hanh.md": "0030b-nen-mang-linux-thuc-hanh",
