@@ -348,23 +348,39 @@ window.COURSE = {
   {
    "title": "4 · Logging & Monitoring",
    "items": [
-    "0012-giam-sat-va-log",
-    "0012b-giam-sat-va-log-thuc-hanh"
+    "04-01-section-introduction",
+    "04-02-monitor-cluster-components",
+    "04-03-lab-monitoring-cluster-components",
+    "04-04-managing-application-logs",
+    "04-05-lab-monitor-application-logs"
    ]
   },
   {
    "title": "5 · Application Lifecycle Management",
    "items": [
-    "0013-rolling-update-va-rollback",
-    "0013b-rolling-update-va-rollback-thuc-hanh",
-    "0014-cau-hinh-ung-dung",
-    "0014b-cau-hinh-ung-dung-thuc-hanh",
-    "0015-multi-container-init-sidecar",
-    "0015b-multi-container-init-sidecar-thuc-hanh",
-    "0016-probe-va-tu-phuc-hoi",
-    "0016b-probe-va-tu-phuc-hoi-thuc-hanh",
-    "0017-autoscaling",
-    "0017b-autoscaling-thuc-hanh"
+    "05-01-section-introduction",
+    "05-02-rolling-updates-and-rollbacks",
+    "05-03-lab-rolling-updates-and-rollbacks",
+    "05-04-commands-and-arguments-in-docker",
+    "05-05-commands-and-arguments-in-kubernetes",
+    "05-06-lab-commands-and-arguments",
+    "05-07-environment-variables",
+    "05-08-configmaps",
+    "05-09-lab-env-variables-and-configmaps",
+    "05-10-secrets",
+    "05-11-lab-secrets",
+    "05-12-encrypting-secret-data-at-rest",
+    "05-13-multi-container-pods",
+    "05-14-multi-container-design-patterns",
+    "05-15-initcontainers",
+    "05-16-lab-multi-container-and-init-containers",
+    "05-17-self-healing-applications",
+    "05-18-introduction-to-autoscaling",
+    "05-19-horizontal-pod-autoscaler",
+    "05-20-lab-manual-scaling-and-hpa",
+    "05-21-in-place-resize-of-pods",
+    "05-22-vertical-pod-autoscaler",
+    "05-23-lab-vpa"
    ]
   },
   {
@@ -2050,569 +2066,600 @@ window.COURSE = {
    "quizzes": {},
    "md": "# Lab: admission controller\n\nBật NamespaceAutoProvision, tắt DefaultStorageClass trong manifest API server, rồi viết một ValidatingAdmissionPolicy. API server sẽ khởi động lại một lần.\n\n**Từ đã biết:** admission plugin, ValidatingAdmissionPolicy ([3.22](03-22-admission-controllers.md), [3.23](03-23-validating-and-mutating-admission-controllers.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (sửa manifest trong node control plane).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6. Script lưu bản gốc manifest ở `/root/lab-bak` trong node; `don-dep` trả lại.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-24.sh chuan-bi\n```\n\nCâu 1–2: ghi vào `~/cka/lab/03-24.txt`. Sửa manifest: `docker exec cka-control-plane sed -i ...`, hoặc cài vim trong node (`apt-get update && apt-get install -y vim`).\n\n## Đề\n\n1. Manifest API server bật thêm plugin nào ngoài bộ mặc định?\n2. Plugin bật mặc định nào từ chối tạo Pod trong namespace chưa tồn tại?\n3. Bật thêm `NamespaceAutoProvision`. API server phải lên lại.\n4. Tạo Pod `nginx` image `nginx:1.27` trong namespace `lab-auto` (chưa có).\n5. Tắt plugin `DefaultStorageClass`.\n6. Tạo ValidatingAdmissionPolicy và Binding: Deployment không được tạo hay sửa với quá 5 bản.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-24.sh kiem-tra\nbash scripts/lab/03-24.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ndocker exec cka-control-plane grep admission /etc/kubernetes/manifests/kube-apiserver.yaml   # 1: NodeRestriction\n                                                                                           # 2: NamespaceLifecycle\ndocker exec cka-control-plane sed -i \\\n  's#--enable-admission-plugins=NodeRestriction#--enable-admission-plugins=NodeRestriction,NamespaceAutoProvision\\n    - --disable-admission-plugins=DefaultStorageClass#' \\\n  /etc/kubernetes/manifests/kube-apiserver.yaml                                             # 3 và 5\nuntil kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done\nkubectl run nginx --image=nginx:1.27 -n lab-auto                                           # 4 (lặp lại nếu bị từ chối)\nkubectl apply -f vap.yaml                                                                  # 6: YAML ở bài 3.23\n```\n\nCâu 4: khi chạy thử, hai lần `run` đầu bị từ chối với `error looking up service account lab-auto/default: serviceaccount \"default\" not found`: namespace vừa được tự tạo, controller chưa kịp tạo ServiceAccount `default`. Lần thứ ba thành công.\n\n</details>\n\n"
   },
-  "0012-giam-sat-va-log": {
-   "id": "0012-giam-sat-va-log",
+  "04-01-section-introduction": {
+   "id": "04-01-section-introduction",
    "kind": "lesson",
-   "num": "0012",
-   "title": "12 · Giám sát tài nguyên và log",
-   "src": "lessons/0012-giam-sat-va-log.md",
-   "html": "lessons/0012-giam-sat-va-log.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "kubectl top node báo error: Metrics API not available. Nguyên nhân hợp lý nhất?",
-      "options": [
-       "kubelet trên các node đã ngừng chạy",
-       "metrics-server chưa cài hoặc chưa sẵn sàng",
-       "Node chưa có request CPU nào được đặt",
-       "kubectl thiếu cờ --all-namespaces"
-      ],
-      "answer": 1,
-      "why": "kubectl top đọc Metrics API do metrics-server cung cấp. Trên kubeadm, metrics-server còn cần --kubelet-insecure-tls (hoặc chứng chỉ kubelet do CA ký)."
-     },
-     {
-      "q": "Pod có hai container app và sidecar. kubectl logs P in gì?",
-      "options": [
-       "Log của cả hai container, xen kẽ nhau",
-       "Lỗi: phải chỉ định container bằng -c",
-       "Log của container mặc định, kèm dòng Defaulted",
-       "Chỉ log của container được tạo sau cùng"
-      ],
-      "answer": 2,
-      "why": "Lab 12b: \"Defaulted container \"app\" out of: app, sidecar\". Muốn cả hai thì --all-containers."
-     },
-     {
-      "q": "API server chết, kubectl không dùng được. Đọc log của nó bằng cách nào?",
-      "options": [
-       "Trên node control-plane: crictl logs hoặc đọc /var/log/pods",
-       "journalctl -u kube-apiserver trên node control-plane",
-       "kubectl logs với cờ --insecure-skip-tls-verify",
-       "Mở Metrics API để xem log của kube-apiserver"
-      ],
-      "answer": 0,
-      "why": "API server là static Pod, không phải unit systemd. Log của nó vẫn được runtime ghi vào /var/log/pods; crictl đọc qua CRI."
-     }
-    ]
-   },
-   "md": "# Giám sát tài nguyên và log\n\nHai câu hỏi đầu tiên khi một thứ chạy sai: nó đang ăn bao nhiêu tài nguyên, và nó in ra gì. `kubectl top` trả lời câu đầu (cần metrics-server), `kubectl logs` và `kubectl events` trả lời câu sau.\n\n**Từ đã biết:** kubelet, crictl ([bài 2](0002-thanh-phan-cluster.md)), request/limit ([bài 8](0008-tai-nguyen-limitrange-quota.md)), static Pod. **Từ mới:** metrics-server, Metrics API, `kubectl top`, stdout/stderr, `kubectl logs`, `--previous`, `kubectl events`, `/var/log/pods`, `journalctl`. **Domain:** Troubleshooting. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** tìm được Pod và node tốn tài nguyên nhất, đọc log của đúng container (kể cả container đã chết), và biết log nằm ở đâu trên node khi kubectl không dùng được.\n\n## 1. metrics-server và `kubectl top`\n\nkubelet đo CPU và memory của từng container. **metrics-server** gom số liệu đó từ mọi kubelet, giữ trong bộ nhớ (không lưu lịch sử) và cung cấp qua **Metrics API** (`metrics.k8s.io`) ([Resource metrics pipeline](https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/)). `kubectl top` và HPA (bài 17) đọc API này. Cluster kubeadm không cài sẵn metrics-server.\n\n```\nkubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml\n```\n\nYêu cầu: chứng chỉ của kubelet phải do CA của cluster ký, \"or disable certificate validation by passing `--kubelet-insecure-tls`\" ([metrics-server README](https://github.com/kubernetes-sigs/metrics-server#requirements)). kubeadm mặc định tạo chứng chỉ kubelet tự ký, nên trên kind và trên lab cần thêm cờ đó (chỉ dùng cho lab).\n\n```\nkubectl top node\nkubectl top pod -A --sort-by=cpu          # hoặc --sort-by=memory\nkubectl top pod -n kube-system --containers\nkubectl top pod -l app=web\n```\n\n## 2. Log của container\n\nKubernetes lấy log từ stdout và stderr của container. kubelet bảo runtime ghi chúng thành file trên node, mặc định dưới `/var/log/pods`, và xoay vòng theo `containerLogMaxSize` (mặc định 10Mi) và `containerLogMaxFiles` (mặc định 5) ([Logging Architecture](https://kubernetes.io/docs/concepts/cluster-administration/logging/)).\n\n| Lệnh | Dùng khi |\n|---|---|\n| `kubectl logs P` | Pod một container (nhiều container thì lấy container mặc định và in \"Defaulted container\") |\n| `kubectl logs P -c app` | Chọn container |\n| `kubectl logs P --all-containers --prefix` | Mọi container, mỗi dòng có tiền tố `[pod/P/container]` |\n| `kubectl logs P -f --tail=20` | Theo dõi, chỉ lấy 20 dòng cuối |\n| `kubectl logs P --since=1h --timestamps` | Giới hạn thời gian, thêm mốc giờ |\n| `kubectl logs -l app=web --all-containers` | Nhiều Pod theo nhãn (tối đa 5 luồng song song mặc định) |\n| `kubectl logs deploy/web` | Một Pod của Deployment |\n| `kubectl logs P --previous` | Lần chạy trước của container (khi nó đã restart) |\n\nNguồn: [kubectl logs](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/). Lưu ý từ lab 12b: khi container đang ở trạng thái chết trong vòng `CrashLoopBackOff`, `kubectl logs` (không cờ) thường đã in log của lần chạy vừa hỏng; `--previous` lùi thêm một lần nữa và có thể báo không còn log.\n\n## 3. Event\n\nEvent là bản ghi ngắn do các thành phần ghi lại: scheduler (`Scheduled`, `FailedScheduling`), kubelet (`Pulled`, `BackOff`, `Unhealthy`), controller (`FailedCreate`). Event chỉ được giữ trong thời gian ngắn (mặc định một giờ).\n\n```\nkubectl events --for pod/crash\nkubectl events --types=Warning -A\nkubectl get events --sort-by=.lastTimestamp\n```\n\nNguồn: [kubectl events](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_events/).\n\n## 4. Khi kubectl không dùng được\n\n| Cần | Trên node |\n|---|---|\n| Log container | `/var/log/pods/<ns>_<pod>_<uid>/<container>/0.log`; `/var/log/containers/*.log` là symlink tới đó |\n| Log container theo ID | `crictl ps -a`, `crictl logs <id>` |\n| Log kubelet, containerd | `journalctl -u kubelet`, `journalctl -u containerd` |\n\nControl plane kubeadm là static Pod, nên log của API server, scheduler... cũng nằm trong `/var/log/pods` và đọc được bằng `crictl logs` kể cả khi API server chết.\n\n## Mẹo phòng thi\n\n- \"Ghi tên Pod tốn CPU nhất có nhãn X vào /opt/...\" : `kubectl top pod -l X --sort-by=cpu --no-headers | head -1 | awk '{print $1}' > /opt/...`. Đọc kỹ namespace.\n- Đề bảo \"lưu log của container Y\" : `kubectl logs P -c Y > /path`; quên `-c` là lưu nhầm container.\n- `kubectl top` báo `Metrics API not available`: metrics-server chưa sẵn sàng; đợi 30–60 giây sau khi Pod Ready.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Logging Architecture](https://kubernetes.io/docs/concepts/cluster-administration/logging/)** (15 phút): log đi từ container ra file trên node thế nào, ai xoay vòng nó.\n\n",
-   "pair": "0012b-giam-sat-va-log-thuc-hanh"
+   "num": "04-01",
+   "title": "4.1 · Logging & Monitoring: Section Introduction",
+   "src": "lessons/04-01-section-introduction.md",
+   "html": "lessons/04-01-section-introduction.html",
+   "quizzes": {},
+   "md": "# Phần 4: xem tài nguyên và log\n\nHai câu hỏi đầu tiên khi có sự cố: cái gì đang dùng nhiều tài nguyên, và chương trình đã in ra gì. Phần này cài metrics-server để có `kubectl top`, và tập đọc log của Pod.\n\n**Từ đã biết:** Pod, container, kubelet ([2.11](02-11-kubelet.md)). **Domain:** Troubleshooting. Thời gian: khoảng 2 phút.\n\n**Sau bài này bạn có:** biết hai lab của phần và cần cài gì trước.\n\n## Bản đồ phần\n\n| Bài | Nội dung | Lab |\n|---|---|---|\n| 4.2–4.3 | metrics-server, `kubectl top` | 4.3 |\n| 4.4–4.5 | `kubectl logs`: container, `--previous`, `-f`; log trên node | 4.5 |\n\nmetrics-server cài ở bài 4.2 cũng là điều kiện của HPA ở Phần 5.\n\n"
   },
-  "0012b-giam-sat-va-log-thuc-hanh": {
-   "id": "0012b-giam-sat-va-log-thuc-hanh",
-   "kind": "lab",
-   "num": "0012b",
-   "title": "12b · metrics-server, top, logs: thực hành",
-   "src": "lessons/0012b-giam-sat-va-log-thuc-hanh.md",
-   "html": "lessons/0012b-giam-sat-va-log-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Vì sao metrics-server ở bước 1 không bao giờ Ready?",
-      "options": [
-       "Image của nó không tải được từ registry",
-       "Cluster kind không hỗ trợ Metrics API",
-       "Nó từ chối chứng chỉ tự ký của kubelet",
-       "Nó cần quyền admin mà ServiceAccount thiếu"
-      ],
-      "answer": 2,
-      "why": "kubeadm cấp chứng chỉ serving tự ký cho kubelet; metrics-server mặc định kiểm chứng chỉ nên gọi kubelet thất bại, readiness trả 500."
-     },
-     {
-      "q": "Lệnh nào in đúng tên Pod tốn CPU nhất trong mọi namespace?",
-      "options": [
-       "kubectl top pod -A --sort-by=cpu --no-headers | head -1 | awk '{print $2}'",
-       "kubectl top pod -A --sort-by=cpu --no-headers | tail -1 | awk '{print $1}'",
-       "kubectl top pod -A --sort-by=memory --no-headers | head -1 | awk '{print $2}'",
-       "kubectl top node --sort-by=cpu --no-headers | head -1 | awk '{print $1}'"
-      ],
-      "answer": 0,
-      "why": "Sắp theo cpu giảm dần, lấy dòng đầu; với -A cột 1 là NAMESPACE nên tên Pod ở cột 2."
-     },
-     {
-      "q": "Trong file /var/log/pods/.../app/0.log, mỗi dòng bắt đầu bằng gì?",
-      "options": [
-       "Tên Pod và tên container",
-       "Mốc giờ, rồi stdout hoặc stderr",
-       "Mức log như INFO hoặc ERROR",
-       "Số thứ tự dòng trong container"
-      ],
-      "answer": 1,
-      "why": "Định dạng CRI: <thời điểm> <stdout|stderr> <cờ> <nội dung>, vd \"2026-11-25T17:11:52Z stdout F app dong 18\"."
-     }
-    ]
-   },
-   "md": "# metrics-server, top, logs: thực hành\n\nCài metrics-server và sửa nó cho chạy được trên kind, xếp hạng Pod theo tài nguyên, đọc log của Pod hai container và của một Pod liên tục crash, rồi tìm file log trên node.\n\n**Từ đã biết:** metrics-server, `kubectl top`, `kubectl logs`, `--previous`, event, `/var/log/pods` ([bài 12](0012-giam-sat-va-log.md)). **Từ mới:** `kubectl patch --type=json`, APIService. **Domain:** Troubleshooting. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** `kubectl top` chạy trên cluster `cka`, và đã tự lần ra lý do một Pod crash chỉ bằng log.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. Số CPU/memory sẽ khác.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 12: cờ nào metrics-server cần trên cluster kubeadm? File log container nằm ở thư mục nào trên node?\n\n### Bước 1 · Cài metrics-server, xem nó hỏng\n\n```\nmkdir -p ~/cka/m4 && cd ~/cka/m4\nkubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml\nkubectl -n kube-system get deploy metrics-server -o jsonpath='{.spec.template.spec.containers[0].image}{\"\\n\"}'\nsleep 60\nkubectl -n kube-system get pods -l k8s-app=metrics-server\nkubectl top node\nkubectl events -n kube-system --types=Warning | grep metrics-server | tail -2\n```\n\nMong đợi: danh sách object được tạo, trong đó có `deployment.apps/metrics-server` và `apiservice.apiregistration.k8s.io/v1beta1.metrics.k8s.io`. Image `registry.k8s.io/metrics-server/metrics-server:v0.9.1`. Pod `0/1` không bao giờ Ready; `kubectl top node` báo `error: Metrics API not available`; event `Unhealthy ... Readiness probe failed: HTTP probe failed with statuscode: 500`. metrics-server không tin chứng chỉ tự ký của kubelet.\n\nTôi đã xong bước 1\n\n### Bước 2 · Thêm `--kubelet-insecure-tls`\n\n```\nkubectl -n kube-system patch deployment metrics-server --type=json \\\n  -p='[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"--kubelet-insecure-tls\"}]'\nkubectl -n kube-system rollout status deploy/metrics-server\nsleep 30\nkubectl top node\nkubectl get apiservices | grep metrics\n```\n\nMong đợi: `deployment.apps/metrics-server patched`, rollout xong. `top node` in bảng `NAME CPU(cores) CPU(%) MEMORY(bytes) MEMORY(%)`: control-plane khoảng `160m`, `900Mi`; mỗi worker vài chục millicore, vài trăm Mi. APIService `v1beta1.metrics.k8s.io kube-system/metrics-server True`. (Patch JSON thêm một phần tử vào cuối mảng `args`; trong phòng thi dùng `kubectl edit` cũng được.)\n\nTôi đã xong bước 2\n\n### Bước 3 · Xếp hạng Pod\n\n```\nkubectl top pod -A --sort-by=memory | head -5\nkubectl top pod -n kube-system --containers | head -4\nkubectl top pod -A --sort-by=cpu --no-headers | head -1 | awk '{print $2}'\n```\n\nMong đợi: Pod ăn memory nhiều nhất là `kube-apiserver-cka-control-plane` (khoảng 260Mi), sau đó `kube-controller-manager`, `etcd`. `--containers` thêm cột `NAME` là tên container. Lệnh cuối in đúng một tên Pod: cột 2 vì có cột NAMESPACE do `-A`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Log của Pod hai container\n\n```\ncat > logger.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: logger\n  labels:\n    app: logger\nspec:\n  containers:\n  - name: app\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"i=0; while true; do echo \\\"app dong $i\\\"; i=$((i+1)); sleep 2; done\"]\n  - name: sidecar\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"while true; do echo sidecar song; sleep 5; done\"]\nEOF\nkubectl apply -f logger.yaml\nkubectl wait --for=condition=Ready pod/logger; sleep 8\nkubectl logs logger | head -3\nkubectl logs logger -c app --tail=2\nkubectl logs logger --all-containers --prefix --tail=1\nkubectl logs logger -c app --timestamps --tail=1\nkubectl logs -l app=logger --all-containers --prefix --tail=1\n```\n\nMong đợi: lệnh đầu in `Defaulted container \"app\" out of: app, sidecar` rồi `app dong 0`, `app dong 1`. `--prefix` cho dòng dạng `[pod/logger/sidecar] sidecar song` và `[pod/logger/app] app dong 4`. `--timestamps` thêm mốc giờ RFC3339 đầu dòng, như `2026-11-25T17:11:22.652690166Z app dong 4`.\n\nTôi đã xong bước 4\n\n### Bước 5 · Pod crash: lý do nằm trong log\n\n```\nkubectl run crash --image=busybox:1.37 -- sh -c 'echo \"khoi dong\"; sleep 3; echo \"loi: thieu cau hinh DB_URL\" >&2; exit 1'\nsleep 30\nkubectl get pod crash\nkubectl logs crash\nkubectl logs crash --previous\nkubectl describe pod crash | grep -A4 \"Last State\"\nkubectl events --for pod/crash | tail -2\n```\n\nMong đợi: `crash 0/1 Error` hoặc `CrashLoopBackOff`, RESTARTS 2. `kubectl logs` in `khoi dong` và `loi: thieu cau hinh DB_URL` (stdout và stderr chung một luồng log). `--previous` lúc chạy thử báo `unable to retrieve container logs for containerd://...`: container hiện tại đã chết, lần trước nó nữa đã bị dọn. Describe: `Last State: Terminated`, `Reason: Error`, `Exit Code: 1`. Event: `Warning BackOff ... Back-off restarting failed container crash`.\n\nTôi đã xong bước 5\n\n### Bước 6 · Log trên node\n\n```\nN=$(kubectl get pod logger -o jsonpath='{.spec.nodeName}'); echo $N\ndocker exec $N sh -c 'ls /var/log/pods | grep logger'\ndocker exec $N sh -c 'ls /var/log/pods/default_logger_*/'\ndocker exec $N sh -c 'ls -l /var/log/containers | grep logger'\ndocker exec $N sh -c 'tail -2 /var/log/pods/default_logger_*/app/0.log'\ndocker exec $N sh -c 'journalctl -u kubelet --no-pager | tail -2'\nkubectl delete pod logger crash\n```\n\nMong đợi: thư mục `default_logger_<uid>` có hai thư mục con `app` và `sidecar`. `/var/log/containers/logger_default_app-<id>.log` là symlink trỏ về `/var/log/pods/.../app/0.log`. Mỗi dòng trong file có dạng `2026-11-25T17:11:52.127659256Z stdout F app dong 18`: mốc giờ, luồng (stdout/stderr), cờ, nội dung. `journalctl` in log của kubelet. Giữ metrics-server cho các bài sau.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nPod crash: đọc theo thứ tự `kubectl describe pod` (Last State, Exit Code, Events) rồi `kubectl logs`. Exit Code 137 thường là bị giết (OOMKilled hoặc liveness probe), 1 là lỗi của chính app.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Debug Running Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/)** (20 phút): `kubectl logs`, `exec`, và `kubectl debug` (module 14 dùng lại).\n\n",
-   "pair": "0012-giam-sat-va-log"
-  },
-  "0013-rolling-update-va-rollback": {
-   "id": "0013-rolling-update-va-rollback",
+  "04-02-monitor-cluster-components": {
+   "id": "04-02-monitor-cluster-components",
    "kind": "lesson",
-   "num": "0013",
-   "title": "13 · Rolling update và rollback",
-   "src": "lessons/0013-rolling-update-va-rollback.md",
-   "html": "lessons/0013-rolling-update-va-rollback.html",
+   "num": "04-02",
+   "title": "4.2 · Monitor Cluster Components",
+   "src": "lessons/04-02-monitor-cluster-components.md",
+   "html": "lessons/04-02-monitor-cluster-components.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Lệnh nào KHÔNG tạo revision mới cho Deployment?",
+      "q": "kubectl top báo Metrics API not available. Nghi gì?",
       "options": [
-       "kubectl set image deploy/web nginx=nginx:1.28",
-       "kubectl scale deploy/web --replicas=8",
-       "kubectl rollout restart deploy/web",
-       "kubectl set env deploy/web MODE=prod"
+       "kubelet chết trên mọi node",
+       "metrics-server chưa chạy hoặc chưa Ready",
+       "Pod không khai request",
+       "API server sai cổng"
       ],
       "answer": 1,
-      "why": "Revision mới chỉ sinh khi .spec.template đổi. scale chỉ đổi replicas. restart thêm annotation thời gian vào template nên cũng tạo revision."
+      "why": "Metrics API do metrics-server phục vụ qua APIService; chưa có nó thì không có số liệu."
      },
      {
-      "q": "Deployment 4 bản, mặc định 25%. Bạn đặt image không tồn tại. Sau vài phút?",
+      "q": "kubectl top pod --sort-by=memory xếp theo thứ tự nào?",
       "options": [
-       "Cả 4 Pod mới đều ImagePullBackOff, app ngừng chạy",
-       "Deployment tự rollback về image cũ sau 60 giây",
-       "Vài Pod mới kẹt, các Pod cũ còn lại vẫn phục vụ",
-       "Lệnh set image bị từ chối vì image không có"
+       "Tăng dần",
+       "Giảm dần",
+       "Theo tên",
+       "Theo tuổi"
       ],
-      "answer": 2,
-      "why": "maxUnavailable 25% chỉ cho thiếu 1 Pod sẵn sàng; Pod mới không Ready nên Deployment ngừng bỏ Pod cũ. Lab 13b: 3/4 READY, 2 Pod mới ErrImagePull."
-     },
-     {
-      "q": "History có revision 1, 2, 3. Bạn chạy rollout undo --to-revision=1. History sau đó?",
-      "options": [
-       "1, 2, 3, với revision 1 được đánh dấu hiện tại",
-       "1 và 2, vì revision 3 đã bị huỷ bỏ",
-       "1, 2, 3, 4 với revision 4 trùng image với 2",
-       "2, 3, 4, với revision 4 là template của 1"
-      ],
-      "answer": 3,
-      "why": "undo chép template cũ thành revision mới nhất; số cũ biến mất khỏi lịch sử. Lab 13b thấy đúng như vậy."
+      "answer": 1,
+      "why": "top xếp giảm dần, dòng đầu là Pod dùng nhiều nhất (khác get --sort-by xếp tăng dần)."
      }
     ]
    },
-   "md": "# Rolling update và rollback\n\nĐổi template của Deployment thì nó tạo một ReplicaSet mới và dời Pod từ cũ sang mới theo từng đợt. ReplicaSet cũ vẫn được giữ lại, nên quay về bản trước chỉ là dời ngược lại.\n\n**Từ đã biết:** Deployment, ReplicaSet, `pod-template-hash` ([bài 3](0003-pod-replicaset-deployment.md)), `kubectl set image` ([bài 5b](0005b-kubectl-toc-do-phong-thi.md)). **Từ mới:** rollout, revision, strategy (`RollingUpdate`, `Recreate`), `maxSurge`, `maxUnavailable`, `change-cause`, `revisionHistoryLimit`, `progressDeadlineSeconds`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** nâng phiên bản, đọc lịch sử, quay về đúng revision, và biết vì sao rollout với image hỏng không làm sập app.\n\n## 1. Cái gì kích hoạt rollout\n\nChỉ thay đổi trong `.spec.template` (image, env, nhãn của Pod...) mới tạo rollout mới. Đổi `replicas` thì không: đó là scale ([Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)). Mỗi rollout là một **revision**, gắn với một ReplicaSet.\n\n## 2. Hai chiến lược\n\n| `strategy.type` | Cách làm |\n|---|---|\n| `RollingUpdate` (mặc định) | Thay dần. `maxSurge`: được tạo thêm bao nhiêu Pod vượt `replicas`. `maxUnavailable`: được thiếu bao nhiêu Pod sẵn sàng. Cả hai mặc định `25%`. |\n| `Recreate` | Giết hết Pod cũ rồi mới tạo Pod mới. Có khoảng ngừng phục vụ; dùng khi hai phiên bản không được chạy cùng lúc. |\n\nVới 4 bản và mặc định 25%: tối đa 5 Pod tồn tại, tối thiểu 3 Pod sẵn sàng. Đặt `maxSurge: 1, maxUnavailable: 0` là \"không bao giờ thiếu Pod\": tạo một Pod mới, đợi nó Ready, rồi mới bỏ một Pod cũ.\n\n## 3. Lệnh rollout\n\n```\nkubectl set image deploy/web nginx=nginx:1.28\nkubectl annotate deploy/web kubernetes.io/change-cause=\"len nginx 1.28\"\nkubectl rollout status deploy/web\nkubectl rollout history deploy/web\nkubectl rollout history deploy/web --revision=2\nkubectl rollout undo deploy/web                  # về revision trước\nkubectl rollout undo deploy/web --to-revision=1\nkubectl rollout pause deploy/web                 # gom nhiều thay đổi, chưa rollout\nkubectl rollout resume deploy/web\nkubectl rollout restart deploy/web               # tạo lại mọi Pod, cùng template\n```\n\n- Cột `CHANGE-CAUSE` lấy từ annotation `kubernetes.io/change-cause`. Cờ `--record` đã deprecated.\n- `undo` không quay ngược số: nó chép template của revision cũ thành một revision *mới*, và số cũ biến khỏi lịch sử (lab 13b: undo về 1 tạo revision 5).\n- `revisionHistoryLimit` (mặc định 10) là số ReplicaSet cũ được giữ. Đặt 0 thì không rollback được.\n- `progressDeadlineSeconds` (mặc định 600): quá hạn mà rollout chưa tiến thì Deployment có condition `Progressing=False`, và `kubectl rollout status` trả mã thoát khác 0.\n\n## 4. Rollout với image hỏng\n\nVới RollingUpdate, Deployment tạo vài Pod mới; chúng kẹt ở `ErrImagePull`/`ImagePullBackOff` và không bao giờ Ready. Vì `maxUnavailable`, Deployment không bỏ thêm Pod cũ: app vẫn phục vụ bằng các Pod cũ. Rollout đứng yên cho tới khi bạn sửa image hoặc `undo`.\n\n## Mẹo phòng thi\n\n- Đề hỏi \"revision nào dùng image X\": `kubectl rollout history deploy/web --revision=N` từng số, hoặc xem `kubectl get rs -o wide` (cột IMAGES).\n- `rollout status` đứng chờ lâu: thêm `--timeout=60s` để không tốn thời gian.\n- `kubectl edit deploy` sửa image cũng là một rollout, giống `set image`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)** (25 phút): đọc \"Updating a Deployment\", \"Rolling Back a Deployment\", \"Pausing and Resuming\".\n\n",
-   "pair": "0013b-rolling-update-va-rollback-thuc-hanh"
+   "md": "# metrics-server và kubectl top\n\nKubernetes không lưu số liệu CPU, memory. metrics-server hỏi kubelet trên mỗi node, giữ số liệu mới nhất trong bộ nhớ, và đưa chúng ra qua Metrics API. `kubectl top` và HPA đọc từ đó.\n\n**Từ đã biết:** kubelet ([2.11](02-11-kubelet.md)). **Từ mới:** metrics-server, Metrics API, cAdvisor, `kubectl top`, APIService. **Domain:** Troubleshooting: \"Monitor cluster and application resource usage\". Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** metrics-server chạy trên cluster `cka`, và `kubectl top` xếp hạng được Pod.\n\n**Chạy trên:** kind hoặc Docker Desktop (cài metrics-server bằng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37 (2026-11-25): các dòng \"Mong đợi\" là đầu ra thật.\n\n## 1. Đường đi của số liệu\n\ncAdvisor trong kubelet đo container → metrics-server gọi kubelet mỗi khoảng 15 giây → API server phục vụ Metrics API (`metrics.k8s.io`) qua một APIService → `kubectl top`, HPA đọc. Chỉ có số liệu hiện tại; muốn lịch sử thì cần Prometheus ([Resource metrics pipeline](https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/)).\n\n## 2. Cài trên kind\n\n```\nkubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml\nkubectl -n kube-system patch deployment metrics-server --type=json \\\n  -p='[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"--kubelet-insecure-tls\"}]'\nkubectl -n kube-system rollout status deploy/metrics-server\nsleep 30; kubectl top node\n```\n\nMong đợi: image `registry.k8s.io/metrics-server/metrics-server:v0.9.1`. Không có bản vá, Pod không bao giờ Ready và `kubectl top` báo `error: Metrics API not available`: chứng chỉ kubelet trên kind không do CA của cluster ký, nên metrics-server cần `--kubelet-insecure-tls` (\"For testing purposes only\", [metrics-server](https://github.com/kubernetes-sigs/metrics-server#requirements)). Sau bản vá: bảng NAME, CPU(cores), CPU(%), MEMORY(bytes), MEMORY(%) cho cả ba node.\n\nmetrics-server đã chạy\n\n## 3. Lệnh\n\n```\nkubectl top node --sort-by=cpu\nkubectl top pod -A --sort-by=memory\nkubectl top pod -n kube-system --containers\nkubectl top pod -A --sort-by=memory --no-headers | head -1\n```\n\n`--sort-by` của `top` xếp giảm dần: dòng đầu là lớn nhất. Có `-A` thì cột 1 là namespace, cột 2 là tên Pod.\n\n## Mẹo phòng thi\n\nGhi kết quả ra file: `kubectl top pod -n X --sort-by=cpu --no-headers | head -1 | awk '{print $1}' > /opt/out.txt`. Đọc kỹ đề muốn tên Pod hay tên container.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Resource metrics pipeline](https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/)** (10 phút): metrics-server lấy số liệu từ đâu.\n\n"
   },
-  "0013b-rolling-update-va-rollback-thuc-hanh": {
-   "id": "0013b-rolling-update-va-rollback-thuc-hanh",
+  "04-03-lab-monitoring-cluster-components": {
+   "id": "04-03-lab-monitoring-cluster-components",
    "kind": "lab",
-   "num": "0013b",
-   "title": "13b · Rolling update và rollback: thực hành",
-   "src": "lessons/0013b-rolling-update-va-rollback-thuc-hanh.md",
-   "html": "lessons/0013b-rolling-update-va-rollback-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Vì sao phải đặt rollingUpdate: null khi đổi sang Recreate?",
-      "options": [
-       "Recreate không cho phép có field rollingUpdate",
-       "null giúp rollout chạy nhanh hơn bình thường",
-       "Để kubectl patch không tạo revision mới",
-       "Để xoá luôn các ReplicaSet cũ của Deployment"
-      ],
-      "answer": 0,
-      "why": "API server từ chối strategy Recreate nếu vẫn còn rollingUpdate. Patch merge cần null để xoá field đó."
-     },
-     {
-      "q": "Đang pause, bạn đổi image. Deployment hiện gì?",
-      "options": [
-       "UP-TO-DATE bằng 4, Pod mới đã chạy",
-       "READY về 0 cho tới khi resume",
-       "UP-TO-DATE bằng 0, chưa Pod nào đổi",
-       "Lệnh set image bị từ chối vì đang pause"
-      ],
-      "answer": 2,
-      "why": "Pause nhận thay đổi template nhưng không rollout. Lab: web 4/4, UP-TO-DATE 0."
-     },
-     {
-      "q": "maxSurge 1, maxUnavailable 0, 4 bản. Rollout làm thế nào?",
-      "options": [
-       "Xoá 1 Pod cũ, rồi tạo 1 Pod mới, lặp lại",
-       "Tạo 1 Pod mới, đợi Ready, rồi xoá 1 Pod cũ",
-       "Tạo 4 Pod mới cùng lúc rồi xoá 4 Pod cũ",
-       "Xoá hết Pod cũ, rồi tạo lại từng Pod mới"
-      ],
-      "answer": 1,
-      "why": "Không được thiếu Pod sẵn sàng (maxUnavailable 0), chỉ được dư 1 (maxSurge 1): luôn tạo trước, bỏ sau."
-     }
-    ]
-   },
-   "md": "# Rolling update và rollback: thực hành\n\nNâng nginx từ 1.27 lên 1.28, thả một image hỏng, quay lui, đổi chiến lược, và gom thay đổi bằng pause.\n\n**Từ đã biết:** rollout, revision, strategy, `maxSurge`/`maxUnavailable`, `change-cause` ([bài 13](0013-rolling-update-va-rollback.md)). **Từ mới:** `kubectl patch` kiểu merge (`-p '{...}'`). **Domain:** Workloads & Scheduling. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** một Deployment đã đi qua 5 revision, và bạn biết trạng thái của từng ReplicaSet sau mỗi bước.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. Hash ReplicaSet sẽ khác.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 13: mặc định của `maxSurge` và `maxUnavailable`? Annotation nào điền cột CHANGE-CAUSE?\n\n### Bước 1 · Deployment và chiến lược mặc định\n\n```\nkubectl create deployment web --image=nginx:1.27 --replicas=4\nkubectl rollout status deploy/web\nkubectl get deploy web -o jsonpath='{.spec.strategy}{\"\\n\"}{.spec.revisionHistoryLimit} {.spec.progressDeadlineSeconds}{\"\\n\"}'\nkubectl annotate deploy web kubernetes.io/change-cause=\"tao moi nginx 1.27\"\n```\n\nMong đợi: `{\"rollingUpdate\":{\"maxSurge\":\"25%\",\"maxUnavailable\":\"25%\"},\"type\":\"RollingUpdate\"}` rồi `10 600`: giữ 10 revision, hạn 600 giây cho mỗi rollout.\n\nTôi đã xong bước 1\n\n### Bước 2 · Nâng lên 1.28\n\n```\nkubectl set image deploy/web nginx=nginx:1.28\nkubectl annotate deploy web kubernetes.io/change-cause=\"len nginx 1.28\" --overwrite\nkubectl rollout status deploy/web\nkubectl get rs -l app=web\nkubectl rollout history deploy/web\nkubectl rollout history deploy/web --revision=2 | head -12\n```\n\nMong đợi: rollout in \"1 old replicas are pending termination...\" rồi `successfully rolled out`. Hai ReplicaSet: bản cũ `0 0 0` (vẫn giữ để rollback), bản mới `4 4 4`. History: `1 tao moi nginx 1.27`, `2 len nginx 1.28`. `--revision=2` in Pod Template với `Image: nginx:1.28` và annotation change-cause.\n\nTôi đã xong bước 2\n\n### Bước 3 · Image hỏng\n\n```\nkubectl set image deploy/web nginx=nginx:9.9.9-khongco\nkubectl annotate deploy web kubernetes.io/change-cause=\"anh hong\" --overwrite\nkubectl rollout status deploy/web --timeout=40s; echo \"exit=$?\"\nkubectl get deploy web\nkubectl get rs -l app=web\nkubectl get pods -l app=web\n```\n\nMong đợi: rollout đứng ở \"2 out of 4 new replicas have been updated...\" rồi `error: timed out waiting for the condition`, `exit=1`. Deployment `3/4`, UP-TO-DATE `2`. ReplicaSet bản 1.28 còn `3 3 3`, bản mới `2 2 0`. Hai Pod mới `ErrImagePull`/`ImagePullBackOff`, ba Pod cũ Running: app vẫn phục vụ.\n\nTôi đã xong bước 3\n\n### Bước 4 · Quay lui\n\n```\nkubectl rollout undo deploy/web\nkubectl rollout status deploy/web\nkubectl rollout history deploy/web\nkubectl get deploy web -o jsonpath='{.spec.template.spec.containers[0].image}{\"\\n\"}'\nkubectl rollout undo deploy/web --to-revision=1\nkubectl rollout status deploy/web\nkubectl get deploy web -o jsonpath='{.spec.template.spec.containers[0].image}{\"\\n\"}'\nkubectl rollout history deploy/web\n```\n\nMong đợi: sau undo đầu, history là `1`, `3 anh hong`, `4 len nginx 1.28`: revision 2 trở thành 4, image `nginx:1.28`. Sau `--to-revision=1`: image `nginx:1.27`, history là `3`, `4`, `5 tao moi nginx 1.27`.\n\nTôi đã xong bước 4\n\n### Bước 5 · Recreate\n\n```\nkubectl patch deploy web -p '{\"spec\":{\"strategy\":{\"type\":\"Recreate\",\"rollingUpdate\":null}}}'\nkubectl get deploy web -o jsonpath='{.spec.strategy}{\"\\n\"}'\nkubectl get pods -l app=web -w &\nkubectl set image deploy/web nginx=nginx:1.28\nsleep 15; kill %1\n```\n\nMong đợi: strategy là `{\"type\":\"Recreate\"}`; phải gỡ `rollingUpdate` (đặt null), vì Recreate không nhận field đó. Trong luồng `-w` (phần này theo docs, lúc chạy thử chưa chụp), cả 4 Pod cũ chuyển `Terminating` trước, rồi 4 Pod mới mới xuất hiện (`Pending` → `ContainerCreating` → `Running`). Ở khoảng giữa không có Pod nào phục vụ.\n\nTôi đã xong bước 5\n\n### Bước 6 · Không bao giờ thiếu Pod, pause và resume\n\n```\nkubectl patch deploy web -p '{\"spec\":{\"strategy\":{\"type\":\"RollingUpdate\",\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0}}}}'\nkubectl rollout restart deploy/web\nkubectl rollout status deploy/web\nkubectl rollout pause deploy/web\nkubectl set image deploy/web nginx=nginx:1.27\nkubectl get deploy web\nkubectl rollout resume deploy/web\nkubectl rollout status deploy/web\nkubectl delete deploy web\n```\n\nMong đợi: strategy `{\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0},\"type\":\"RollingUpdate\"}`; `restart` tạo lại 4 Pod, từng cái một. Khi đang pause, `set image` được nhận nhưng không có gì chạy: `web 4/4`, UP-TO-DATE `0`. Resume thì rollout chạy tới `successfully rolled out`.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nSau `rollout undo`, kiểm lại bằng image thật đang chạy (`kubectl get deploy -o jsonpath` hoặc `kubectl describe deploy`), đừng chỉ nhìn số revision: số đã đổi.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[kubectl rollout](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/)** (5 phút): sáu lệnh con và các cờ của chúng.\n\n",
-   "pair": "0013-rolling-update-va-rollback"
+   "num": "04-03",
+   "title": "4.3 · Lab: Monitoring Cluster Components",
+   "src": "lessons/04-03-lab-monitoring-cluster-components.md",
+   "html": "lessons/04-03-lab-monitoring-cluster-components.html",
+   "quizzes": {},
+   "md": "# Lab: tìm ai dùng nhiều tài nguyên\n\nNamespace `lab-mon` có ba Pod: một ăn memory, một ăn CPU, một nằm yên. Bạn dùng `kubectl top` để chỉ ra từng Pod, và node nào dùng nhiều memory nhất.\n\n**Từ đã biết:** metrics-server, `kubectl top` ([4.2](04-02-monitor-cluster-components.md)). **Domain:** Troubleshooting. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (cần metrics-server).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 1/4 (câu 1 đúng sẵn vì metrics-server đã cài), làm theo đáp án cho 4/4.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/04-03.sh chuan-bi\nsleep 60\n```\n\nCâu 2–4: ghi vào `~/cka/lab/04-03.txt`.\n\n## Đề\n\n1. Cài metrics-server nếu cluster chưa có (bài 4.2), cho tới khi `kubectl top node` chạy.\n2. Pod nào trong `lab-mon` dùng nhiều memory nhất?\n3. Pod nào trong `lab-mon` dùng nhiều CPU nhất?\n4. Node nào dùng nhiều memory nhất?\n\n## Chấm và dọn\n\n```\nbash scripts/lab/04-03.sh kiem-tra\nbash scripts/lab/04-03.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl top pod -n lab-mon --sort-by=memory     # 2: elephant\nkubectl top pod -n lab-mon --sort-by=cpu        # 3: rabbit\nkubectl top node --sort-by=memory               # 4: dòng đầu, thường là cka-control-plane\n```\n\nCâu 4 được chấm theo số liệu lúc bạn chạy `kiem-tra`; nếu hai node sát nhau, chạy lại `top` ngay trước khi chấm.\n\n</details>\n\n"
   },
-  "0014-cau-hinh-ung-dung": {
-   "id": "0014-cau-hinh-ung-dung",
+  "04-04-managing-application-logs": {
+   "id": "04-04-managing-application-logs",
    "kind": "lesson",
-   "num": "0014",
-   "title": "14 · Cấu hình ứng dụng: command, env, ConfigMap, Secret",
-   "src": "lessons/0014-cau-hinh-ung-dung.md",
-   "html": "lessons/0014-cau-hinh-ung-dung.html",
+   "num": "04-04",
+   "title": "4.4 · Managing Application Logs",
+   "src": "lessons/04-04-managing-application-logs.md",
+   "html": "lessons/04-04-managing-application-logs.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Image có ENTRYPOINT [\"nginx\"]. Pod chỉ ghi args: [\"-g\", \"daemon off;\"]. Lệnh chạy là gì?",
+      "q": "Container vừa restart. Xem log của lần chạy bị crash bằng gì?",
       "options": [
-       "Chỉ \"-g daemon off;\", không có nginx",
-       "nginx -g \"daemon off;\"",
-       "CMD gốc của image, bỏ qua args",
-       "sh -c \"-g daemon off;\""
+       "kubectl logs -f",
+       "kubectl logs --previous",
+       "kubectl describe pod",
+       "kubectl logs --tail=0"
       ],
       "answer": 1,
-      "why": "args thay CMD, ENTRYPOINT giữ nguyên. Ghi command thì mới thay ENTRYPOINT."
+      "why": "--previous đọc log của container ngay trước lần restart."
      },
      {
-      "q": "Bạn sửa một ConfigMap đang được Pod dùng làm env và làm volume. Sau 2 phút?",
+      "q": "API server chết. Đọc log của một container trên node ở đâu?",
       "options": [
-       "Cả biến môi trường và file đều đã đổi theo",
-       "Biến môi trường đổi, file trong volume giữ nguyên",
-       "Cả hai giữ nguyên cho tới khi Pod khởi động lại",
-       "File trong volume đổi, biến môi trường giữ nguyên"
-      ],
-      "answer": 3,
-      "why": "Biến môi trường chỉ được đọc khi container khởi động. File từ volume được kubelet cập nhật định kỳ (lab: khoảng 65 giây)."
-     },
-     {
-      "q": "Sau khi thêm --encryption-provider-config, Secret tạo từ trước trong etcd ra sao?",
-      "options": [
-       "Vẫn ở dạng thường, cho tới khi được ghi lại",
-       "Tự được mã hoá trong vòng một phút",
-       "Bị xoá vì không khớp với provider mới",
-       "Không đọc được nữa cho tới khi tạo lại"
+       "/var/log/pods",
+       "/etc/kubernetes/manifests",
+       "/var/lib/etcd",
+       "/etc/cni/net.d"
       ],
       "answer": 0,
-      "why": "Chỉ lần ghi mới đi qua provider đầu tiên. Lab 14b: s1 vẫn \"mydata\" cho tới khi chạy kubectl get secrets -A -o json | kubectl replace -f -."
+      "why": "kubelet ghi log container vào /var/log/pods trên chính node đó."
      }
     ]
    },
-   "md": "# Cấu hình ứng dụng: command, env, ConfigMap, Secret\n\nCùng một image chạy ở nhiều nơi, chỉ khác cấu hình. Kubernetes cho bốn chỗ để đưa cấu hình vào container: lệnh khởi động, biến môi trường, file từ ConfigMap, và file hoặc biến từ Secret. Thêm một bước cho Secret: mã hoá nó trong etcd.\n\n**Từ đã biết:** `command`/`args` trong `kubectl run` ([bài 5](0005-imperative-va-declarative.md)), etcd và etcdctl ([bài 2b](0002b-soi-thanh-phan-tren-node.md)), sửa manifest API server ([bài 11b](0011b-admission-controller-thuc-hanh.md)). **Từ mới:** ENTRYPOINT/CMD, `env`, `envFrom`, ConfigMap, Secret, base64, volume `configMap`/`secret`, `immutable`, EncryptionConfiguration, provider. **Domain:** Workloads & Scheduling, Cluster Architecture. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** đưa cấu hình vào Pod bằng cả bốn cách, biết cách nào cập nhật được khi Pod đang chạy, và biết vì sao Secret mặc định không bí mật trong etcd.\n\n## 1. command và args\n\n\"The `command` field corresponds to `ENTRYPOINT`, and the `args` field corresponds to `CMD`\" ([Define a Command and Arguments for a Container](https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/)). Chỉ ghi `args` thì ENTRYPOINT của image chạy với args mới. `command` không chạy trong shell; muốn dùng shell thì ghi rõ:\n\n```\ncommand: [\"/bin/sh\"]\nargs: [\"-c\", \"while true; do echo hello; sleep 10; done\"]\n```\n\nBiến `$(TEN_BIEN)` trong command/args được thay bằng giá trị env của container. Hai field này không đổi được trên Pod đã tạo.\n\n## 2. ConfigMap\n\nConfigMap giữ cấu hình không bí mật dạng key/value ([ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/), [kubectl create configmap](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/)):\n\n```\nkubectl create configmap app-mode --from-literal=CHE_DO=dev\nkubectl create configmap app-cfg --from-env-file=app.env      # mỗi dòng KEY=VALUE thành một key\nkubectl create configmap nginx-cfg --from-file=site.conf      # tên file thành key, nội dung thành value\n```\n\nLab 14b gặp: `--from-env-file` không dùng chung được với `--from-literal` hay `--from-file` trong một lệnh.\n\n## 3. Secret\n\nSecret giống ConfigMap nhưng dành cho dữ liệu nhạy cảm ([Secrets](https://kubernetes.io/docs/concepts/configuration/secret/)):\n\n```\nkubectl create secret generic db --from-literal=DB_USER=admin --from-literal=DB_PASS='s3cr3t!'\nkubectl get secret db -o jsonpath='{.data.DB_PASS}' | base64 -d\n```\n\n- `data` chứa giá trị mã hoá **base64**: đó là cách viết, không phải mã hoá bảo mật. Ai đọc được Secret là giải được ngay.\n- `stringData` nhận chuỗi thường khi viết YAML; trùng key thì thắng `data`.\n- Kiểu (`type`): `Opaque` (mặc định), `kubernetes.io/tls`, `kubernetes.io/dockerconfigjson` (bài 25), `kubernetes.io/service-account-token` (bài 24)...\n- Mặc định Secret được lưu **không mã hoá** trong etcd (mục 5).\n\n## 4. Đưa vào Pod\n\n```\nenv:\n- name: CHE_DO\n  valueFrom:\n    configMapKeyRef: {name: app-mode, key: CHE_DO}\n- name: DB_PASS\n  valueFrom:\n    secretKeyRef: {name: db, key: DB_PASS}\nenvFrom:                 # mọi key thành biến\n- configMapRef: {name: app-cfg}\n  prefix: CFG_\nvolumes:                 # mỗi key thành một file\n- name: nginx-conf\n  configMap: {name: nginx-cfg}\n- name: db-secret\n  secret: {secretName: db}\n```\n\n| Cách | Sửa ConfigMap/Secret khi Pod đang chạy |\n|---|---|\n| Biến môi trường (`env`, `envFrom`) | Không đổi. Phải tạo lại Pod (vd `kubectl rollout restart`). |\n| Volume | File tự đổi sau một lúc (lab 14b: khoảng 65 giây). Không áp dụng với `subPath`. |\n\nConfigMap hay Secret mà Pod tham chiếu không tồn tại: container ở `CreateContainerConfigError`, event ghi rõ `configmap \"...\" not found`. Đặt `immutable: true` thì không sửa được nữa (chỉ xoá và tạo lại), đổi lại API server đỡ phải theo dõi nó.\n\n## 5. Mã hoá Secret trong etcd\n\nkube-apiserver mã hoá khi ghi nếu được cấp một file `EncryptionConfiguration` qua cờ `--encryption-provider-config` ([Encrypting Confidential Data at Rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/)):\n\n```\napiVersion: apiserver.config.k8s.io/v1\nkind: EncryptionConfiguration\nresources:\n  - resources:\n      - secrets\n    providers:\n      - aescbc:\n          keys:\n            - name: key1\n              secret: <32 byte ngẫu nhiên, base64: head -c 32 /dev/urandom | base64>\n      - identity: {}\n```\n\n- **Provider đầu tiên** dùng để mã hoá khi ghi. Khi đọc, API server thử lần lượt từng provider. `identity` là không mã hoá.\n- Trên kubeadm: đặt file trong node (vd `/etc/kubernetes/enc/enc.yaml`), sửa manifest kube-apiserver: thêm cờ, thêm `volumeMounts` và `volumes` kiểu `hostPath` cho thư mục đó.\n- Chỉ Secret ghi *sau* khi bật mới được mã hoá. Mã hoá lại Secret cũ: `kubectl get secrets -A -o json | kubectl replace -f -`.\n- Kiểm bằng etcdctl: dữ liệu bắt đầu bằng `k8s:enc:aescbc:v1:key1` thay vì chữ thường.\n- Docs nói `aescbc` \"not recommended\" vì lỗ hổng padding oracle; khuyên dùng `kms` v2. Đề thi và lab dùng aescbc vì không cần dịch vụ ngoài.\n\n**Không bao giờ bỏ cấu hình mã hoá khi dữ liệu còn đang mã hoá.** Lab 14b thấy: API server lên nhưng không bao giờ Ready, log `identity transformer tried to read encrypted data`. Muốn bỏ: đặt `identity` lên đầu, ghi lại mọi Secret, rồi mới gỡ cờ.\n\n## Mẹo phòng thi\n\n- Đề cho sẵn giá trị: tạo bằng lệnh `create configmap/secret`, rồi sinh YAML Pod bằng `$do` và thêm `env`/`envFrom`; tra cú pháp bằng `kubectl explain pod.spec.containers.env.valueFrom`.\n- \"Giải mã Secret X, ghi password vào file\": `kubectl get secret X -o jsonpath='{.data.password}' | base64 -d > /path`.\n- Sửa manifest API server cho mã hoá: chép bản gốc ra ngoài `manifests` trước khi sửa.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Encrypting Confidential Data at Rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/)** (25 phút): đúng trình tự bật, kiểm, mã hoá lại, và tắt mã hoá.\n\n",
-   "pair": "0014b-cau-hinh-ung-dung-thuc-hanh"
+   "md": "# Log của container\n\nKubernetes giữ những gì container in ra stdout và stderr. `kubectl logs` đọc chúng qua kubelet; file thật nằm trên node trong `/var/log/pods`. Container restart thì log của lần trước chỉ còn qua `--previous`.\n\n**Từ đã biết:** multi-container Pod ([2.13](02-13-pods.md)). **Từ mới:** `kubectl logs`, `-c`, `-f`, `--previous`, `--all-containers`, `/var/log/pods`. **Domain:** Troubleshooting: \"Manage and evaluate container output streams\". Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** đọc đúng log của đúng container, kể cả của lần chạy trước khi crash.\n\n**Đã chạy thử** trên cluster kind v1.37 (2026-11-25): các dòng \"Mong đợi\" là đầu ra thật.\n\n## 1. Lệnh\n\n```\nkubectl logs webapp                       # Pod một container\nkubectl logs webapp -c app                # chọn container\nkubectl logs webapp --all-containers --prefix\nkubectl logs webapp -f                    # theo dõi\nkubectl logs webapp --tail=20 --timestamps\nkubectl logs webapp --previous            # lần chạy trước (sau restart)\nkubectl logs -l app=web --all-containers  # theo label\n```\n\nPod nhiều container mà không ghi `-c`: kubectl in `Defaulted container \"app\" out of: app, sidecar` rồi lấy container đầu (hoặc container ghi trong annotation `kubectl.kubernetes.io/default-container`).\n\n## 2. stdout, stderr và crash\n\nstdout và stderr chung một luồng log. Khi chạy thử Pod `echo khoi dong; ...; echo 'loi: thieu cau hinh DB_URL' >&2; exit 1`, `kubectl logs crash` in cả hai dòng. Trong lúc Pod đang `CrashLoopBackOff`, `--previous` có lúc báo `unable to retrieve container logs`: kubelet chỉ giữ log của container ngay trước, và nó có thể đã bị dọn.\n\n## 3. Log trên node\n\nkubelet và runtime ghi file theo đường dẫn `/var/log/pods/<ns>_<pod>_<uid>/<container>/0.log`; `/var/log/containers/*.log` là symlink tới đó ([Logging Architecture](https://kubernetes.io/docs/concepts/cluster-administration/logging/)). Mỗi dòng có dạng `2026-11-25T17:11:52.127659256Z stdout F app dong 18`. Khi API server chết, đọc file này hoặc `crictl logs`.\n\n```\ndocker exec cka-worker sh -c 'ls /var/log/pods | head -3'\n```\n\n## Mẹo phòng thi\n\n- Ghi log ra file theo đề: `kubectl logs pod -c app > /opt/app.log`. Đề nói \"của container X\" thì luôn có `-c`.\n- Lỗi app nằm trong log; lỗi do probe, OOM nằm trong Events (`describe`).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Logging Architecture](https://kubernetes.io/docs/concepts/cluster-administration/logging/)** (12 phút).\n\n"
   },
-  "0014b-cau-hinh-ung-dung-thuc-hanh": {
-   "id": "0014b-cau-hinh-ung-dung-thuc-hanh",
+  "04-05-lab-monitor-application-logs": {
+   "id": "04-05-lab-monitor-application-logs",
    "kind": "lab",
-   "num": "0014b",
-   "title": "14b · ConfigMap, Secret, mã hoá at rest: thực hành",
-   "src": "lessons/0014b-cau-hinh-ung-dung-thuc-hanh.md",
-   "html": "lessons/0014b-cau-hinh-ung-dung-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Vì sao bước 6 cần thêm volumeMounts và volumes, không chỉ cờ?",
-      "options": [
-       "API server chạy trong container, không thấy file trên node",
-       "Cờ chỉ có hiệu lực khi có ít nhất một volume",
-       "etcd đọc file cấu hình qua volume của API server",
-       "kubelet chỉ chạy lại static Pod có volume mới"
-      ],
-      "answer": 0,
-      "why": "kube-apiserver là static Pod; file trên node phải được gắn vào container bằng hostPath thì đường dẫn trong cờ mới tồn tại bên trong."
-     },
-     {
-      "q": "Gỡ --encryption-provider-config khi Secret còn mã hoá. Kết quả?",
-      "options": [
-       "Secret tự được giải mã khi API server khởi động",
-       "API server lên nhưng không Ready, không đọc được Secret",
-       "API server không khởi động, báo thiếu file cấu hình",
-       "Chỉ Secret mới tạo bị lỗi, Secret cũ đọc bình thường"
-      ],
-      "answer": 1,
-      "why": "Không có provider aescbc thì identity gặp dữ liệu mã hoá: \"identity transformer tried to read encrypted data\", readyz báo informer-sync failed."
-     },
-     {
-      "q": "Muốn chuyển mọi Secret về dạng thường trước khi tắt mã hoá, thứ tự provider thế nào?",
-      "options": [
-       "Chỉ để aescbc, xoá identity khỏi danh sách",
-       "aescbc đứng đầu, identity đứng sau",
-       "identity đứng đầu, aescbc đứng sau",
-       "Chỉ để identity, xoá aescbc khỏi danh sách"
-      ],
-      "answer": 2,
-      "why": "Provider đầu dùng khi ghi (identity: ghi thường); các provider sau dùng khi đọc (aescbc giải dữ liệu cũ). Rồi replace mọi Secret."
-     }
-    ]
-   },
-   "md": "# ConfigMap, Secret, mã hoá at rest: thực hành\n\nĐưa ConfigMap và Secret vào một Pod bằng biến và bằng file, sửa chúng khi Pod đang chạy, rồi bật mã hoá Secret trong etcd và tắt nó đúng cách.\n\n**Từ đã biết:** ConfigMap, Secret, base64, `env`/`envFrom`, volume, `immutable`, EncryptionConfiguration, provider ([bài 14](0014-cau-hinh-ung-dung.md)); etcdctl trong Pod etcd ([bài 2b](0002b-soi-thanh-phan-tren-node.md)). **Từ mới:** `docker cp`. **Domain:** Workloads & Scheduling, Cluster Architecture. Thời gian: khoảng 40 phút.\n\n**Sau bài này bạn có:** một Pod đọc cấu hình từ bốn nguồn, và cluster `cka` đã từng mã hoá Secret rồi trở lại bình thường.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. Lúc chạy thử, giáo viên đã gỡ cấu hình mã hoá khi Secret còn đang mã hoá và làm API server kẹt: bước 8 là cách làm đúng, đã kiểm.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 14: sửa ConfigMap thì biến môi trường hay file đổi theo? Provider nào dùng để mã hoá khi ghi?\n\n### Bước 1 · Tạo ConfigMap và Secret\n\n```\nmkdir -p ~/cka/m5 && cd ~/cka/m5\nprintf 'mau=xanh\\nco_chu=14\\n' > app.env\nprintf 'server {\\n  listen 80;\\n}\\n' > site.conf\nkubectl create configmap app-cfg --from-env-file=app.env\nkubectl create configmap app-mode --from-literal=CHE_DO=dev\nkubectl create configmap nginx-cfg --from-file=site.conf\nkubectl get cm app-cfg -o yaml | sed -n '/^data:/,/^kind/p'\nkubectl create secret generic db --from-literal=DB_USER=admin --from-literal=DB_PASS='s3cr3t!'\nkubectl get secret db -o jsonpath='{.type} {.data.DB_PASS}{\"\\n\"}'\nkubectl get secret db -o jsonpath='{.data.DB_PASS}' | base64 -d; echo\n```\n\nMong đợi: `app-cfg` có `co_chu: \"14\"` và `mau: xanh` (mỗi dòng của file env thành một key). Secret: `Opaque czNjcjN0IQ==`; giải base64 ra `s3cr3t!`. Thử gộp hai lệnh đầu thành `--from-env-file=app.env --from-literal=...` sẽ thấy `error: from-env-file cannot be combined with from-file or from-literal`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Pod đọc từ bốn nguồn\n\n```\ncat > cfg-pod.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: cfg\nspec:\n  containers:\n  - name: app\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"sleep 3600\"]\n    env:\n    - name: CHE_DO\n      valueFrom:\n        configMapKeyRef:\n          name: app-mode\n          key: CHE_DO\n    - name: DB_PASS\n      valueFrom:\n        secretKeyRef:\n          name: db\n          key: DB_PASS\n    envFrom:\n    - configMapRef:\n        name: app-cfg\n      prefix: CFG_\n    volumeMounts:\n    - name: nginx-conf\n      mountPath: /etc/nginx/conf.d\n    - name: db-secret\n      mountPath: /etc/db\n      readOnly: true\n  volumes:\n  - name: nginx-conf\n    configMap:\n      name: nginx-cfg\n  - name: db-secret\n    secret:\n      secretName: db\nEOF\nkubectl apply -f cfg-pod.yaml\nkubectl wait --for=condition=Ready pod/cfg\nkubectl exec cfg -- sh -c 'env | grep -E \"CHE_DO|DB_PASS|CFG_\" | sort; ls -la /etc/db; cat /etc/db/DB_USER; echo'\n```\n\nMong đợi: `CFG_co_chu=14`, `CFG_mau=xanh`, `CHE_DO=dev`, `DB_PASS=s3cr3t!`. `/etc/db` có `DB_PASS` và `DB_USER` là symlink trỏ vào `..data/`, và `..data` trỏ vào một thư mục có tên theo thời điểm: kubelet thay cả thư mục một lần khi cập nhật. `cat` in `admin`.\n\nTôi đã xong bước 2\n\n### Bước 3 · Sửa khi Pod đang chạy\n\n```\nkubectl create configmap nginx-cfg --from-literal=site.conf='server { listen 8080; }' --dry-run=client -o yaml | kubectl apply -f -\nkubectl patch cm app-mode -p '{\"data\":{\"CHE_DO\":\"prod\"}}'\nuntil kubectl exec cfg -- cat /etc/nginx/conf.d/site.conf | grep -q 8080; do sleep 5; done; echo \"file da doi\"\nkubectl exec cfg -- sh -c 'cat /etc/nginx/conf.d/site.conf; echo; echo CHE_DO=$CHE_DO'\n```\n\nMong đợi: lệnh `apply` in cảnh báo thiếu annotation `last-applied-configuration` (ConfigMap tạo bằng `create`) rồi `configured`. Sau khoảng một phút (lúc chạy thử: 65 giây) file thành `server { listen 8080; }`, còn `CHE_DO=dev`: biến không đổi.\n\nTôi đã xong bước 3\n\n### Bước 4 · Immutable và ConfigMap thiếu\n\n```\nkubectl patch cm app-cfg -p '{\"immutable\":true}'\nkubectl patch cm app-cfg -p '{\"data\":{\"mau\":\"do\"}}'\nkubectl run missing --image=busybox:1.37 --overrides='{\"spec\":{\"containers\":[{\"name\":\"c\",\"image\":\"busybox:1.37\",\"command\":[\"sleep\",\"3600\"],\"envFrom\":[{\"configMapRef\":{\"name\":\"khong-co\"}}]}]}}'\nsleep 6; kubectl get pod missing\nkubectl describe pod missing | grep Warning | tail -1\nkubectl delete pod cfg missing\n```\n\nMong đợi: `The ConfigMap \"app-cfg\" is invalid: data: Forbidden: field is immutable when `immutable` is set`. Pod `missing` ở `CreateContainerConfigError`, event `Error: configmap \"khong-co\" not found`.\n\nTôi đã xong bước 4\n\n### Bước 5 · Secret nằm trong etcd dưới dạng thường\n\n```\nETCDCTL=\"kubectl -n kube-system exec etcd-cka-control-plane -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key\"\nkubectl create secret generic s1 --from-literal=mykey=mydata\n$ETCDCTL get /registry/secrets/default/s1 | tr -c '[:print:]\\n' '.' | grep -o \"mydata\"\n```\n\nMong đợi: in `mydata`: ai đọc được etcd (hoặc bản sao lưu của nó) là đọc được Secret. Không phải base64, mà chữ thường.\n\nTôi đã xong bước 5\n\n### Bước 6 · Bật mã hoá\n\nTheo [Encrypting Confidential Data at Rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/). Trong phòng thi bạn sửa manifest bằng vim trên node; ở đây chép file ra WSL, sửa bằng một đoạn Python ngắn, rồi chép vào lại.\n\n```\nKEY=$(head -c 32 /dev/urandom | base64)\ncat > enc.yaml <<EOF\napiVersion: apiserver.config.k8s.io/v1\nkind: EncryptionConfiguration\nresources:\n  - resources:\n      - secrets\n    providers:\n      - aescbc:\n          keys:\n            - name: key1\n              secret: $KEY\n      - identity: {}\nEOF\ndocker exec cka-control-plane mkdir -p /etc/kubernetes/enc\ndocker cp enc.yaml cka-control-plane:/etc/kubernetes/enc/enc.yaml\ndocker cp cka-control-plane:/etc/kubernetes/manifests/kube-apiserver.yaml kas.yaml\ncp kas.yaml kas.orig.yaml\npython3 - kas.yaml <<'EOF'\nimport sys\np = sys.argv[1]; s = open(p).read()\ns = s.replace(\"    - --enable-admission-plugins=NodeRestriction\\n\",\n  \"    - --enable-admission-plugins=NodeRestriction\\n    - --encryption-provider-config=/etc/kubernetes/enc/enc.yaml\\n\", 1)\ns = s.replace(\"    volumeMounts:\\n\",\n  \"    volumeMounts:\\n    - mountPath: /etc/kubernetes/enc\\n      name: enc\\n      readOnly: true\\n\", 1)\ns = s.replace(\"  volumes:\\n\",\n  \"  volumes:\\n  - hostPath:\\n      path: /etc/kubernetes/enc\\n      type: DirectoryOrCreate\\n    name: enc\\n\", 1)\nopen(p, \"w\").write(s)\nEOF\ndiff kas.orig.yaml kas.yaml\ndocker cp kas.yaml cka-control-plane:/etc/kubernetes/manifests/kube-apiserver.yaml\nsleep 20; until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done; echo \"API server da len\"\n```\n\nMong đợi: `diff` cho đúng ba chỗ thêm: dòng cờ `--encryption-provider-config=/etc/kubernetes/enc/enc.yaml`; `volumeMounts` `/etc/kubernetes/enc` `readOnly: true`; `volumes` `hostPath` `DirectoryOrCreate`. API server khởi động lại. Giữ file `enc.yaml`: nó chứa khoá, mất khoá là mất mọi Secret đã mã hoá.\n\nTôi đã xong bước 6\n\n### Bước 7 · Kiểm và mã hoá lại Secret cũ\n\n```\nkubectl create secret generic s2 --from-literal=mykey=mydata\nfor s in s1 s2; do echo \"$s:\"; $ETCDCTL get /registry/secrets/default/$s | tr -c '[:print:]\\n' '.' | grep -o \"mydata\\|k8s:enc:aescbc:v1:key1\" | head -1; done\nkubectl get secret s2 -o jsonpath='{.data.mykey}' | base64 -d; echo\nkubectl get secrets -A -o json | kubectl replace -f - | tail -1\n$ETCDCTL get /registry/secrets/default/s1 | tr -c '[:print:]\\n' '.' | grep -o \"mydata\\|k8s:enc:aescbc:v1:key1\" | head -1\n```\n\nMong đợi: `s1: mydata` (ghi trước khi bật), `s2: k8s:enc:aescbc:v1:key1`. Qua kubectl, `s2` vẫn đọc ra `mydata`: mã hoá chỉ ở tầng lưu trữ. Sau `replace` mọi Secret, `s1` cũng thành `k8s:enc:aescbc:v1:key1`.\n\nTôi đã xong bước 7\n\n### Bước 8 · Tắt mã hoá đúng cách\n\nNếu gỡ cờ ngay bây giờ, API server lên nhưng không bao giờ Ready: `readyz` báo `informer-sync failed`, log ghi `identity transformer tried to read encrypted data`. Làm theo thứ tự: đưa `identity` lên đầu, ghi lại mọi Secret (thành dạng thường), rồi mới gỡ cờ.\n\n```\npython3 - <<'EOF'\ns = open('enc.yaml').read()\nhead, rest = s.split(\"    providers:\\n\", 1)\naes = rest.replace(\"      - identity: {}\\n\", \"\")\nopen('enc-decrypt.yaml', 'w').write(head + \"    providers:\\n      - identity: {}\\n\" + aes)\nEOF\ndocker cp enc-decrypt.yaml cka-control-plane:/etc/kubernetes/enc/enc.yaml\ndocker exec cka-control-plane mv /etc/kubernetes/manifests/kube-apiserver.yaml /root/kas-tam.yaml\nsleep 20\ndocker exec cka-control-plane mv /root/kas-tam.yaml /etc/kubernetes/manifests/kube-apiserver.yaml\nsleep 20; until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done\nkubectl get secrets -A -o json | kubectl replace -f - | tail -1\n$ETCDCTL get /registry/secrets/default/s1 | tr -c '[:print:]\\n' '.' | grep -o \"mydata\\|k8s:enc:aescbc:v1:key1\" | head -1\ndocker cp kas.orig.yaml cka-control-plane:/etc/kubernetes/manifests/kube-apiserver.yaml\nsleep 20; until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done; echo \"API server da len, khong ma hoa\"\nkubectl get secret s1 -o jsonpath='{.data.mykey}' | base64 -d; echo\ndocker exec cka-control-plane rm -rf /etc/kubernetes/enc\nkubectl delete cm app-cfg app-mode nginx-cfg; kubectl delete secret db s1 s2\n```\n\nMong đợi: với `identity` đứng đầu, API server vẫn đọc được dữ liệu mã hoá (thử aescbc ở vị trí hai) nhưng ghi ra dạng thường: sau `replace`, etcdctl in lại `mydata`. Gỡ cờ xong, API server Ready, `s1` đọc ra `mydata`. Dời manifest ra rồi vào là để kubelet chắc chắn tạo lại API server: nội dung manifest không đổi, chỉ file `enc.yaml` đổi, mà API server chỉ đọc file đó lúc khởi động.\n\nTôi đã xong bước 8\n\n## Mẹo phòng thi\n\nCâu mã hoá Secret có ba chỗ dễ quên: `volumeMounts` và `volumes` (không có thì API server không thấy file và không lên), và lệnh `replace` để mã hoá Secret cũ. Đọc kỹ đề có đòi mã hoá cả Secret đã có không.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure a Pod to Use a ConfigMap](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/)** (20 phút): mọi cách đưa ConfigMap vào Pod, kể cả `items` để chọn key thành file.\n\n",
-   "pair": "0014-cau-hinh-ung-dung"
+   "num": "04-05",
+   "title": "4.5 · Lab: Monitor Application Logs",
+   "src": "lessons/04-05-lab-monitor-application-logs.md",
+   "html": "lessons/04-05-lab-monitor-application-logs.html",
+   "quizzes": {},
+   "md": "# Lab: đọc log\n\nBa Pod trong `lab-log`: một Pod in thông báo khoá tài khoản, một Pod hai container, một Pod crash. Bạn tìm thông tin trong log và lưu log của đúng một container ra file.\n\n**Từ đã biết:** `kubectl logs` ([4.4](04-04-managing-application-logs.md)). **Domain:** Troubleshooting. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/4, làm theo đáp án cho 4/4.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/04-05.sh chuan-bi\nkubectl config set-context --current --namespace=lab-log\n```\n\nCâu 1–3: ghi vào `~/cka/lab/04-05.txt`.\n\n## Đề\n\n1. Log của `webapp-1` có một user bị khoá tài khoản. User nào?\n2. Container `app` của `webapp-2` báo một đơn hàng lỗi. Của user nào?\n3. Pod `crash` in ra dòng lỗi gì trước khi thoát?\n4. Lưu log của container `app` (chỉ container đó) của `webapp-2` vào `~/cka/lab/04-05-app.log`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/04-05.sh kiem-tra\nbash scripts/lab/04-05.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl logs webapp-1 | grep -i locked             # 1: USER5\nkubectl logs webapp-2 -c app | grep -i warning     # 2: USER30\nkubectl logs crash                                 # 3: loi: thieu cau hinh DB_URL\nkubectl logs webapp-2 -c app > ~/cka/lab/04-05-app.log   # 4\n```\n\nCâu 2: không ghi `-c` thì kubectl lấy container đầu (`app`) và in dòng `Defaulted container`; ở câu 4, quên `-c` vẫn ra đúng, nhưng `--all-containers` thì sai vì lẫn log của `db`.\n\n</details>\n\n"
   },
-  "0015-multi-container-init-sidecar": {
-   "id": "0015-multi-container-init-sidecar",
+  "05-01-section-introduction": {
+   "id": "05-01-section-introduction",
    "kind": "lesson",
-   "num": "0015",
-   "title": "15 · Pod nhiều container: init container và sidecar",
-   "src": "lessons/0015-multi-container-init-sidecar.md",
-   "html": "lessons/0015-multi-container-init-sidecar.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Pod có hai init container. STATUS là Init:1/2. Nghĩa là gì?",
-      "options": [
-       "Container chính đã chạy được một nửa",
-       "Init đầu đã xong, init thứ hai đang chạy",
-       "Hai init container đang chạy song song",
-       "Một init container đã bị lỗi và bỏ qua"
-      ],
-      "answer": 1,
-      "why": "Init container chạy tuần tự; 1/2 là một cái đã xong. Container chính chỉ chạy khi 2/2."
-     },
-     {
-      "q": "Cách khai báo native sidecar trên v1.37?",
-      "options": [
-       "Thêm nhãn sidecar=true vào container phụ",
-       "Đặt type: Sidecar trong spec.containers",
-       "Khai trong initContainers với restartPolicy: Always",
-       "Thêm annotation sidecar.kubernetes.io/enabled"
-      ],
-      "answer": 2,
-      "why": "Native sidecar (GA v1.33) là init container có restartPolicy: Always: khởi động trước, chạy suốt đời Pod."
-     },
-     {
-      "q": "Job có container chính chạy 3 giây, thêm một container phụ while true trong containers. Job ra sao?",
-      "options": [
-       "Không bao giờ Complete vì container phụ chạy mãi",
-       "Complete sau 3 giây như bình thường",
-       "Bị xoá sau 3 giây vì có container lạ",
-       "Complete khi container phụ bị OOMKilled"
-      ],
-      "answer": 0,
-      "why": "Pod của Job chỉ xong khi mọi container thường xong. Đặt container phụ thành native sidecar thì nó không chặn Job."
-     }
-    ]
-   },
-   "md": "# Pod nhiều container: init container và sidecar\n\nCác container trong một Pod chung mạng và có thể chung volume. Có ba vai: container chính, init container chạy xong trước khi chính bắt đầu, và sidecar chạy song song suốt đời Pod. Từ v1.33, sidecar có cách khai báo chính thức.\n\n**Từ đã biết:** Pod, `command`/`args`, volume ([bài 14](0014-cau-hinh-ung-dung.md)), DNS tên Service ([bài 4](0004-service-va-namespace.md)), Job (gặp trước). **Từ mới:** multi-container Pod, `emptyDir`, init container, sidecar (native sidecar), `restartPolicy: Always` trong `initContainers`, Job. **Domain:** Workloads & Scheduling. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** viết được một init container chờ dịch vụ, một sidecar dùng chung volume với container chính, và biết vì sao sidecar kiểu mới không chặn Job hoàn thành.\n\n## 1. Container trong cùng Pod chung những gì\n\n- **Mạng**: chung một IP; gọi nhau qua `localhost:<cổng>`.\n- **Volume**: chỉ khi cùng gắn một volume. `emptyDir` là volume trống sinh ra cùng Pod và mất cùng Pod, hợp để trao file giữa các container ([emptyDir](https://kubernetes.io/docs/concepts/storage/volumes/#emptydir)).\n- Cùng được xếp lên một node, cùng sống và chết theo Pod.\n\n## 2. Init container\n\nKhai trong `spec.initContainers`. Chúng chạy **tuần tự**, mỗi cái phải chạy xong thành công thì cái sau mới bắt đầu; tất cả xong thì container chính mới chạy ([Init Containers](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/)). Init container không hỗ trợ `lifecycle` hay các probe. Một init container thất bại thì kubelet chạy lại nó (trừ khi Pod có `restartPolicy: Never`, khi đó cả Pod fail).\n\n```\ninitContainers:\n- name: cho-db\n  image: busybox:1.37\n  command: ['sh', '-c', 'until nslookup mydb.default.svc.cluster.local; do echo \"cho mydb\"; sleep 2; done']\n```\n\nTrạng thái hiện ở cột STATUS: `Init:0/2` nghĩa là 0 trong 2 init container đã xong; `Init:CrashLoopBackOff` là một init container liên tục lỗi.\n\n## 3. Sidecar\n\nSidecar là container phụ chạy suốt đời Pod: chuyển log, proxy, đồng bộ file. Từ v1.33 có **native sidecar** (GA): khai trong `initContainers` với `restartPolicy: Always` ([Sidecar Containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)).\n\n```\ninitContainers:\n- name: log-shipper\n  image: busybox:1.37\n  restartPolicy: Always          # đây là dấu hiệu sidecar\n  command: ['sh', '-c', 'tail -F /var/log/app/app.log']\n```\n\n|  | Sidecar kiểu mới | Container thường thứ hai |\n|---|---|---|\n| Thứ tự khởi động | Khởi động trước container chính (theo thứ tự trong `initContainers`), không phải đợi nó \"xong\" | Không đảm bảo thứ tự |\n| Probe | Có | Có |\n| Job | Không chặn Job hoàn thành: container chính xong là Job xong | Job không xong nếu container phụ chạy mãi |\n| Tắt | Tắt sau container chính, theo thứ tự ngược | Cùng lúc |\n\nKiểu cũ (thêm container thứ hai vào `containers`) vẫn chạy và vẫn hay gặp trong đề; đề nói \"sidecar\" mà không nói gì thêm thì đọc kỹ họ muốn kiểu nào.\n\n## Mẹo phòng thi\n\n- Thêm container vào Pod đang chạy là không được: xuất YAML, sửa, `kubectl replace --force -f`. Với Deployment thì `kubectl edit` là đủ.\n- Pod kẹt `Init:0/1`: `kubectl logs P -c <tên-init>` cho biết nó đang chờ gì.\n- Hai container cùng đọc một file: cùng một `volumes` entry, hai `volumeMounts` (đường dẫn có thể khác nhau).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Sidecar Containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)** (15 phút): khác nhau giữa sidecar, init container và container thường; ví dụ với Deployment và Job.\n\n",
-   "pair": "0015b-multi-container-init-sidecar-thuc-hanh"
+   "num": "05-01",
+   "title": "5.1 · Application Lifecycle Management: Section Introduction",
+   "src": "lessons/05-01-section-introduction.md",
+   "html": "lessons/05-01-section-introduction.html",
+   "quizzes": {},
+   "md": "# Phần 5: vòng đời ứng dụng\n\nPhần này đi theo đời một ứng dụng trên cluster: cập nhật và quay lui phiên bản, cấu hình bằng lệnh, biến môi trường, ConfigMap, Secret, Pod nhiều container, tự phục hồi bằng probe, và tự co giãn.\n\n**Từ đã biết:** Deployment ([2.18](02-18-deployments.md)), request/limit ([3.12](03-12-resource-requirements-and-limits.md)), metrics-server ([4.2](04-02-monitor-cluster-components.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** biết thứ tự 23 bài và bảy lab của phần.\n\n## Bản đồ phần\n\n| Bài | Nội dung | Lab |\n|---|---|---|\n| 5.2–5.3 | Rolling update, rollback, Recreate | 5.3 |\n| 5.4–5.6 | ENTRYPOINT/CMD của Docker, command/args của Kubernetes | 5.6 |\n| 5.7–5.9 | Biến môi trường, ConfigMap | 5.9 |\n| 5.10–5.12 | Secret, mã hoá Secret trong etcd | 5.11 |\n| 5.13–5.16 | Pod nhiều container, mẫu thiết kế, init container, sidecar gốc | 5.16 |\n| 5.17 | Probe: liveness, readiness, startup | trong bài |\n| 5.18–5.23 | HPA, resize tại chỗ, VPA | 5.20, 5.23 |\n\n"
   },
-  "0015b-multi-container-init-sidecar-thuc-hanh": {
-   "id": "0015b-multi-container-init-sidecar-thuc-hanh",
-   "kind": "lab",
-   "num": "0015b",
-   "title": "15b · Init container và sidecar: thực hành",
-   "src": "lessons/0015b-multi-container-init-sidecar-thuc-hanh.md",
-   "html": "lessons/0015b-multi-container-init-sidecar-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Pod của bước 3 hiện READY 2/2. Sidecar khai ở đâu?",
-      "options": [
-       "Trong containers, ngay sau container app",
-       "Trong initContainers, có restartPolicy: Always",
-       "Trong ephemeralContainers của Pod",
-       "Trong một Pod riêng cùng nhãn app"
-      ],
-      "answer": 1,
-      "why": "Native sidecar khai trong initContainers với restartPolicy: Always, và được đếm vào READY."
-     },
-     {
-      "q": "Init container cho-db nằm trong vòng until mãi. Pod hiện trạng thái nào?",
-      "options": [
-       "Pending, NODE <none>",
-       "CrashLoopBackOff liên tục",
-       "Init:0/2, container chính chưa chạy",
-       "Running, nhưng READY 0/1"
-      ],
-      "answer": 2,
-      "why": "Pod đã có node; init đầu chưa xong nên container chính chưa bắt đầu: Init:0/2."
-     },
-     {
-      "q": "Vì sao Job ở bước 4 mất khoảng 39 giây dù main chỉ chạy 3 giây?",
-      "options": [
-       "Sidecar không thoát khi nhận SIGTERM, chờ hết 30 giây",
-       "Job luôn đợi 30 giây trước khi báo hoàn thành",
-       "Image busybox được tải lại ở mỗi container",
-       "Scheduler xếp sidecar lên node khác trước"
-      ],
-      "answer": 0,
-      "why": "Sidecar được tắt sau main; sh làm PID 1 bỏ qua SIGTERM nên kubelet đợi terminationGracePeriodSeconds (30s) rồi SIGKILL."
-     }
-    ]
-   },
-   "md": "# Init container và sidecar: thực hành\n\nMột Pod chờ Service sẵn sàng rồi mới chạy, một Deployment có sidecar chuyển log qua volume chung, và một Job có sidecar mà vẫn hoàn thành.\n\n**Từ đã biết:** init container, native sidecar, `emptyDir`, Job ([bài 15](0015-multi-container-init-sidecar.md)). **Từ mới:** `kubectl wait --for=condition=complete`, `terminationGracePeriodSeconds`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** đã thấy Pod đứng ở `Init:0/2` rồi tự chạy khi Service xuất hiện, và một Job có sidecar ở trạng thái `Complete`.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 15: init container chạy song song hay tuần tự? Field nào biến một init container thành sidecar?\n\n### Bước 1 · Init container chờ Service\n\n```\nmkdir -p ~/cka/m5 && cd ~/cka/m5\ncat > init.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: myapp\nspec:\n  initContainers:\n  - name: cho-db\n    image: busybox:1.37\n    command: ['sh', '-c', 'until nslookup mydb.default.svc.cluster.local; do echo \"cho mydb\"; sleep 2; done']\n  - name: chuan-bi\n    image: busybox:1.37\n    command: ['sh', '-c', 'echo \"<h1>tao boi init</h1>\" > /work/index.html']\n    volumeMounts:\n    - name: work\n      mountPath: /work\n  containers:\n  - name: web\n    image: nginx:1.27\n    volumeMounts:\n    - name: work\n      mountPath: /usr/share/nginx/html\n  volumes:\n  - name: work\n    emptyDir: {}\nEOF\nkubectl apply -f init.yaml\nsleep 10; kubectl get pod myapp\nkubectl logs myapp -c cho-db --tail=2\n```\n\nMong đợi: `myapp 0/1 Init:0/2`. Log của `cho-db` có dòng `cho mydb` (lặp mỗi 2 giây).\n\nTôi đã xong bước 1\n\n### Bước 2 · Tạo Service, Pod tự chạy\n\n```\nkubectl create service clusterip mydb --tcp=5432:5432\nsleep 10; kubectl get pod myapp\nkubectl exec myapp -c web -- cat /usr/share/nginx/html/index.html\nkubectl get pod myapp -o jsonpath='{range .status.initContainerStatuses[*]}{.name} {.state.terminated.reason}{\"\\n\"}{end}'\nkubectl delete pod myapp; kubectl delete svc mydb\n```\n\nMong đợi: `myapp 1/1 Running` (lúc chạy thử: 16 giây kể từ khi tạo Pod). nginx phục vụ file do init container ghi vào `emptyDir`: `<h1>tao boi init</h1>`. Hai init container: `cho-db Completed`, `chuan-bi Completed`.\n\nTôi đã xong bước 2\n\n### Bước 3 · Native sidecar chuyển log\n\n```\ncat > sidecar.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app-log\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: app-log\n  template:\n    metadata:\n      labels:\n        app: app-log\n    spec:\n      initContainers:\n      - name: log-shipper\n        image: busybox:1.37\n        restartPolicy: Always\n        command: ['sh', '-c', 'tail -F /var/log/app/app.log']\n        volumeMounts:\n        - name: logs\n          mountPath: /var/log/app\n      containers:\n      - name: app\n        image: busybox:1.37\n        command: ['sh', '-c', 'while true; do echo \"$(date) ghi log\" >> /var/log/app/app.log; sleep 3; done']\n        volumeMounts:\n        - name: logs\n          mountPath: /var/log/app\n      volumes:\n      - name: logs\n        emptyDir: {}\nEOF\nkubectl apply -f sidecar.yaml\nkubectl rollout status deploy/app-log\nsleep 8\nkubectl get pods -l app=app-log\nkubectl logs deploy/app-log -c log-shipper --tail=2\nP=$(kubectl get pod -l app=app-log -o jsonpath='{.items[0].metadata.name}')\nkubectl get pod $P -o jsonpath='{range .status.initContainerStatuses[*]}{.name} started={.started} ready={.ready}{\"\\n\"}{end}'\nkubectl delete deploy app-log\n```\n\nMong đợi: Pod `2/2 Running`: sidecar được đếm trong READY dù khai trong `initContainers`. Log của sidecar là các dòng app ghi vào file, như `Wed Nov 25 17:35:25 UTC 2026 ghi log`: app ghi file, sidecar đưa ra stdout. Trạng thái: `log-shipper started=true ready=true` (init container thường thì sẽ là Completed).\n\nTôi đã xong bước 3\n\n### Bước 4 · Job có sidecar vẫn hoàn thành\n\n```\ncat > job.yaml <<'EOF'\napiVersion: batch/v1\nkind: Job\nmetadata:\n  name: job-sidecar\nspec:\n  template:\n    spec:\n      restartPolicy: Never\n      initContainers:\n      - name: helper\n        image: busybox:1.37\n        restartPolicy: Always\n        command: ['sh', '-c', 'while true; do sleep 5; done']\n      containers:\n      - name: main\n        image: busybox:1.37\n        command: ['sh', '-c', 'echo xong viec; sleep 3']\nEOF\nkubectl apply -f job.yaml\nkubectl wait --for=condition=complete job/job-sidecar --timeout=90s\nkubectl get job job-sidecar\nkubectl get pods -l job-name=job-sidecar\nkubectl delete job job-sidecar\n```\n\nMong đợi: `condition met`; Job `Complete 1/1`, nhưng DURATION khoảng `39s` dù container chính chỉ chạy 3 giây. Pod `0/2 Completed`. Vì sao lâu: khi `main` xong, kubelet gửi SIGTERM cho sidecar; `sh` chạy làm tiến trình số 1 không phản ứng với SIGTERM, nên kubelet đợi hết `terminationGracePeriodSeconds` (mặc định 30 giây) rồi mới giết. Sidecar thật nên tự thoát khi nhận SIGTERM.\n\nTôi đã xong bước 4\n\n### Bước 5 · Tự làm (tự chấm)\n\nĐổi `helper` ở bước 4 thành container thường (chuyển từ `initContainers` sang `containers`, bỏ `restartPolicy`), apply lại với tên `job-cu`. Đoán trước: Job có Complete không?\n\nTự kiểm (giáo viên chưa chạy bước này): `kubectl get job job-cu` sau một phút vẫn `0/1`, Pod `1/2 NotReady` hoặc `Running`: container phụ chạy mãi nên Job không xong. Dọn: `kubectl delete job job-cu`.\n\nTôi đã xong bước 5\n\n## Mẹo phòng thi\n\nĐề cho Pod có sẵn, bảo \"thêm sidecar\": `kubectl get pod P -o yaml > p.yaml`, thêm container (và volume chung nếu cần), `kubectl replace --force -f p.yaml`. Đừng quên giữ nguyên tên và namespace.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Init Containers](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/)** (15 phút): ví dụ `myapp` gốc với hai init container chờ hai Service.\n\n",
-   "pair": "0015-multi-container-init-sidecar"
-  },
-  "0016-probe-va-tu-phuc-hoi": {
-   "id": "0016-probe-va-tu-phuc-hoi",
+  "05-02-rolling-updates-and-rollbacks": {
+   "id": "05-02-rolling-updates-and-rollbacks",
    "kind": "lesson",
-   "num": "0016",
-   "title": "16 · Probe và tự phục hồi",
-   "src": "lessons/0016-probe-va-tu-phuc-hoi.md",
-   "html": "lessons/0016-probe-va-tu-phuc-hoi.html",
+   "num": "05-02",
+   "title": "5.2 · Rolling Updates and Rollbacks",
+   "src": "lessons/05-02-rolling-updates-and-rollbacks.md",
+   "html": "lessons/05-02-rolling-updates-and-rollbacks.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Readiness probe của một Pod thất bại liên tục. kubelet làm gì?",
+      "q": "Deployment 4 bản, mặc định. Lúc rollout có tối đa bao nhiêu Pod cùng lúc?",
       "options": [
-       "Restart container sau 3 lần thất bại",
-       "Xoá Pod để ReplicaSet tạo Pod mới",
-       "Chuyển Pod sang một node khác",
-       "Không restart; Pod chỉ bị đánh dấu chưa sẵn sàng"
-      ],
-      "answer": 3,
-      "why": "Readiness chỉ ảnh hưởng READY và việc Service gửi lưu lượng. Restart là việc của liveness (và startup)."
-     },
-     {
-      "q": "App Java mất 2 phút để khởi động, liveness hay giết nó giữa chừng. Cách sửa đúng?",
-      "options": [
-       "Bỏ liveness probe đi cho app chạy",
-       "Thêm startupProbe với failureThreshold đủ lớn",
-       "Đổi restartPolicy của Pod thành Never",
-       "Tăng successThreshold của liveness lên 10"
+       "4 Pod",
+       "5 Pod",
+       "6 Pod",
+       "8 Pod"
       ],
       "answer": 1,
-      "why": "Trong lúc startup probe chưa đạt, liveness chưa chạy. failureThreshold × periodSeconds là thời gian tối đa cho khởi động."
+      "why": "maxSurge 25% của 4 là 1 Pod dư."
      },
      {
-      "q": "httpGet probe trả mã 302. Kết quả?",
+      "q": "Image mới hỏng. Lệnh nào đưa Deployment về bản trước?",
       "options": [
-       "Đạt, vì mã từ 200 tới 399 đều tính là đạt",
-       "Thất bại, vì chỉ mã 200 mới tính là đạt",
-       "kubelet đi theo chuyển hướng rồi mới chấm",
-       "Thất bại, vì mã 3xx là lỗi phía máy khách"
+       "kubectl rollout restart",
+       "kubectl rollout undo",
+       "kubectl rollout pause",
+       "kubectl delete rs"
       ],
-      "answer": 0,
-      "why": "Docs: mã lớn hơn hoặc bằng 200 và nhỏ hơn 400 là thành công."
+      "answer": 1,
+      "why": "undo chuyển về revision ngay trước; ReplicaSet cũ vẫn còn nên làm được ngay."
      }
     ]
    },
-   "md": "# Probe và tự phục hồi\n\nContainer còn chạy chưa chắc app còn sống. Probe cho kubelet cách hỏi app: còn sống không (liveness), sẵn sàng nhận khách chưa (readiness), khởi động xong chưa (startup). Câu trả lời quyết định kubelet có restart container và Service có gửi lưu lượng tới Pod hay không.\n\n**Từ đã biết:** kubelet ([bài 2](0002-thanh-phan-cluster.md)), ReplicaSet tạo bù Pod ([bài 3](0003-pod-replicaset-deployment.md)), EndpointSlice ([bài 4](0004-service-va-namespace.md)), exit code, BackOff ([bài 12b](0012b-giam-sat-va-log-thuc-hanh.md)). **Từ mới:** `restartPolicy`, liveness/readiness/startup probe, `exec`/`httpGet`/`tcpSocket`/`grpc`, `failureThreshold`, CrashLoopBackOff. **Domain:** Workloads & Scheduling, Troubleshooting. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** chọn đúng loại probe cho một tình huống, và đọc được từ `kubectl describe` probe nào đang làm Pod không chạy.\n\n## 1. Ba tầng tự phục hồi\n\n| Tầng | Ai làm | Khi nào |\n|---|---|---|\n| Restart container | kubelet, theo `restartPolicy` | Container thoát, hoặc liveness probe thất bại |\n| Ngừng gửi lưu lượng | EndpointSlice controller | Readiness probe thất bại: Pod bị đánh dấu không sẵn sàng |\n| Tạo Pod thay thế | ReplicaSet controller | Pod bị xoá, node chết, Pod bị đuổi |\n\n`restartPolicy` của Pod: `Always` (mặc định, bắt buộc với Deployment), `OnFailure`, `Never` (dùng cho Job). Container chết lặp lại thì kubelet đợi lâu dần trước khi chạy lại: 10 giây, 20, 40... tối đa 5 phút; trạng thái lúc chờ là `CrashLoopBackOff` ([Pod Lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/)).\n\n## 2. Ba loại probe\n\n| Probe | Thất bại thì | Dùng khi |\n|---|---|---|\n| **liveness** | kubelet giết và restart container | App có thể treo mà không thoát (deadlock) |\n| **readiness** | Pod không READY, bị bỏ khỏi danh sách endpoint sẵn sàng của Service. Không restart. | App cần thời gian nạp dữ liệu, hoặc tạm quá tải |\n| **startup** | Giống liveness; và trong lúc startup chưa thành công, liveness và readiness chưa chạy | App khởi động chậm, không muốn liveness giết nó giữa chừng |\n\nNguồn: [Configure Liveness, Readiness and Startup Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/).\n\n## 3. Cách hỏi và các núm vặn\n\n```\nlivenessProbe:\n  exec:\n    command: [\"cat\", \"/tmp/healthy\"]   # thoát 0 là sống\nreadinessProbe:\n  httpGet:\n    path: /healthz                     # mã 200–399 là đạt\n    port: 8080\nstartupProbe:\n  tcpSocket:\n    port: 5432                         # mở được kết nối là đạt\n  failureThreshold: 30\n  periodSeconds: 10                    # cho tối đa 300 giây để khởi động\n```\n\n| Field | Mặc định | Nghĩa |\n|---|---|---|\n| `initialDelaySeconds` | 0 | Đợi bao lâu sau khi container chạy mới hỏi lần đầu |\n| `periodSeconds` | 10 | Hỏi mỗi bao nhiêu giây |\n| `timeoutSeconds` | 1 | Quá giờ coi là thất bại |\n| `failureThreshold` | 3 | Thất bại liên tiếp bao nhiêu lần thì kết luận thất bại |\n| `successThreshold` | 1 | Đạt bao nhiêu lần thì kết luận đạt (liveness và startup phải là 1) |\n\nCòn loại `grpc` cho app gRPC.\n\n## 4. Đọc triệu chứng\n\n| Thấy | Nghĩ đến |\n|---|---|\n| RESTARTS tăng đều, event `Liveness probe failed` rồi `Killing`, Last State exit code 137 | Liveness sai (sai path, sai port, timeout quá ngắn) hoặc app treo thật |\n| `Running` nhưng `0/1` READY (có thể có event `Readiness probe failed`; lab 16b không thấy event này) | Readiness sai hoặc app chưa sẵn sàng; Service không gửi tới Pod này |\n| App khởi động chậm bị restart trước khi lên | Thiếu startup probe, hoặc `initialDelaySeconds` quá ngắn |\n\n## Mẹo phòng thi\n\n- Không nhớ cú pháp: `kubectl explain pod.spec.containers.livenessProbe --recursive`.\n- Sửa probe của Deployment bằng `kubectl edit deploy`: đó là rollout mới; Pod cũ còn chạy cho tới khi Pod mới Ready.\n- Readiness probe sai trên mọi Pod: Service vẫn tồn tại nhưng không có endpoint sẵn sàng. Xem `kubectl describe svc` dòng `Endpoints:`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure Liveness, Readiness and Startup Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)** (25 phút): bốn ví dụ đúng như lab 16b.\n\n",
-   "pair": "0016b-probe-va-tu-phuc-hoi-thuc-hanh"
+   "md": "# Rolling update và rollback\n\nĐổi template của Deployment tạo một revision mới: một ReplicaSet mới được tăng dần, ReplicaSet cũ giảm dần. ReplicaSet cũ không bị xoá, nên quay lui chỉ là đảo hướng.\n\n**Từ đã biết:** Deployment, ReplicaSet ([2.18](02-18-deployments.md)). **Từ mới:** rollout, revision, `maxSurge`, `maxUnavailable`, Recreate, `rollout undo`, `kubernetes.io/change-cause`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** cập nhật, theo dõi, quay lui một Deployment và chọn chiến lược đúng.\n\n**Đã chạy thử** trên cluster kind v1.37 (2026-11-25): các kết quả trong bài là đầu ra thật.\n\n## 1. Hai chiến lược\n\n| Chiến lược | Cách thay | Gián đoạn |\n|---|---|---|\n| `RollingUpdate` (mặc định) | Thay dần; `maxSurge` Pod dư tối đa, `maxUnavailable` Pod thiếu tối đa, mặc định đều 25% | Không |\n| `Recreate` | Xoá hết Pod cũ rồi mới tạo Pod mới | Có, ở khoảng giữa |\n\nĐổi sang Recreate phải gỡ cả khối `rollingUpdate`: `kubectl patch deploy web -p '{\"spec\":{\"strategy\":{\"type\":\"Recreate\",\"rollingUpdate\":null}}}'`. \"Không bao giờ thiếu Pod\": `maxSurge: 1`, `maxUnavailable: 0`.\n\n## 2. Lệnh\n\n```\nkubectl set image deploy/web nginx=nginx:1.28\nkubectl annotate deploy/web kubernetes.io/change-cause=\"len nginx 1.28\"\nkubectl rollout status deploy/web\nkubectl rollout history deploy/web\nkubectl rollout history deploy/web --revision=2\nkubectl rollout undo deploy/web                  # về revision ngay trước\nkubectl rollout undo deploy/web --to-revision=1\nkubectl rollout pause deploy/web; kubectl rollout resume deploy/web\nkubectl rollout restart deploy/web               # tạo lại Pod, không đổi image\n```\n\nCột CHANGE-CAUSE của `history` lấy từ annotation `kubernetes.io/change-cause`; cờ `--record` đã bị bỏ ([Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)).\n\n## 3. Khi image hỏng\n\nĐã thấy khi chạy thử: rollout đứng ở `2 out of 4 new replicas have been updated...`; hai Pod mới `ImagePullBackOff`, ba Pod cũ vẫn Running. RollingUpdate không gỡ thêm Pod cũ khi Pod mới chưa sẵn sàng, nên app vẫn phục vụ. Sau `rollout undo`, revision cũ được đánh số lại thành số mới nhất (revision 2 trở thành 4).\n\n## Mẹo phòng thi\n\n- `rollout status` có `--timeout`; đừng đợi mãi một rollout không bao giờ xong.\n- Đề hỏi \"revision nào dùng image X\": `rollout history --revision=N` từng số.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)** (20 phút): updating, rolling back, strategy.\n\n"
   },
-  "0016b-probe-va-tu-phuc-hoi-thuc-hanh": {
-   "id": "0016b-probe-va-tu-phuc-hoi-thuc-hanh",
+  "05-03-lab-rolling-updates-and-rollbacks": {
+   "id": "05-03-lab-rolling-updates-and-rollbacks",
    "kind": "lab",
-   "num": "0016b",
-   "title": "16b · Probe: thực hành",
-   "src": "lessons/0016b-probe-va-tu-phuc-hoi-thuc-hanh.md",
-   "html": "lessons/0016b-probe-va-tu-phuc-hoi-thuc-hanh.html",
+   "num": "05-03",
+   "title": "5.3 · Lab: Rolling Updates and Rollbacks",
+   "src": "lessons/05-03-lab-rolling-updates-and-rollbacks.md",
+   "html": "lessons/05-03-lab-rolling-updates-and-rollbacks.html",
+   "quizzes": {},
+   "md": "# Lab: rolling update và rollback\n\nDeployment `frontend` 4 bản chạy `nginx:1.27`. Bạn nâng lên 1.28, thử một image hỏng, quay lui, rồi đổi chiến lược.\n\n**Từ đã biết:** rolling update, rollback ([5.2](05-02-rolling-updates-and-rollbacks.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/05-03.sh chuan-bi\nkubectl config set-context --current --namespace=lab-roll\n```\n\nCâu 1–2: ghi vào `~/cka/lab/05-03.txt`.\n\n## Đề\n\n1. Deployment `frontend` dùng chiến lược cập nhật nào?\n2. `maxUnavailable` của nó là bao nhiêu?\n3. Nâng `frontend` lên `nginx:1.28`, đợi rollout xong.\n4. Đổi image thành `nginx:9.99-khong-co`. Quan sát Pod, rồi quay lui về bản `nginx:1.28`, 4/4 sẵn sàng.\n5. Đổi chiến lược của `frontend` thành `Recreate`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/05-03.sh kiem-tra\nbash scripts/lab/05-03.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get deploy frontend -o jsonpath='{.spec.strategy}'; echo     # 1: RollingUpdate  2: 25%\nkubectl set image deploy/frontend nginx=nginx:1.28                     # 3\nkubectl rollout status deploy/frontend\nkubectl set image deploy/frontend nginx=nginx:9.99-khong-co            # 4\nkubectl rollout status deploy/frontend --timeout=30s                   #    timed out\nkubectl get pods                                                       #    Pod mới ImagePullBackOff, Pod cũ Running\nkubectl rollout undo deploy/frontend\nkubectl patch deploy frontend -p '{\"spec\":{\"strategy\":{\"type\":\"Recreate\",\"rollingUpdate\":null}}}'   # 5\n```\n\nCâu 5: `kubectl edit` đổi `type: Recreate` mà giữ khối `rollingUpdate` sẽ bị từ chối: `spec.strategy.rollingUpdate: Forbidden: may not be specified when strategy `type` is 'Recreate'` (đã thấy khi chạy thử).\n\n</details>\n\n"
+  },
+  "05-04-commands-and-arguments-in-docker": {
+   "id": "05-04-commands-and-arguments-in-docker",
+   "kind": "lesson",
+   "num": "05-04",
+   "title": "5.4 · Commands and Arguments in Docker",
+   "src": "lessons/05-04-commands-and-arguments-in-docker.md",
+   "html": "lessons/05-04-commands-and-arguments-in-docker.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Hai Pod 0/1 vì readiness. kubectl get endpointslices vẫn in hai IP. Service có gửi tới chúng không?",
+      "q": "ENTRYPOINT [\"sleep\"], CMD [\"5\"]. docker run img 20 chạy lệnh gì?",
       "options": [
-       "Có, vì IP nằm trong EndpointSlice",
-       "Có, nhưng chỉ gửi tới Pod tạo trước",
-       "Không, chỉ gửi tới Pod đã có ready=true",
-       "Không, Service sẽ tự xoá EndpointSlice"
+       "sleep 5",
+       "sleep 20",
+       "sleep 5 20",
+       "20"
+      ],
+      "answer": 1,
+      "why": "Tham số sau tên image thay CMD; ENTRYPOINT giữ nguyên."
+     }
+    ]
+   },
+   "md": "# ENTRYPOINT và CMD trong image\n\nImage quyết định chương trình nào chạy khi container khởi động. ENTRYPOINT là chương trình; CMD là tham số mặc định cho nó. Chạy container mà ghi thêm tham số thì CMD bị thay, ENTRYPOINT thì không.\n\n**Từ đã biết:** image, container. **Từ mới:** ENTRYPOINT, CMD, dạng exec. **Domain:** Workloads & Scheduling. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** đoán đúng lệnh chạy của một container chỉ từ Dockerfile và tham số.\n\n## 1. Ví dụ\n\n```\nFROM ubuntu\nENTRYPOINT [\"sleep\"]\nCMD [\"5\"]\n```\n\n| Chạy | Lệnh thực |\n|---|---|\n| `docker run ubuntu-sleeper` | `sleep 5` |\n| `docker run ubuntu-sleeper 10` | `sleep 10` (tham số thay CMD) |\n| `docker run --entrypoint sleep2.0 ubuntu-sleeper 10` | `sleep2.0 10` |\n\nKhông có ENTRYPOINT thì CMD là cả lệnh, và tham số thêm thay toàn bộ CMD. Dùng dạng exec (mảng JSON) để mỗi phần là một tham số riêng ([Dockerfile reference](https://docs.docker.com/reference/dockerfile/#understand-how-cmd-and-entrypoint-interact)).\n\n## Mẹo phòng thi\n\nKhông có Docker trong phòng thi; xem ENTRYPOINT/CMD của image đang chạy bằng `crictl inspecti <image>` trên node, hoặc chỉ cần đọc đề cho sẵn Dockerfile.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Dockerfile reference: how CMD and ENTRYPOINT interact](https://docs.docker.com/reference/dockerfile/#understand-how-cmd-and-entrypoint-interact)** (5 phút): bảng kết hợp.\n\n"
+  },
+  "05-05-commands-and-arguments-in-kubernetes": {
+   "id": "05-05-commands-and-arguments-in-kubernetes",
+   "kind": "lesson",
+   "num": "05-05",
+   "title": "5.5 · Commands and Arguments in Kubernetes",
+   "src": "lessons/05-05-commands-and-arguments-in-kubernetes.md",
+   "html": "lessons/05-05-commands-and-arguments-in-kubernetes.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Image có ENTRYPOINT [\"python\",\"app.py\"], CMD [\"--color\",\"red\"]. Pod ghi args: [\"--color\",\"green\"]. Lệnh chạy?",
+      "options": [
+       "python app.py --color red",
+       "python app.py --color green",
+       "--color green",
+       "python app.py --color red --color green"
+      ],
+      "answer": 1,
+      "why": "args thay CMD; ENTRYPOINT giữ nguyên."
+     }
+    ]
+   },
+   "md": "# command và args trong Pod\n\nTrong Pod, `command` thay ENTRYPOINT của image, `args` thay CMD. Chỉ ghi `args` thì chương trình của image vẫn chạy, với tham số mới.\n\n**Từ đã biết:** ENTRYPOINT, CMD ([5.4](05-04-commands-and-arguments-in-docker.md)), `kubectl run -- ...` ([2.26](02-26-imperative-vs-declarative.md)). **Từ mới:** `command`, `args`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** viết đúng command/args trong YAML và bằng `kubectl run`.\n\n## 1. Ánh xạ\n\n| Image | Pod |\n|---|---|\n| ENTRYPOINT | `command` |\n| CMD | `args` |\n\n```\nspec:\n  containers:\n  - name: ubuntu\n    image: busybox:1.37\n    command: [\"sleep\"]\n    args: [\"5000\"]          # mỗi phần tử phải là chuỗi: \"5000\", không phải 5000\n```\n\nNguồn: [Define a Command and Arguments](https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/). Ghi số không có nháy, API server từ chối với lỗi kiểu `cannot unmarshal number into Go struct field Container.spec.containers.command of type string`.\n\n## 2. Với kubectl run\n\n```\nkubectl run s --image=busybox:1.37 -- sleep 5000             # args: [sleep, \"5000\"]\nkubectl run s --image=busybox:1.37 --command -- sleep 5000   # command: [sleep, \"5000\"]\n```\n\n## 3. Shell\n\nCần pipe, biến, vòng lặp thì gọi shell: `command: [\"sh\", \"-c\", \"echo $HOSTNAME; sleep 3600\"]`.\n\n## Mẹo phòng thi\n\n`command` và `args` của Pod đang chạy không sửa được: xuất YAML, sửa, `replace --force`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Define a Command and Arguments for a Container](https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/)** (8 phút).\n\n"
+  },
+  "05-06-lab-commands-and-arguments": {
+   "id": "05-06-lab-commands-and-arguments",
+   "kind": "lab",
+   "num": "05-06",
+   "title": "5.6 · Lab: Commands and Arguments",
+   "src": "lessons/05-06-lab-commands-and-arguments.md",
+   "html": "lessons/05-06-lab-commands-and-arguments.html",
+   "quizzes": {},
+   "md": "# Lab: command và args\n\nĐọc lệnh của một Pod có sẵn, tạo Pod với lệnh riêng, sửa một file YAML ghi số sai kiểu, đoán lệnh chạy từ Dockerfile, và chạy một Pod chỉ bằng `args`.\n\n**Từ đã biết:** command, args ([5.5](05-05-commands-and-arguments-in-kubernetes.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/05-06.sh chuan-bi\nkubectl config set-context --current --namespace=lab-cmd\nls ~/cka/lab/05-06/\n```\n\nCâu 1, 4: ghi vào `~/cka/lab/05-06.txt`.\n\n## Đề\n\n1. Pod `ubuntu-sleeper` chạy lệnh gì? Ghi dạng `sleep 4800`.\n2. Tạo Pod `ubuntu-sleeper-2` image `busybox:1.37`, dùng `command` để chạy `sleep 5000`.\n3. `~/cka/lab/05-06/ubuntu-sleeper-3.yaml` apply bị lỗi. Sửa cho tạo được Pod.\n4. Xem `Dockerfile` và `webapp-green.yaml` trong cùng thư mục. Pod đó sẽ chạy lệnh đầy đủ gì?\n5. Tạo Pod `printer` image `busybox:1.37`, `restartPolicy: Never`, chỉ dùng `args` (không `command`) để in `xin chao`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/05-06.sh kiem-tra\nbash scripts/lab/05-06.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get pod ubuntu-sleeper -o jsonpath='{.spec.containers[0].command}'   # 1: sleep 4800\nkubectl run ubuntu-sleeper-2 --image=busybox:1.37 --command -- sleep 5000    # 2\n# 3: lỗi \"cannot unmarshal number ... of type string\": sửa \"- 1200\" thành \"- \\\"1200\\\"\"\nkubectl apply -f ~/cka/lab/05-06/ubuntu-sleeper-3.yaml\n# 4: python /app.py --color green  (args thay CMD, ENTRYPOINT giữ nguyên)\nkubectl run printer --image=busybox:1.37 --restart=Never -- echo xin chao    # 5\nkubectl logs printer\n```\n\nCâu 5: image busybox không có ENTRYPOINT, CMD là `sh`; `args` thay CMD nên container chạy thẳng `echo xin chao`.\n\n</details>\n\n"
+  },
+  "05-07-environment-variables": {
+   "id": "05-07-environment-variables",
+   "kind": "lesson",
+   "num": "05-07",
+   "title": "5.7 · Environment Variables",
+   "src": "lessons/05-07-environment-variables.md",
+   "html": "lessons/05-07-environment-variables.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "ConfigMap đổi giá trị, Pod đọc nó qua env. Biến trong container thì sao?",
+      "options": [
+       "Đổi ngay",
+       "Giữ giá trị cũ tới khi Pod tạo lại",
+       "Đổi sau một phút",
+       "Container bị restart"
+      ],
+      "answer": 1,
+      "why": "Biến môi trường chỉ đọc lúc container khởi động."
+     }
+    ]
+   },
+   "md": "# Biến môi trường\n\nBiến môi trường cho container đặt bằng `env`: giá trị viết thẳng, hoặc lấy từ ConfigMap, Secret, hay chính trường của Pod. Biến chỉ đọc một lần lúc container khởi động.\n\n**Từ đã biết:** Pod YAML ([2.14](02-14-pods-with-yaml.md)). **Từ mới:** `env`, `valueFrom`, `fieldRef`, `--env`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** đặt biến bằng ba cách và kiểm giá trị trong container.\n\n## 1. Ba cách\n\n```\nenv:\n- name: APP_COLOR               # giá trị viết thẳng\n  value: pink\n- name: DB_HOST                 # từ một khoá của ConfigMap (bài 5.8)\n  valueFrom:\n    configMapKeyRef:\n      name: db-config\n      key: DB_HOST\n- name: MY_NODE                 # từ trường của chính Pod (Downward API)\n  valueFrom:\n    fieldRef:\n      fieldPath: spec.nodeName\n```\n\nNguồn: [Define Environment Variables](https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/), [Expose Pod Information](https://kubernetes.io/docs/tasks/inject-data-application/environment-variable-expose-pod-information/).\n\n## 2. Lệnh\n\n```\nkubectl run webapp --image=busybox:1.37 --env=APP_COLOR=pink -- sleep 3600\nkubectl exec webapp -- printenv APP_COLOR\nkubectl set env deploy/web APP_COLOR=green        # Deployment: tạo Pod mới với biến mới\n```\n\nBiến của Pod đang chạy không sửa được; với Pod trần thì `replace --force`, với Deployment thì sửa template.\n\n## Mẹo phòng thi\n\nKiểm biến bằng `kubectl exec <pod> -- printenv TEN`, không chỉ đọc YAML: đề chấm giá trị thật trong container.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Define Environment Variables for a Container](https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/)** (8 phút).\n\n"
+  },
+  "05-08-configmaps": {
+   "id": "05-08-configmaps",
+   "kind": "lesson",
+   "num": "05-08",
+   "title": "5.8 · ConfigMaps in Applications",
+   "src": "lessons/05-08-configmaps.md",
+   "html": "lessons/05-08-configmaps.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Muốn mọi khoá của ConfigMap thành biến môi trường. Dùng gì?",
+      "options": [
+       "env.valueFrom",
+       "envFrom.configMapRef",
+       "volume configMap",
+       "env.configMap"
+      ],
+      "answer": 1,
+      "why": "envFrom nhận cả ConfigMap; configMapKeyRef chỉ lấy một khoá."
+     },
+     {
+      "q": "Pod CreateContainerConfigError, event configmap \"app\" not found. Sửa?",
+      "options": [
+       "Restart Pod",
+       "Tạo ConfigMap app",
+       "Xoá envFrom",
+       "Đổi image"
+      ],
+      "answer": 1,
+      "why": "Container chưa được tạo vì thiếu ConfigMap; tạo nó thì kubelet tự thử lại."
+     }
+    ]
+   },
+   "md": "# ConfigMap\n\nConfigMap giữ cấu hình dạng khoá–giá trị, tách khỏi image. Pod dùng nó qua biến môi trường (một khoá hoặc cả ConfigMap) hoặc gắn thành file. File gắn tự cập nhật; biến thì không.\n\n**Từ đã biết:** biến môi trường ([5.7](05-07-environment-variables.md)). **Từ mới:** ConfigMap, `--from-literal`, `--from-file`, `--from-env-file`, `configMapKeyRef`, `envFrom`, volume configMap, `immutable`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** tạo ConfigMap bằng ba cách và đưa nó vào Pod bằng ba cách.\n\n**Đã chạy thử** trên cluster kind v1.37 (2026-11-25): các kết quả trong bài là đầu ra thật.\n\n## 1. Tạo\n\n```\nkubectl create configmap webapp-config --from-literal=APP_COLOR=darkblue --from-literal=APP_OTHER=x\nkubectl create configmap app-cfg --from-env-file=app.env      # mỗi dòng K=V thành một khoá\nkubectl create configmap nginx-cfg --from-file=site.conf      # khoá = tên file, giá trị = nội dung\n```\n\n`--from-env-file` không trộn được với `--from-literal` trong một lệnh: `error: from-env-file cannot be combined with from-file or from-literal`.\n\n## 2. Dùng trong Pod\n\n```\ncontainers:\n- name: app\n  env:\n  - name: APP_COLOR                 # một khoá\n    valueFrom:\n      configMapKeyRef:\n        name: webapp-config\n        key: APP_COLOR\n  envFrom:                          # mọi khoá thành biến\n  - configMapRef:\n      name: app-cfg\n  volumeMounts:                     # mỗi khoá thành một file\n  - name: conf\n    mountPath: /etc/nginx/conf.d\nvolumes:\n- name: conf\n  configMap:\n    name: nginx-cfg\n```\n\nNguồn: [ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/).\n\n## 3. Khi ConfigMap đổi\n\n- File gắn qua volume tự cập nhật (khi chạy thử: khoảng 65 giây); biến môi trường thì không.\n- `immutable: true` khoá ConfigMap: sửa `data` bị từ chối với `field is immutable when `immutable` is set`.\n- Pod tham chiếu ConfigMap không có: `CreateContainerConfigError`, event `configmap \"...\" not found`.\n\n## Mẹo phòng thi\n\nKhông nhớ cú pháp `envFrom`: `kubectl explain pod.spec.containers.envFrom`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/)** (12 phút).\n\n"
+  },
+  "05-09-lab-env-variables-and-configmaps": {
+   "id": "05-09-lab-env-variables-and-configmaps",
+   "kind": "lab",
+   "num": "05-09",
+   "title": "5.9 · Lab: Env Variables & ConfigMaps",
+   "src": "lessons/05-09-lab-env-variables-and-configmaps.md",
+   "html": "lessons/05-09-lab-env-variables-and-configmaps.html",
+   "quizzes": {},
+   "md": "# Lab: biến môi trường và ConfigMap\n\nPod `webapp-color` đặt màu bằng biến viết thẳng. Bạn đọc biến, tạo một Pod khác màu, tạo ConfigMap, rồi cho `webapp-color` lấy màu từ ConfigMap.\n\n**Từ đã biết:** biến môi trường, ConfigMap ([5.7](05-07-environment-variables.md), [5.8](05-08-configmaps.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/05-09.sh chuan-bi\nkubectl config set-context --current --namespace=lab-cfg\n```\n\nCâu 1–3: ghi vào `~/cka/lab/05-09.txt`.\n\n## Đề\n\n1. Biến `APP_COLOR` của Pod `webapp-color` có giá trị gì?\n2. Namespace có bao nhiêu ConfigMap?\n3. `DB_HOST` trong ConfigMap `db-config` là gì?\n4. Tạo Pod `webapp-green` giống `webapp-color` nhưng `APP_COLOR=green`.\n5. Tạo ConfigMap `webapp-config-map`: `APP_COLOR=darkblue`, `APP_OTHER=disregard`.\n6. Sửa `webapp-color` lấy `APP_COLOR` từ `webapp-config-map`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/05-09.sh kiem-tra\nbash scripts/lab/05-09.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl exec webapp-color -- printenv APP_COLOR       # 1: pink\nkubectl get cm                                       # 2: 2 (db-config và kube-root-ca.crt)\nkubectl describe cm db-config                        # 3: SQL01.example.com\nkubectl run webapp-green --image=busybox:1.37 --env=APP_COLOR=green --command -- sleep 36000   # 4\nkubectl create configmap webapp-config-map --from-literal=APP_COLOR=darkblue --from-literal=APP_OTHER=disregard   # 5\nkubectl get pod webapp-color -o yaml > wc.yaml       # 6: thay \"value: pink\" bằng\n#   valueFrom:\n#     configMapKeyRef: {name: webapp-config-map, key: APP_COLOR}\nkubectl replace --force -f wc.yaml\n```\n\nCâu 2: mỗi namespace có sẵn ConfigMap `kube-root-ca.crt` chứa CA của cluster.\n\n</details>\n\n"
+  },
+  "05-10-secrets": {
+   "id": "05-10-secrets",
+   "kind": "lesson",
+   "num": "05-10",
+   "title": "5.10 · Secrets",
+   "src": "lessons/05-10-secrets.md",
+   "html": "lessons/05-10-secrets.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Giá trị trong data của Secret được bảo vệ thế nào mặc định?",
+      "options": [
+       "Mã hoá AES",
+       "Chỉ base64",
+       "Băm SHA-256",
+       "Không lưu vào etcd"
+      ],
+      "answer": 1,
+      "why": "base64 là mã hoá biểu diễn, ai cũng giải được; mã hoá thật phải bật ở API server."
+     }
+    ]
+   },
+   "md": "# Secret\n\nSecret dùng giống ConfigMap nhưng cho dữ liệu nhạy cảm. Giá trị chỉ được mã hoá base64, không phải mã hoá bảo mật: ai đọc được Secret qua API hoặc đọc được etcd là có dữ liệu.\n\n**Từ đã biết:** ConfigMap ([5.8](05-08-configmaps.md)). **Từ mới:** Secret, `type: Opaque`, base64, `secretKeyRef`, `secretRef`, volume secret. **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** tạo Secret, đọc và giải mã một khoá, đưa Secret vào Pod.\n\n**Đã chạy thử** trên cluster kind v1.37 (2026-11-25): các kết quả trong bài là đầu ra thật.\n\n## 1. Tạo và đọc\n\n```\nkubectl create secret generic db-secret --from-literal=DB_Host=sql01 --from-literal=DB_Password=password123\nkubectl get secret db-secret -o jsonpath='{.type} {.data.DB_Password}'; echo     # Opaque cGFzc3dvcmQxMjM=\nkubectl get secret db-secret -o jsonpath='{.data.DB_Password}' | base64 -d; echo # password123\n```\n\nTrong YAML, `data` phải là base64 (`echo -n 'password123' | base64`); `stringData` nhận chữ thường và API server tự mã hoá ([Secrets](https://kubernetes.io/docs/concepts/configuration/secret/)). Kiểu khác: `kubernetes.io/tls` (`kubectl create secret tls`), `kubernetes.io/dockerconfigjson` (`kubectl create secret docker-registry`, Phần 7).\n\n## 2. Dùng trong Pod\n\n```\nenv:\n- name: DB_PASS\n  valueFrom:\n    secretKeyRef: {name: db-secret, key: DB_Password}\nenvFrom:\n- secretRef: {name: db-secret}\nvolumes:\n- name: s\n  secret: {secretName: db-secret}     # mỗi khoá thành một file\n```\n\n## 3. Bảo mật thật nằm ở đâu\n\n- Giới hạn ai được đọc Secret bằng RBAC (Phần 7).\n- Mặc định etcd lưu Secret dạng thường: khi chạy thử, `etcdctl get /registry/secrets/default/s1` in thẳng `mydata`. Bật mã hoá ở bài 5.12.\n\n## Mẹo phòng thi\n\nQuên `-d` sau `base64` là ghi chuỗi mã hoá vào file kết quả. Kiểm bằng mắt trước khi ghi.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Secrets](https://kubernetes.io/docs/concepts/configuration/secret/)** (15 phút).\n\n"
+  },
+  "05-11-lab-secrets": {
+   "id": "05-11-lab-secrets",
+   "kind": "lab",
+   "num": "05-11",
+   "title": "5.11 · Lab: Secrets",
+   "src": "lessons/05-11-lab-secrets.md",
+   "html": "lessons/05-11-lab-secrets.html",
+   "quizzes": {},
+   "md": "# Lab: Secret\n\nTìm hiểu một Secret có sẵn, giải mã một khoá của nó, tạo Secret mới và đưa toàn bộ vào một Pod bằng `envFrom`.\n\n**Từ đã biết:** Secret ([5.10](05-10-secrets.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/05-11.sh chuan-bi\nkubectl config set-context --current --namespace=lab-sec\n```\n\nCâu 1–4: ghi vào `~/cka/lab/05-11.txt`.\n\n## Đề\n\n1. Namespace có bao nhiêu Secret?\n2. Secret `app-key` có bao nhiêu khoá?\n3. Kiểu (type) của `app-key` là gì?\n4. Giá trị đã giải mã của khoá `token` là gì?\n5. Tạo Secret `db-secret`: `DB_Host=sql01`, `DB_User=root`, `DB_Password=password123`.\n6. Cho Pod `webapp-pod` nhận mọi khoá của `db-secret` thành biến môi trường.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/05-11.sh kiem-tra\nbash scripts/lab/05-11.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get secrets                                       # 1: 1\nkubectl describe secret app-key                           # 2: 3 khoá   3: Opaque\nkubectl get secret app-key -o jsonpath='{.data.token}' | base64 -d; echo    # 4\nkubectl create secret generic db-secret --from-literal=DB_Host=sql01 \\\n  --from-literal=DB_User=root --from-literal=DB_Password=password123        # 5\nkubectl get pod webapp-pod -o yaml > wp.yaml              # 6: thêm dưới image:\n#   envFrom:\n#   - secretRef: {name: db-secret}\nkubectl replace --force -f wp.yaml\nkubectl exec webapp-pod -- printenv DB_Host\n```\n\n</details>\n\n"
+  },
+  "05-12-encrypting-secret-data-at-rest": {
+   "id": "05-12-encrypting-secret-data-at-rest",
+   "kind": "lesson",
+   "num": "05-12",
+   "title": "5.12 · Encrypting Secret Data at Rest",
+   "src": "lessons/05-12-encrypting-secret-data-at-rest.md",
+   "html": "lessons/05-12-encrypting-secret-data-at-rest.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Vừa bật aescbc. Secret tạo trước đó trong etcd thì sao?",
+      "options": [
+       "Tự mã hoá ngay",
+       "Vẫn dạng thường tới khi ghi lại",
+       "Bị xoá",
+       "Không đọc được nữa"
+      ],
+      "answer": 1,
+      "why": "Mã hoá xảy ra lúc ghi; cần replace mọi Secret để ghi lại."
+     },
+     {
+      "q": "Provider nào được dùng để ghi dữ liệu mới?",
+      "options": [
+       "Provider cuối danh sách",
+       "Provider đầu danh sách",
+       "identity luôn ghi",
+       "Provider có khoá dài nhất"
+      ],
+      "answer": 1,
+      "why": "Provider đầu tiên mã hoá khi ghi; mọi provider được thử khi đọc."
+     }
+    ]
+   },
+   "md": "# Mã hoá Secret trong etcd\n\nMặc định etcd lưu Secret dạng thường. Bật mã hoá bằng một file EncryptionConfiguration và cờ `--encryption-provider-config` của API server. Secret cũ chỉ được mã hoá khi được ghi lại.\n\n**Từ đã biết:** Secret ([5.10](05-10-secrets.md)), etcdctl ([2.7](02-07-etcd-commands.md)), manifest API server ([2.8](02-08-kube-api-server.md)). **Từ mới:** EncryptionConfiguration, provider `aescbc`, `identity`, `--encryption-provider-config`. **Domain:** Cluster Architecture. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** thấy cùng một Secret ở hai dạng trong etcd: chữ thường, và `k8s:enc:aescbc:v1:key1`.\n\n**Chạy trên:** kind (sửa manifest trong node control plane).\n\n**Đã chạy thử** trên cluster kind v1.37 (2026-11-25): các kết quả là đầu ra thật. Làm theo đúng thứ tự khi tắt (mục 4); tắt sai làm API server không Ready.\n\n## 1. File cấu hình\n\n```\napiVersion: apiserver.config.k8s.io/v1\nkind: EncryptionConfiguration\nresources:\n  - resources:\n      - secrets\n    providers:\n      - aescbc:                         # provider đầu tiên dùng để GHI\n          keys:\n            - name: key1\n              secret: <32 byte ngẫu nhiên, base64>   # head -c 32 /dev/urandom | base64\n      - identity: {}                    # vẫn đọc được dữ liệu chưa mã hoá\n```\n\nThứ tự provider quan trọng: provider đầu ghi, mọi provider đều được thử khi đọc ([Encrypting Data](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/)).\n\n## 2. Ba chỗ sửa trong manifest API server\n\n```\n    - --encryption-provider-config=/etc/kubernetes/enc/enc.yaml   # cờ\n    volumeMounts:\n    - mountPath: /etc/kubernetes/enc                                # mount vào container\n      name: enc\n      readOnly: true\n  volumes:\n  - hostPath:                                                       # thư mục trên node\n      path: /etc/kubernetes/enc\n      type: DirectoryOrCreate\n    name: enc\n```\n\nThiếu volume thì API server không thấy file và không lên. Trên kind: `docker cp enc.yaml cka-control-plane:/etc/kubernetes/enc/enc.yaml`, sửa manifest, đợi `/readyz`.\n\n## 3. Kiểm và mã hoá lại\n\n```\nETCDCTL=\"kubectl -n kube-system exec etcd-cka-control-plane -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key\"\n$ETCDCTL get /registry/secrets/default/s2 | tr -c '[:print:]\\n' '.' | grep -o \"mydata\\|k8s:enc:aescbc:v1:key1\" | head -1\nkubectl get secrets -A -o json | kubectl replace -f -     # ghi lại mọi Secret cũ\n```\n\nKhi chạy thử: Secret tạo trước khi bật vẫn là `mydata`; Secret tạo sau là `k8s:enc:aescbc:v1:key1`; sau `replace` mọi Secret đều mã hoá. Đọc qua kubectl vẫn ra `mydata`: mã hoá chỉ ở tầng lưu trữ.\n\n## 4. Tắt đúng cách\n\nGỡ cờ khi dữ liệu còn mã hoá, API server lên nhưng không bao giờ Ready; log ghi `identity transformer tried to read encrypted data` (thấy khi chạy thử). Thứ tự đúng: đưa `identity` lên đầu danh sách provider, khởi động lại API server, `replace` mọi Secret (ghi lại dạng thường), rồi mới gỡ cờ.\n\n## Mẹo phòng thi\n\nGiữ file `enc.yaml`: nó chứa khoá, mất khoá là mất mọi Secret đã mã hoá. Sao lưu manifest API server ra ngoài thư mục `manifests` trước khi sửa.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Encrypting Confidential Data at Rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/)** (20 phút): trang bạn mở khi gặp câu này.\n\n"
+  },
+  "05-13-multi-container-pods": {
+   "id": "05-13-multi-container-pods",
+   "kind": "lesson",
+   "num": "05-13",
+   "title": "5.13 · Multi Container Pods",
+   "src": "lessons/05-13-multi-container-pods.md",
+   "html": "lessons/05-13-multi-container-pods.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Hai container trong một Pod gọi nhau thế nào?",
+      "options": [
+       "Qua tên Service",
+       "Qua localhost",
+       "Qua IP node",
+       "Không gọi được"
+      ],
+      "answer": 1,
+      "why": "Chúng chung network namespace của Pod."
+     }
+    ]
+   },
+   "md": "# Pod nhiều container\n\nCác container trong một Pod chạy chung node, chung địa chỉ mạng (gọi nhau qua `localhost`), và có thể chia volume. Chúng sống và chết cùng Pod.\n\n**Từ đã biết:** Pod ([2.13](02-13-pods.md)), log ([4.4](04-04-managing-application-logs.md)). **Từ mới:** multi-container Pod, volume `emptyDir`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** viết Pod hai container chia một thư mục, và dùng `-c` với mọi lệnh.\n\n## 1. Ví dụ\n\n```\napiVersion: v1\nkind: Pod\nmetadata:\n  name: yellow\nspec:\n  containers:\n  - name: lemon\n    image: busybox:1.37\n    command: [\"sleep\", \"1000\"]\n  - name: gold\n    image: redis:7\n```\n\nChia file: khai một volume `emptyDir: {}` ở `spec.volumes` và gắn vào cả hai container; volume sống cùng Pod ([emptyDir](https://kubernetes.io/docs/concepts/storage/volumes/#emptydir)).\n\n## 2. Lệnh cần `-c`\n\n```\nkubectl logs yellow -c lemon\nkubectl exec -it yellow -c gold -- redis-cli ping\n```\n\nREADY `1/2`: một trong hai container chưa sẵn sàng; `describe` chỉ ra container nào.\n\n## Mẹo phòng thi\n\nThêm container vào Pod đang chạy không được tại chỗ: `get -o yaml`, thêm phần tử vào `containers`, `replace --force`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Pods: How Pods manage multiple containers](https://kubernetes.io/docs/concepts/workloads/pods/#how-pods-manage-multiple-containers)** (5 phút).\n\n"
+  },
+  "05-14-multi-container-design-patterns": {
+   "id": "05-14-multi-container-design-patterns",
+   "kind": "lesson",
+   "num": "05-14",
+   "title": "5.14 · Multi-container Pod Design Patterns",
+   "src": "lessons/05-14-multi-container-design-patterns.md",
+   "html": "lessons/05-14-multi-container-design-patterns.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Khai sidecar gốc thế nào?",
+      "options": [
+       "containers với restartPolicy: Always",
+       "initContainers với restartPolicy: Always",
+       "Thêm annotation sidecar: true",
+       "kind: Sidecar riêng"
+      ],
+      "answer": 1,
+      "why": "restartPolicy: Always trên một init container biến nó thành sidecar gốc."
+     }
+    ]
+   },
+   "md": "# Mẫu thiết kế nhiều container\n\nCó ba vai trò hay gặp cho container phụ: sidecar (bổ sung cho app, vd thu log), ambassador (đại diện kết nối ra ngoài), adapter (đổi dạng đầu ra). Từ v1.33, sidecar có cách khai riêng: init container với `restartPolicy: Always`.\n\n**Từ đã biết:** multi-container Pod ([5.13](05-13-multi-container-pods.md)). **Từ mới:** sidecar, ambassador, adapter, native sidecar. **Domain:** Workloads & Scheduling. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** viết một sidecar gốc và nói được nó khác container thường ở đâu.\n\n## 1. Ba mẫu\n\n| Mẫu | Việc | Ví dụ |\n|---|---|---|\n| Sidecar | Bổ sung cho app chính | Đọc file log trong emptyDir và gửi đi |\n| Ambassador | Đại diện kết nối ra ngoài; app chỉ gọi localhost | Proxy tới database ở các môi trường khác nhau |\n| Adapter | Đổi dạng đầu ra của app | Chuẩn hoá log hay metric sang một định dạng chung |\n\n## 2. Sidecar gốc\n\n```\nspec:\n  initContainers:\n  - name: log-agent\n    image: busybox:1.37\n    restartPolicy: Always          # cái biến init container thành sidecar\n    command: [\"sh\", \"-c\", \"tail -F /var/log/app.log\"]\n  containers:\n  - name: app\n    image: nginx:1.27\n```\n\nGA từ v1.33. Sidecar gốc khởi động trước container chính và chạy suốt đời Pod, hỗ trợ probe, không chặn Job hoàn thành, và tắt sau container chính ([Sidecar Containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)). Sidecar kiểu cũ (một container thường) không có thứ tự khởi động và giữ Job không kết thúc.\n\n## Mẹo phòng thi\n\nĐề ghi \"native sidecar\" hay \"sidecar container chạy trước app\": dùng `initContainers` + `restartPolicy: Always`. Chỉ ghi \"thêm container\" thì thêm vào `containers`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Sidecar Containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/)** (10 phút).\n\n"
+  },
+  "05-15-initcontainers": {
+   "id": "05-15-initcontainers",
+   "kind": "lesson",
+   "num": "05-15",
+   "title": "5.15 · InitContainers",
+   "src": "lessons/05-15-initcontainers.md",
+   "html": "lessons/05-15-initcontainers.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Pod ghi Init:1/3. Nghĩa là gì?",
+      "options": [
+       "1 container chính sẵn sàng",
+       "1 trong 3 init container đã xong",
+       "1 lần restart trong 3",
+       "3 Pod, 1 Pod chạy"
+      ],
+      "answer": 1,
+      "why": "Init:N/M đếm init container đã chạy xong trên tổng số."
+     }
+    ]
+   },
+   "md": "# Init container\n\nInit container chạy trước container chính, lần lượt từng cái, mỗi cái phải chạy xong và thoát 0 thì cái sau mới bắt đầu. Dùng để chờ một dịch vụ, chuẩn bị file, hay đổi quyền thư mục.\n\n**Từ đã biết:** multi-container Pod ([5.13](05-13-multi-container-pods.md)). **Từ mới:** `initContainers`, trạng thái `Init:N/M`, `Init:Error`, `Init:CrashLoopBackOff`. **Domain:** Workloads & Scheduling, Troubleshooting. Thời gian: khoảng 7 phút.\n\n**Sau bài này bạn có:** đọc được trạng thái init của Pod và tìm lý do nó kẹt.\n\n## 1. Ví dụ\n\n```\nspec:\n  initContainers:\n  - name: init-myservice\n    image: busybox:1.37\n    command: [\"sh\", \"-c\", \"until nslookup myservice; do sleep 2; done\"]\n  containers:\n  - name: app\n    image: nginx:1.27\n```\n\nInit container lỗi thì kubelet chạy lại nó theo `restartPolicy` của Pod; container chính chưa bao giờ khởi động ([Init Containers](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/)).\n\n## 2. Đọc trạng thái\n\n| STATUS | Nghĩa |\n|---|---|\n| `Init:0/2` | Có 2 init container, chưa cái nào xong |\n| `Init:Error` | Một init container thoát khác 0 |\n| `Init:CrashLoopBackOff` | Init container lỗi lặp lại |\n| `PodInitializing` | Init xong, container chính đang khởi động |\n\n```\nkubectl describe pod orange                 # State, Exit Code của từng init container\nkubectl logs orange -c init-myservice\n```\n\n## Mẹo phòng thi\n\nInit container chờ một Service (`nslookup`, `wget`): thường cách sửa là tạo Service đó, không phải sửa Pod.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Init Containers](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/)** (10 phút).\n\n"
+  },
+  "05-16-lab-multi-container-and-init-containers": {
+   "id": "05-16-lab-multi-container-and-init-containers",
+   "kind": "lab",
+   "num": "05-16",
+   "title": "5.16 · Lab: Multi-container & Init Containers",
+   "src": "lessons/05-16-lab-multi-container-and-init-containers.md",
+   "html": "lessons/05-16-lab-multi-container-and-init-containers.html",
+   "quizzes": {},
+   "md": "# Lab: Pod nhiều container và init container\n\nNamespace `lab-init` có bốn Pod: một đã chạy xong init, một kẹt ở init, một init lỗi, một chưa có init. Bạn đọc trạng thái, tạo Pod hai container, sửa Pod lỗi và thêm init container.\n\n**Từ đã biết:** multi-container, init container ([5.13](05-13-multi-container-pods.md), [5.15](05-15-initcontainers.md)). **Domain:** Workloads & Scheduling, Troubleshooting. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/05-16.sh chuan-bi\nkubectl config set-context --current --namespace=lab-init\n```\n\nCâu 1–3: ghi vào `~/cka/lab/05-16.txt`.\n\n## Đề\n\n1. Pod `purple` có bao nhiêu container, tính cả init container?\n2. Cột STATUS của `purple` đang ghi gì?\n3. Init container của `blue` dùng image gì?\n4. Tạo Pod `yellow` hai container: `lemon` (`busybox:1.37`, `sleep 1000`) và `gold` (`redis:7`).\n5. Pod `orange` không chạy. Tìm lỗi và sửa.\n6. Thêm vào Pod `red` một init container `busybox:1.37` chạy `sleep 20`. Pod phải Running.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/05-16.sh kiem-tra\nbash scripts/lab/05-16.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl describe pod purple        # 1: 3 (warm-up-1, warm-up-2, purple-container)\nkubectl get pod purple             # 2: Init:0/2\nkubectl describe pod blue | grep -A3 'Init Containers'   # 3: busybox:1.37\nkubectl run yellow --image=busybox:1.37 --dry-run=client -o yaml --command -- sleep 1000 > y.yaml\n# 4: đổi tên container thành lemon, thêm - {name: gold, image: redis:7}\nkubectl logs orange -c init-myservice     # 5: sh: sleeep: not found\nkubectl get pod orange -o yaml | sed 's/sleeep/sleep/' | kubectl replace --force -f -\nkubectl get pod red -o yaml > red.yaml    # 6: thêm khối initContainers trước containers\nkubectl replace --force -f red.yaml\n```\n\n</details>\n\n"
+  },
+  "05-17-self-healing-applications": {
+   "id": "05-17-self-healing-applications",
+   "kind": "lesson",
+   "num": "05-17",
+   "title": "5.17 · Self Healing Applications (Probes)",
+   "src": "lessons/05-17-self-healing-applications.md",
+   "html": "lessons/05-17-self-healing-applications.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Readiness probe hỏng. Chuyện gì xảy ra với container?",
+      "options": [
+       "Bị giết và chạy lại",
+       "Vẫn chạy, bị rút khỏi Service",
+       "Pod bị xoá",
+       "Node bị đánh dấu NotReady"
+      ],
+      "answer": 1,
+      "why": "Readiness chỉ quyết định nhận lưu lượng; liveness mới giết container."
+     },
+     {
+      "q": "App Java khởi động 2 phút, liveness giết nó trước khi lên. Sửa gọn nhất?",
+      "options": [
+       "Bỏ liveness",
+       "Thêm startupProbe",
+       "Tăng replicas",
+       "Đổi sang readiness"
+      ],
+      "answer": 1,
+      "why": "startupProbe hoãn liveness tới khi app khởi động xong, mà vẫn giữ liveness về sau."
+     }
+    ]
+   },
+   "md": "# Probe: tự phục hồi\n\nkubelet kiểm sức khoẻ container bằng ba loại probe. Liveness hỏng thì container bị giết và chạy lại. Readiness hỏng thì Pod bị rút khỏi Service nhưng không bị giết. Startup cho app khởi động chậm thời gian trước khi liveness bắt đầu.\n\n**Từ đã biết:** kubelet ([2.11](02-11-kubelet.md)), EndpointSlice ([2.20](02-20-services.md)). **Từ mới:** livenessProbe, readinessProbe, startupProbe, httpGet, tcpSocket, exec, `failureThreshold`, `periodSeconds`. **Domain:** Workloads & Scheduling, Troubleshooting. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** viết ba loại probe và đọc được triệu chứng của mỗi loại khi nó hỏng.\n\n**Đã chạy thử** trên cluster kind v1.37 (2026-11-25): các kết quả là đầu ra thật.\n\n## 1. Ba loại\n\n| Probe | Hỏng thì |\n|---|---|\n| liveness | Giết container, chạy lại theo `restartPolicy` |\n| readiness | Pod `0/1`, bị rút khỏi endpoint của Service; không restart |\n| startup | Chưa xong thì liveness và readiness chưa chạy; hết hạn thì giết container |\n\nBa cách kiểm: `httpGet` (mã 200–399 là ổn), `tcpSocket` (mở được cổng), `exec` (lệnh thoát 0). Thêm `grpc` cho dịch vụ gRPC ([Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)).\n\n```\nreadinessProbe:\n  httpGet: {path: /, port: 80}\n  periodSeconds: 5\nlivenessProbe:\n  tcpSocket: {port: 80}\n  initialDelaySeconds: 10\n  failureThreshold: 3\nstartupProbe:\n  httpGet: {path: /, port: 80}\n  failureThreshold: 10       # 10 × periodSeconds cho phép khởi động\n  periodSeconds: 3\n```\n\n## 2. Triệu chứng đã thấy khi chạy thử\n\n- **Liveness** (exec `cat /tmp/healthy`, file bị xoá): Events `Liveness probe failed: cat: can't open '/tmp/healthy'` (x3), rồi `Container liveness failed liveness probe, will be restarted`; RESTARTS tăng, Last State Exit Code 137.\n- **Readiness** (httpGet tới trang không có): Pod `0/1 Running`, không restart. `kubectl get endpointslices` vẫn in IP của Pod, nhưng điều kiện là `ready=false`; `kubectl describe svc` dòng `Endpoints:` trống. Đừng chỉ nhìn cột ENDPOINTS của EndpointSlice.\n- **Startup**: app lên sau 20 giây, startup cho 30 giây: Pod `1/1`, RESTARTS 0. Bỏ startup đi, liveness (period 5, threshold 3) giết container sau khoảng 15 giây, trước khi app kịp lên.\n\n## Mẹo phòng thi\n\nContainer bị restart mà log app bình thường, Exit Code 0 hoặc 137: đọc Events, nghi liveness sai cổng hoặc sai đường dẫn (Phần 14).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure Liveness, Readiness and Startup Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)** (20 phút).\n\n"
+  },
+  "05-18-introduction-to-autoscaling": {
+   "id": "05-18-introduction-to-autoscaling",
+   "kind": "lesson",
+   "num": "05-18",
+   "title": "5.18 · Introduction to Autoscaling",
+   "src": "lessons/05-18-introduction-to-autoscaling.md",
+   "html": "lessons/05-18-introduction-to-autoscaling.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "App không chạy song song được, chỉ cần thêm memory. Dùng gì?",
+      "options": [
+       "HPA",
+       "VPA hoặc resize",
+       "Cluster Autoscaler",
+       "Thêm replicas"
+      ],
+      "answer": 1,
+      "why": "Không nhân bản được thì phải cho Pod thêm tài nguyên: co giãn theo chiều dọc."
+     }
+    ]
+   },
+   "md": "# Ba kiểu co giãn\n\nTải tăng thì có ba cách đáp lại: thêm Pod (horizontal), cho Pod thêm CPU/memory (vertical), hoặc thêm node (cluster). Kubernetes có sẵn cách đầu; cách thứ hai là add-on VPA và tính năng resize tại chỗ; cách thứ ba là Cluster Autoscaler của cloud.\n\n**Từ đã biết:** request, limit ([3.12](03-12-resource-requirements-and-limits.md)), metrics-server ([4.2](04-02-monitor-cluster-components.md)). **Từ mới:** HPA, VPA, Cluster Autoscaler, scale out, scale up. **Domain:** Workloads & Scheduling. Thời gian: khoảng 4 phút.\n\n**Sau bài này bạn có:** chọn đúng kiểu co giãn cho một tình huống.\n\n## So sánh\n\n| Kiểu | Đổi gì | Công cụ | Có sẵn | Bài |\n|---|---|---|---|---|\n| Thủ công | Số Pod | `kubectl scale` | Có | 5.20 |\n| Horizontal | Số Pod theo metric | HorizontalPodAutoscaler | Có (cần metrics-server) | 5.19, 5.20 |\n| Vertical | Request/limit của Pod | Resize tại chỗ; VerticalPodAutoscaler | Resize có sẵn; VPA là add-on | 5.21–5.23 |\n| Cluster | Số node | Cluster Autoscaler, Karpenter | Không, tuỳ cloud | ngoài đề |\n\nNguồn: [Autoscaling Workloads](https://kubernetes.io/docs/concepts/workloads/autoscaling/).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Autoscaling Workloads](https://kubernetes.io/docs/concepts/workloads/autoscaling/)** (8 phút).\n\n"
+  },
+  "05-19-horizontal-pod-autoscaler": {
+   "id": "05-19-horizontal-pod-autoscaler",
+   "kind": "lesson",
+   "num": "05-19",
+   "title": "5.19 · Horizontal Pod Autoscaler (HPA)",
+   "src": "lessons/05-19-horizontal-pod-autoscaler.md",
+   "html": "lessons/05-19-horizontal-pod-autoscaler.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "HPA ghi TARGETS <unknown>/50%. Nghi gì trước?",
+      "options": [
+       "maxReplicas quá nhỏ",
+       "Pod không khai requests.cpu",
+       "Thiếu Service",
+       "Sai namespace"
+      ],
+      "answer": 1,
+      "why": "Phần trăm CPU tính theo request; không có request thì không tính được (hoặc metrics-server chưa chạy)."
+     },
+     {
+      "q": "Mặc định HPA đợi bao lâu ổn định trước khi giảm số bản?",
+      "options": [
+       "30 giây",
+       "1 phút",
+       "5 phút",
+       "15 phút"
       ],
       "answer": 2,
-      "why": "EndpointSlice giữ cả địa chỉ chưa sẵn sàng kèm condition ready=false. kube-proxy chỉ dùng địa chỉ ready. describe svc dòng Endpoints chỉ in địa chỉ sẵn sàng."
-     },
-     {
-      "q": "Liveness exec, periodSeconds 5, failureThreshold mặc định. File biến mất ở giây 30. Khoảng khi nào bị giết?",
-      "options": [
-       "Ngay ở giây 30, lúc file mất",
-       "Khoảng giây 40 tới 45, sau ba lần thất bại",
-       "Giây 60, sau một phút ân hạn",
-       "Không bao giờ, vì container vẫn chạy"
-      ],
-      "answer": 1,
-      "why": "Cần 3 lần thất bại liên tiếp, mỗi 5 giây. Lab: Unhealthy x3 rồi Killing."
-     },
-     {
-      "q": "Exit code 137 trong Last State nghĩa là gì?",
-      "options": [
-       "Container bị SIGKILL (128 + 9)",
-       "App tự thoát với lỗi cấu hình",
-       "Image không có lệnh cần chạy",
-       "Container hết đĩa tạm khi chạy"
-      ],
-      "answer": 0,
-      "why": "128 + số tín hiệu; 9 là SIGKILL. Gặp khi liveness giết container hoặc OOMKilled."
+      "why": "stabilizationWindowSeconds mặc định của scaleDown là 300."
      }
     ]
    },
-   "md": "# Probe: thực hành\n\nMột container bị liveness giết đúng giờ, một Deployment có Pod bị readiness loại khỏi Service, và một app khởi động chậm được startup probe che chở.\n\n**Từ đã biết:** liveness/readiness/startup, `failureThreshold`, `periodSeconds`, CrashLoopBackOff ([bài 16](0016-probe-va-tu-phuc-hoi.md)). **Từ mới:** condition `ready` trong EndpointSlice. **Domain:** Workloads & Scheduling, Troubleshooting. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** đã đọc ba loại event probe thật, và biết lệnh nào cho biết Service đang gửi lưu lượng tới Pod nào.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 16: probe nào thất bại thì container bị restart? `failureThreshold` mặc định là mấy?\n\n### Bước 1 · Liveness giết container\n\nVí dụ `liveness-exec` của docs: tạo file, 30 giây sau xoá nó.\n\n```\ncd ~/cka/m5\ncat > live.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: liveness-exec\nspec:\n  containers:\n  - name: liveness\n    image: busybox:1.37\n    args:\n    - /bin/sh\n    - -c\n    - touch /tmp/healthy; sleep 30; rm -f /tmp/healthy; sleep 600\n    livenessProbe:\n      exec:\n        command:\n        - cat\n        - /tmp/healthy\n      initialDelaySeconds: 5\n      periodSeconds: 5\nEOF\nkubectl apply -f live.yaml\nsleep 75\nkubectl get pod liveness-exec\nkubectl describe pod liveness-exec | sed -n '/^Events:/,$p'\nkubectl get pod liveness-exec -o jsonpath='{.status.containerStatuses[0].lastState.terminated.exitCode} {.status.containerStatuses[0].lastState.terminated.reason}{\"\\n\"}'\nkubectl delete pod liveness-exec\n```\n\nMong đợi: sau 75 giây RESTARTS là 1. Events: `Warning Unhealthy ... (x3 over 10s) Liveness probe failed: cat: can't open '/tmp/healthy': No such file or directory`, rồi `Normal Killing ... Container liveness failed liveness probe, will be restarted`, rồi `Pulled`, `Created`, `Started` lần hai. Ba lần thất bại (`failureThreshold` 3) mỗi 5 giây rồi mới giết. Last State: `137 Error` (137 = bị SIGKILL).\n\nTôi đã xong bước 1\n\n### Bước 2 · Readiness và Service\n\n```\nkubectl create deployment rd --image=nginx:1.27 --replicas=2 --dry-run=client -o yaml > rd.yaml\npython3 - rd.yaml <<'EOF'\nimport sys\np = sys.argv[1]; s = open(p).read()\ns = s.replace(\"        resources: {}\\n\", \"        resources: {}\\n        readinessProbe:\\n          httpGet:\\n            path: /san-sang.html\\n            port: 80\\n          periodSeconds: 3\\n\", 1)\nopen(p, \"w\").write(s)\nEOF\ngrep -A5 readinessProbe rd.yaml\nkubectl apply -f rd.yaml\nkubectl expose deploy rd --port=80\nsleep 15\nkubectl get pods -l app=rd\nkubectl get endpointslices -l kubernetes.io/service-name=rd\nkubectl get endpointslices -l kubernetes.io/service-name=rd -o jsonpath='{range .items[0].endpoints[*]}{.addresses[0]} ready={.conditions.ready}{\"\\n\"}{end}'\nkubectl describe svc rd | grep Endpoints\n```\n\nMong đợi: hai Pod `0/1 Running` (nginx chưa có file `/san-sang.html` nên trả 404). Bẫy: `get endpointslices` vẫn in cả hai IP ở cột ENDPOINTS. Nhưng điều kiện từng địa chỉ là `ready=false`, và `describe svc` in `Endpoints:` trống: Service không gửi lưu lượng tới đâu cả.\n\nTôi đã xong bước 2\n\n### Bước 3 · Một Pod sẵn sàng\n\n```\nP1=$(kubectl get pod -l app=rd -o jsonpath='{.items[0].metadata.name}')\nkubectl exec $P1 -- sh -c 'echo ok > /usr/share/nginx/html/san-sang.html'\nsleep 8\nkubectl get pods -l app=rd -o wide\nkubectl get endpointslices -l kubernetes.io/service-name=rd -o jsonpath='{range .items[0].endpoints[*]}{.addresses[0]} ready={.conditions.ready}{\"\\n\"}{end}'\nkubectl describe svc rd | grep Endpoints\nkubectl describe pod -l app=rd | grep -m1 \"Readiness probe failed\"\nkubectl delete deploy rd; kubectl delete svc rd\n```\n\nMong đợi: Pod được ghi file thành `1/1`, Pod kia vẫn `0/1`. EndpointSlice: một địa chỉ `ready=true`, một `ready=false`. `Endpoints:` chỉ còn IP của Pod sẵn sàng, như `10.244.2.3:80`. Không Pod nào bị restart. Lệnh `grep` cuối lúc chạy thử không in gì (hai lần): không thấy event `Readiness probe failed` trong `describe`, nên đừng dựa vào event để kết luận về readiness; cột READY và condition trong EndpointSlice là bằng chứng chắc hơn. Nếu máy bạn có in event, dán cho giáo viên.\n\nTôi đã xong bước 3\n\n### Bước 4 · Startup probe cho app khởi động chậm\n\n```\ncat > startup.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: cham\nspec:\n  containers:\n  - name: web\n    image: nginx:1.27\n    command: ['sh', '-c', 'sleep 20; nginx -g \"daemon off;\"']\n    startupProbe:\n      httpGet:\n        path: /\n        port: 80\n      failureThreshold: 10\n      periodSeconds: 3\n    livenessProbe:\n      httpGet:\n        path: /\n        port: 80\n      periodSeconds: 5\nEOF\nkubectl apply -f startup.yaml\nsleep 12; kubectl get pod cham\nsleep 25; kubectl get pod cham\nkubectl describe pod cham | grep \"Startup probe failed\" | tail -1\nkubectl delete pod cham\n```\n\nMong đợi: lúc 12 giây `cham 0/1 Running`, RESTARTS 0. Lúc khoảng 40 giây `1/1 Running`, RESTARTS vẫn 0. Event: `Startup probe failed: Get \"http://10.244.x.y:80/\": dial tcp ...: connect: connection refused` (x6). Startup cho tới 10 × 3 = 30 giây; nginx lên sau 20 giây nên kịp. Bỏ `startupProbe` đi thì liveness (period 5, threshold 3) giết container sau khoảng 15 giây, trước khi nginx kịp lên: thử nếu muốn.\n\nTôi đã xong bước 4\n\n## Mẹo phòng thi\n\nCâu \"Service không trả lời\" mà Pod `Running`: xem cột READY trước. `0/1` thì đọc `readinessProbe` trong `kubectl get pod -o yaml` và so path/port với cổng app thật sự nghe; thử gọi đúng path đó từ trong Pod bằng `kubectl exec`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[EndpointSlices](https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/)** (15 phút): đọc mục \"Conditions\": `ready`, `serving`, `terminating`.\n\n",
-   "pair": "0016-probe-va-tu-phuc-hoi"
+   "md": "# HorizontalPodAutoscaler\n\nHPA đọc CPU (hoặc memory) trung bình của các Pod, so với mục tiêu tính theo phần trăm của request, rồi đổi số bản của Deployment. Tăng nhanh, giảm chậm: mặc định đợi 5 phút ổn định mới giảm.\n\n**Từ đã biết:** request ([3.12](03-12-resource-requirements-and-limits.md)), metrics-server ([4.2](04-02-monitor-cluster-components.md)). **Từ mới:** HPA, `autoscaling/v2`, `averageUtilization`, `behavior`, stabilization window. **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** tạo HPA bằng lệnh và bằng YAML, đọc được cột TARGETS.\n\n## 1. Tạo bằng lệnh\n\n```\nkubectl autoscale deployment php-apache --cpu=50% --min=1 --max=10\nkubectl get hpa                    # TARGETS cpu: 0%/50%\n```\n\nCờ `--cpu`, `--memory` có từ v1.34; `--cpu-percent` cũ đã deprecated. Từ v1.33 lệnh này tạo HPA `autoscaling/v2` ([kubectl autoscale](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/)).\n\n## 2. YAML\n\n```\napiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: php-apache\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: php-apache\n  minReplicas: 1\n  maxReplicas: 10\n  metrics:\n  - type: Resource\n    resource:\n      name: cpu\n      target:\n        type: Utilization\n        averageUtilization: 50\n  behavior:\n    scaleDown:\n      stabilizationWindowSeconds: 60     # mặc định 300\n```\n\nNguồn: [Horizontal Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/).\n\n## 3. Điều kiện để HPA chạy\n\n- metrics-server chạy (Phần 4).\n- Container khai `requests.cpu`: phần trăm tính theo request. Thiếu request, TARGETS là `<unknown>`.\n\nKhi chạy thử ví dụ php-apache với tải liên tục: `167%/50%` 1 bản → 5 bản → `51%/50%` 6 bản; Events `SuccessfulRescale New size: 4; reason: cpu resource utilization (percentage of request) above target`.\n\n## Mẹo phòng thi\n\nĐề đòi cửa sổ ổn định hay chính sách giảm: phải viết YAML, lệnh `autoscale` không đặt được `behavior`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[HorizontalPodAutoscaler Walkthrough](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/)** (15 phút): ví dụ php-apache dùng trong lab 5.20.\n\n"
   },
-  "0017-autoscaling": {
-   "id": "0017-autoscaling",
-   "kind": "lesson",
-   "num": "0017",
-   "title": "17 · Autoscaling: HPA, VPA, resize tại chỗ",
-   "src": "lessons/0017-autoscaling.md",
-   "html": "lessons/0017-autoscaling.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "HPA đích 50% CPU. Pod xin 200m, đang dùng 300m. Utilization là bao nhiêu?",
-      "options": [
-       "60%",
-       "150%",
-       "300%",
-       "50%"
-      ],
-      "answer": 1,
-      "why": "Utilization so với request: 300m / 200m = 150%."
-     },
-     {
-      "q": "2 bản, utilization trung bình 120%, đích 50%. HPA đặt bao nhiêu bản (max 10)?",
-      "options": [
-       "4 bản",
-       "6 bản",
-       "3 bản",
-       "5 bản"
-      ],
-      "answer": 3,
-      "why": "ceil(2 × 120 / 50) = ceil(4,8) = 5."
-     },
-     {
-      "q": "Pod Guaranteed (request = limit). Bạn resize chỉ giảm request CPU. Kết quả?",
-      "options": [
-       "Bị từ chối vì QoS class sẽ đổi",
-       "Thành công, Pod thành Burstable",
-       "Thành công, container được restart",
-       "Bị bỏ qua cho tới khi Pod restart"
-      ],
-      "answer": 0,
-      "why": "Resize không được đổi QoS class. Lab 17b: \"Pod QOS Class may not change as a result of resizing\"."
-     }
-    ]
-   },
-   "md": "# Autoscaling: HPA, VPA, resize tại chỗ\n\nHai hướng mở rộng: thêm Pod (ngang) hoặc cho mỗi Pod nhiều tài nguyên hơn (dọc). HPA lo hướng ngang và có sẵn trong Kubernetes. VPA lo hướng dọc và là addon. Từ v1.35, đổi CPU/memory của Pod đang chạy mà không tạo lại Pod đã GA.\n\n**Từ đã biết:** request/limit, QoS ([bài 8](0008-tai-nguyen-limitrange-quota.md)), metrics-server ([bài 12b](0012b-giam-sat-va-log-thuc-hanh.md)), CRD (gặp trước, học ở bài 27). **Từ mới:** HorizontalPodAutoscaler, utilization, `behavior`, stabilization window, VerticalPodAutoscaler, `updateMode`, in-place resize, `resizePolicy`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** tạo HPA bằng một lệnh, giải thích HPA tính số bản thế nào, và biết khi nào cần VPA hay resize tại chỗ.\n\n## 1. HPA\n\nHorizontalPodAutoscaler (`autoscaling/v2`) theo dõi metric của các Pod trong một Deployment (hoặc StatefulSet) và đặt lại `replicas` ([Horizontal Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)). Nó đọc Metrics API, nên cần metrics-server.\n\n```\nkubectl autoscale deployment php-apache --cpu=50% --min=1 --max=10\n```\n\nTừ v1.34, cờ là `--cpu` (và `--memory`); `--cpu-percent` cũ đã deprecated ([kubectl autoscale](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/)). Lệnh này tạo HPA như sau:\n\n```\napiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: php-apache\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: php-apache\n  minReplicas: 1\n  maxReplicas: 10\n  metrics:\n  - type: Resource\n    resource:\n      name: cpu\n      target:\n        type: Utilization\n        averageUtilization: 50\n```\n\n- **Utilization** là phần trăm so với **request**. Pod không có request CPU thì HPA không tính được: event `FailedComputeMetricsReplicas`.\n- Công thức: `số bản mong muốn = ceil(số bản hiện tại × giá trị hiện tại / giá trị đích)`. Ví dụ 1 bản ở 167% với đích 50% thành ceil(3,34) = 4 bản.\n- Lệch dưới 10% thì bỏ qua (tolerance; từ v1.37 đặt được riêng cho từng HPA). Giảm bản có cửa sổ ổn định 5 phút mặc định (`behavior.scaleDown.stabilizationWindowSeconds: 300`), để không dao động.\n\n## 2. VPA\n\nVerticalPodAutoscaler không thuộc core Kubernetes: nó là một CRD và ba thành phần (recommender, updater, admission controller) cài từ repo `kubernetes/autoscaler` ([Vertical Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/)). Nó quan sát mức dùng thật và đề xuất request phù hợp.\n\n| `updatePolicy.updateMode` | Làm gì |\n|---|---|\n| `Off` | Chỉ đề xuất, ghi vào `status.recommendation` |\n| `Initial` | Chỉ đặt request khi Pod mới được tạo |\n| `Recreate` (mặc định) | Đuổi Pod để Pod mới nhận request mới |\n| `InPlaceOrRecreate` | Đổi tại chỗ nếu được, không được thì đuổi (GA từ VPA 1.6) |\n\n`Auto` đã deprecated. Không dùng HPA theo CPU và VPA cùng lúc trên cùng một metric: hai bên giành nhau.\n\n## 3. Resize tại chỗ\n\nTừ v1.35 (GA), đổi request/limit CPU và memory của container đang chạy qua subresource `resize`, không cần tạo lại Pod ([Resize CPU and Memory Resources assigned to Containers](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/)):\n\n```\nkubectl patch pod resize-demo --subresource resize --patch \\\n  '{\"spec\":{\"containers\":[{\"name\":\"pause\",\"resources\":{\"requests\":{\"cpu\":\"800m\"},\"limits\":{\"cpu\":\"800m\"}}}]}}'\n```\n\n- `resizePolicy` theo từng tài nguyên: `NotRequired` (mặc định, không restart) hoặc `RestartContainer`.\n- Không đổi được QoS class: Pod Guaranteed mà resize làm request khác limit thì bị từ chối.\n- Sửa resources mà không có `--subresource resize` thì bị từ chối như mọi field khác của Pod.\n\n## Mẹo phòng thi\n\n- HPA `TARGETS` là `<unknown>/50%`: chưa có metrics-server, hoặc Pod chưa có request CPU.\n- Đề muốn HPA dạng YAML có `behavior`: sinh bằng `kubectl autoscale ... $do` rồi thêm, tra field bằng `kubectl explain hpa.spec.behavior --recursive`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[HorizontalPodAutoscaler Walkthrough](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/)** (20 phút): đúng ví dụ `php-apache` của lab 17b.\n\n",
-   "pair": "0017b-autoscaling-thuc-hanh"
-  },
-  "0017b-autoscaling-thuc-hanh": {
-   "id": "0017b-autoscaling-thuc-hanh",
+  "05-20-lab-manual-scaling-and-hpa": {
+   "id": "05-20-lab-manual-scaling-and-hpa",
    "kind": "lab",
-   "num": "0017b",
-   "title": "17b · HPA, resize tại chỗ, VPA: thực hành",
-   "src": "lessons/0017b-autoscaling-thuc-hanh.md",
-   "html": "lessons/0017b-autoscaling-thuc-hanh.html",
+   "num": "05-20",
+   "title": "5.20 · Lab: Manual Scaling & HPA",
+   "src": "lessons/05-20-lab-manual-scaling-and-hpa.md",
+   "html": "lessons/05-20-lab-manual-scaling-and-hpa.html",
+   "quizzes": {},
+   "md": "# Lab: scale thủ công và HPA\n\nScale một Deployment bằng tay, tạo HPA cho ứng dụng mẫu php-apache của docs, dồn tải để nó tự tăng số bản, và tìm trường để chỉnh tốc độ giảm.\n\n**Từ đã biết:** HPA ([5.19](05-19-horizontal-pod-autoscaler.md)), metrics-server ([4.2](04-02-monitor-cluster-components.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`, và thấy REPLICAS tự tăng.\n\n**Chạy trên:** kind hoặc Docker Desktop (cần metrics-server).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/4, làm theo đáp án cho 4/4.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/05-20.sh chuan-bi\nkubectl config set-context --current --namespace=lab-hpa\n```\n\nCâu 4: ghi vào `~/cka/lab/05-20.txt`.\n\n## Đề\n\n1. Scale Deployment `manual` lên 3 bản.\n2. Tạo HPA cho Deployment `php-apache`: CPU 50%, tối thiểu 1, tối đa 10.\n3. Dồn tải vào Service `php-apache` cho tới khi HPA tăng số bản; rồi ngừng tải.\n4. Trong YAML `autoscaling/v2`, trường nào đặt cửa sổ ổn định khi giảm? Ghi đường dẫn đầy đủ bắt đầu từ `spec.`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/05-20.sh kiem-tra\nbash scripts/lab/05-20.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl scale deployment manual --replicas=3                              # 1\nkubectl autoscale deployment php-apache --cpu=50% --min=1 --max=10        # 2\nkubectl run load --image=busybox:1.37 --restart=Never -- /bin/sh -c \\\n  \"while sleep 0.01; do wget -q -O- http://php-apache; done\"              # 3\nkubectl get hpa php-apache -w                                             #    Ctrl+C khi REPLICAS > 1\nkubectl delete pod load\n# 4: spec.behavior.scaleDown.stabilizationWindowSeconds\n```\n\nCâu 3: sau khi ngừng tải, TARGETS về gần 0% trong khoảng một phút, nhưng REPLICAS giữ nguyên khoảng 5 phút rồi mới giảm.\n\n</details>\n\n"
+  },
+  "05-21-in-place-resize-of-pods": {
+   "id": "05-21-in-place-resize-of-pods",
+   "kind": "lesson",
+   "num": "05-21",
+   "title": "5.21 · In-Place Resize of Pods",
+   "src": "lessons/05-21-in-place-resize-of-pods.md",
+   "html": "lessons/05-21-in-place-resize-of-pods.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Ở bước 2, HPA thấy 167% với 1 bản. Theo công thức, nó muốn bao nhiêu bản?",
+      "q": "Đổi CPU của Pod đang chạy mà không restart. Lệnh nào?",
       "options": [
-       "2 bản",
-       "3 bản",
-       "6 bản",
-       "4 bản"
-      ],
-      "answer": 3,
-      "why": "ceil(1 × 167 / 50) = ceil(3,34) = 4. Event lúc chạy thử: New size: 4."
-     },
-     {
-      "q": "resizePolicy cpu: NotRequired, memory: RestartContainer. Bạn đổi cả CPU lẫn memory. Container?",
-      "options": [
-       "Không restart, vì CPU là NotRequired",
-       "Restart, vì memory đòi RestartContainer",
-       "Bị xoá và Pod được tạo lại từ đầu",
-       "Bị từ chối, không đổi hai thứ một lúc"
+       "kubectl edit pod (không cờ)",
+       "kubectl patch pod --subresource resize",
+       "kubectl replace --force -f",
+       "kubectl set resources pod"
       ],
       "answer": 1,
-      "why": "Một tài nguyên đòi restart là container restart. Bước 4: đổi memory làm restarts từ 0 lên 1."
-     },
-     {
-      "q": "HPA hiện TARGETS <unknown>/50% mãi. Nguyên nhân KHÔNG hợp lý là gì?",
-      "options": [
-       "Deployment đang có quá nhiều bản chạy",
-       "metrics-server chưa chạy trong cluster",
-       "Container không khai request CPU",
-       "Pod chưa Ready nên chưa có số liệu"
-      ],
-      "answer": 0,
-      "why": "Số bản không làm metric thành unknown. Thiếu metrics-server, thiếu request, Pod chưa Ready đều làm HPA không tính được."
+      "why": "Thay đổi resources của Pod đang chạy phải đi qua subresource resize."
      }
     ]
    },
-   "md": "# HPA, resize tại chỗ, VPA: thực hành\n\nDồn tải vào `php-apache` và xem HPA tăng từ 1 lên 6 bản, đổi CPU của một Pod đang chạy mà không restart, rồi (tuỳ chọn) cài VPA để xem nó đề xuất request.\n\n**Từ đã biết:** HPA, utilization, VPA, `updateMode`, resize, `resizePolicy` ([bài 17](0017-autoscaling.md)); metrics-server đã chạy trên `cka` ([bài 12b](0012b-giam-sat-va-log-thuc-hanh.md)). **Từ mới:** không. **Domain:** Workloads & Scheduling. Thời gian: khoảng 30 phút (thêm 20 phút nếu làm VPA).\n\n**Sau bài này bạn có:** một HPA thật đã scale, và một Pod đã đổi CPU tại chỗ với RESTARTS vẫn là 0.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**, trừ bước 3 (đợi giảm bản) và bước 6 (VPA): bước 6 cần tải repo autoscaler và chạy script cài đặt của nó, giáo viên không chạy.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 17: utilization so với request hay limit? Resize có đổi được QoS class không?\n\n### Bước 1 · Ứng dụng mẫu và HPA\n\nTheo [HPA Walkthrough](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/):\n\n```\ncd ~/cka/m5\nkubectl top node   # metrics-server phải chạy (bài 12b)\ncat > php.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: php-apache\nspec:\n  selector:\n    matchLabels:\n      run: php-apache\n  template:\n    metadata:\n      labels:\n        run: php-apache\n    spec:\n      containers:\n      - name: php-apache\n        image: registry.k8s.io/hpa-example\n        ports:\n        - containerPort: 80\n        resources:\n          limits:\n            cpu: 500m\n          requests:\n            cpu: 200m\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: php-apache\n  labels:\n    run: php-apache\nspec:\n  ports:\n  - port: 80\n  selector:\n    run: php-apache\nEOF\nkubectl apply -f php.yaml\nkubectl rollout status deploy/php-apache\nkubectl autoscale deployment php-apache --cpu=50% --min=1 --max=6\nkubectl get hpa php-apache -o yaml | sed -n '/^spec:/,/^status:/p'\nsleep 30; kubectl get hpa\n```\n\nMong đợi: `horizontalpodautoscaler.autoscaling/php-apache autoscaled`. Spec: `maxReplicas: 6`, `metrics: - resource: name: cpu target: averageUtilization: 50 type: Utilization`, `minReplicas: 1`, `scaleTargetRef: kind: Deployment name: php-apache`. Sau 30 giây: `TARGETS cpu: 0%/50%`, REPLICAS `1`. Nếu TARGETS là `<unknown>` thì đợi thêm.\n\nTôi đã xong bước 1\n\n### Bước 2 · Dồn tải\n\n```\nkubectl run load-generator --image=busybox:1.37 --restart=Never -- /bin/sh -c \"while sleep 0.01; do wget -q -O- http://php-apache; done\"\nfor i in 1 2 3 4 5 6; do sleep 20; kubectl get hpa php-apache --no-headers; done\nkubectl get deploy php-apache\nkubectl describe hpa php-apache | sed -n '/^Events:/,$p'\n```\n\nMong đợi, từng mốc 20 giây (lúc chạy thử): `0%/50%` 1 bản → `167%/50%` 1 bản → `123%/50%` 5 bản → `54%` 5 → `57%` 5 → `51%/50%` 6 bản. Deployment `6/6`. Events: `SuccessfulRescale New size: 4; reason: cpu resource utilization (percentage of request) above target`, rồi `New size: 5`, `New size: 6`. Có thể có một `FailedComputeMetricsReplicas ... did not receive metrics for targeted pods (pods might be unready)` lúc đầu: Pod mới chưa có số liệu.\n\nTôi đã xong bước 2\n\n### Bước 3 · Ngừng tải, xem giảm chậm\n\n```\nkubectl delete pod load-generator\nfor i in 1 2 3 4; do sleep 60; kubectl get hpa php-apache --no-headers; done\nkubectl delete -f php.yaml; kubectl delete hpa php-apache\n```\n\nMong đợi (bước này chưa chạy thử): TARGETS về gần `0%` trong một phút, nhưng REPLICAS vẫn 6 suốt khoảng 5 phút (cửa sổ ổn định khi giảm) rồi mới về 1. Bốn mốc trên có thể chưa thấy lúc về 1; đợi thêm nếu muốn.\n\nTôi đã xong bước 3\n\n### Bước 4 · Resize tại chỗ\n\nTheo [Resize CPU and Memory Resources](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/):\n\n```\ncat > resize.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: resize-demo\nspec:\n  containers:\n  - name: pause\n    image: registry.k8s.io/pause:3.10\n    resizePolicy:\n    - resourceName: cpu\n      restartPolicy: NotRequired\n    - resourceName: memory\n      restartPolicy: RestartContainer\n    resources:\n      limits:\n        memory: \"200Mi\"\n        cpu: \"700m\"\n      requests:\n        memory: \"200Mi\"\n        cpu: \"700m\"\nEOF\nkubectl apply -f resize.yaml\nkubectl wait --for=condition=Ready pod/resize-demo\nkubectl get pod resize-demo -o jsonpath='{.status.qosClass} restarts={.status.containerStatuses[0].restartCount}{\"\\n\"}'\nkubectl patch pod resize-demo --subresource resize --patch '{\"spec\":{\"containers\":[{\"name\":\"pause\",\"resources\":{\"requests\":{\"cpu\":\"800m\"},\"limits\":{\"cpu\":\"800m\"}}}]}}'\nsleep 5\nkubectl get pod resize-demo -o jsonpath='{.status.containerStatuses[0].resources} restarts={.status.containerStatuses[0].restartCount}{\"\\n\"}'\nkubectl patch pod resize-demo --subresource resize --patch '{\"spec\":{\"containers\":[{\"name\":\"pause\",\"resources\":{\"requests\":{\"memory\":\"300Mi\"},\"limits\":{\"memory\":\"300Mi\"}}}]}}'\nsleep 8\nkubectl get pod resize-demo -o jsonpath='restarts={.status.containerStatuses[0].restartCount}{\"\\n\"}'\n```\n\nMong đợi: `Guaranteed restarts=0`. Sau resize CPU: `{\"limits\":{\"cpu\":\"800m\",\"memory\":\"200Mi\"},\"requests\":{\"cpu\":\"800m\",\"memory\":\"200Mi\"}} restarts=0`: đổi tại chỗ, không restart (`NotRequired`). Sau resize memory: `restarts=1` (`RestartContainer`).\n\nTôi đã xong bước 4\n\n### Bước 5 · Hai lần bị từ chối\n\n```\nkubectl patch pod resize-demo --subresource resize --patch '{\"spec\":{\"containers\":[{\"name\":\"pause\",\"resources\":{\"requests\":{\"cpu\":\"100m\"}}}]}}'\nkubectl patch pod resize-demo --patch '{\"spec\":{\"containers\":[{\"name\":\"pause\",\"resources\":{\"requests\":{\"cpu\":\"900m\"},\"limits\":{\"cpu\":\"900m\"}}}]}}' 2>&1 | head -1\nkubectl delete pod resize-demo\n```\n\nMong đợi: lần đầu `The Pod \"resize-demo\" is invalid: spec: Invalid value: \"Guaranteed\": Pod QOS Class may not change as a result of resizing` (giảm request dưới limit sẽ thành Burstable). Lần hai, thiếu `--subresource resize`: `spec: Forbidden: pod updates may not change fields other than `spec.containers[*].image`, ...`.\n\nTôi đã xong bước 5\n\n### Bước 6 · Tuỳ chọn: cài VPA và xem đề xuất\n\nTheo [VPA Installation](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/installation.md). Lệnh dưới tải mã nguồn và chạy script cài đặt của dự án trên cluster của bạn; đọc script `hack/vpa-up.sh` trước khi chạy.\n\n```\ncd ~ && git clone --depth 1 https://github.com/kubernetes/autoscaler.git\ncd autoscaler/vertical-pod-autoscaler\n./hack/vpa-up.sh\nkubectl -n kube-system get pods | grep vpa\ncd ~/cka/m5\ncat > vpa.yaml <<'EOF'\napiVersion: autoscaling.k8s.io/v1\nkind: VerticalPodAutoscaler\nmetadata:\n  name: php-vpa\nspec:\n  targetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: php-apache\n  updatePolicy:\n    updateMode: \"Off\"\nEOF\nkubectl apply -f php.yaml\nkubectl apply -f vpa.yaml\nsleep 120\nkubectl get vpa php-vpa\nkubectl get vpa php-vpa -o jsonpath='{.status.recommendation.containerRecommendations[0]}{\"\\n\"}'\n```\n\nMong đợi (chưa chạy thử): ba Pod `vpa-admission-controller-...`, `vpa-recommender-...`, `vpa-updater-...` Running. Sau vài phút, `get vpa` có cột CPU và MEM đề xuất; `containerRecommendations` có `lowerBound`, `target`, `upperBound`. Với `updateMode: \"Off\"` VPA không đụng tới Pod. Dọn: `kubectl delete -f vpa.yaml -f php.yaml`; gỡ VPA bằng `./hack/vpa-down.sh`. Chú ý: VPA 1.8.x hỗ trợ Kubernetes 1.36–1.38.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nĐề chỉ yêu cầu tạo HPA thì không cần đợi nó scale. Kiểm bằng `kubectl get hpa` (MINPODS, MAXPODS, TARGETS đúng đích) là đủ, rồi sang câu khác.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Resize CPU and Memory Resources assigned to Containers](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/)** (15 phút): các trạng thái `PodResizePending`, `PodResizeInProgress` và giới hạn của resize.\n\n",
-   "pair": "0017-autoscaling"
+   "md": "# Đổi CPU, memory tại chỗ\n\nTừ v1.35 (GA), đổi request và limit của Pod đang chạy mà không tạo lại Pod: gửi thay đổi qua subresource `resize`. `resizePolicy` của từng container quyết định đổi xong có phải restart container không.\n\n**Từ đã biết:** request, limit, QoS class ([3.12](03-12-resource-requirements-and-limits.md)). **Từ mới:** `--subresource resize`, `resizePolicy`, `NotRequired`, `RestartContainer`, `PodResizePending`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** tăng CPU của một Pod mà RESTARTS vẫn 0.\n\n**Đã chạy thử** trên cluster kind v1.37 (2026-11-25): các kết quả là đầu ra thật.\n\n## 1. Lệnh\n\n```\nkubectl patch pod resize-demo --subresource resize --patch \\\n  '{\"spec\":{\"containers\":[{\"name\":\"pause\",\"resources\":{\"requests\":{\"cpu\":\"800m\"},\"limits\":{\"cpu\":\"800m\"}}}]}}'\nkubectl get pod resize-demo -o jsonpath='{.spec.containers[0].resources} {.status.containerStatuses[0].restartCount}'\n```\n\nHoặc `kubectl edit pod resize-demo --subresource resize` ([Resize](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/)).\n\n## 2. resizePolicy\n\n```\nresizePolicy:\n- resourceName: cpu\n  restartPolicy: NotRequired        # mặc định: đổi tại chỗ\n- resourceName: memory\n  restartPolicy: RestartContainer   # đổi memory thì restart container\n```\n\nKhi chạy thử: đổi CPU với `NotRequired` cho restarts=0; đổi memory với `RestartContainer` cho restarts=1.\n\n## 3. Bị từ chối khi nào\n\n- Đổi làm QoS class thay đổi: `Pod QOS Class may not change as a result of resizing` (vd hạ request dưới limit của Pod Guaranteed).\n- Quên `--subresource resize`: `Forbidden: pod updates may not change fields other than ...`.\n- Node không đủ chỗ: condition `PodResizePending`, reason `Infeasible` hoặc `Deferred`.\n\n## Mẹo phòng thi\n\nResize chỉ áp cho Pod. Với Deployment, sửa template là tạo Pod mới (rolling update), không phải resize.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Resize CPU and Memory Resources assigned to Containers](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/)** (15 phút).\n\n"
+  },
+  "05-22-vertical-pod-autoscaler": {
+   "id": "05-22-vertical-pod-autoscaler",
+   "kind": "lesson",
+   "num": "05-22",
+   "title": "5.22 · Vertical Pod Autoscaler (VPA)",
+   "src": "lessons/05-22-vertical-pod-autoscaler.md",
+   "html": "lessons/05-22-vertical-pod-autoscaler.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Chỉ muốn xem VPA đề xuất gì, không cho nó đụng Pod. updateMode nào?",
+      "options": [
+       "Auto",
+       "Recreate",
+       "Off",
+       "Initial"
+      ],
+      "answer": 2,
+      "why": "Off chỉ tính đề xuất."
+     }
+    ]
+   },
+   "md": "# VerticalPodAutoscaler\n\nVPA quan sát mức dùng thật của Pod, đề xuất request phù hợp, và tuỳ chế độ có thể tự áp đề xuất đó. Nó là add-on: ba Deployment (recommender, updater, admission-controller) và một CRD, không có sẵn trong cluster.\n\n**Từ đã biết:** request ([3.12](03-12-resource-requirements-and-limits.md)), resize tại chỗ ([5.21](05-21-in-place-resize-of-pods.md)), CRD (gặp trước, học ở Phần 7). **Từ mới:** VPA, recommender, updater, admission-controller, `updateMode`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** viết một VPA chế độ `Off` và đọc phần Recommendation.\n\n## 1. Ba thành phần\n\n| Thành phần | Việc |\n|---|---|\n| recommender | Đọc số liệu (metrics-server), tính đề xuất |\n| updater | Đuổi hoặc resize Pod lệch xa đề xuất |\n| admission-controller | Ghi đề xuất vào Pod mới lúc tạo |\n\nTương thích: VPA 1.8.x cho Kubernetes 1.36–1.38 ([VPA installation](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/installation.md)).\n\n## 2. updateMode\n\n| Chế độ | Làm gì |\n|---|---|\n| `Off` | Chỉ đề xuất, không đụng Pod |\n| `Initial` | Chỉ áp lúc tạo Pod |\n| `Recreate` (mặc định) | Đuổi Pod lệch để tạo lại với request mới |\n| `InPlaceOrRecreate` | Resize tại chỗ, không được thì đuổi (GA ở VPA 1.6.0) |\n| `Auto` | Deprecated, hiện như Recreate |\n\nNguồn: [VPA features](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/features.md).\n\n```\napiVersion: autoscaling.k8s.io/v1\nkind: VerticalPodAutoscaler\nmetadata:\n  name: myapp-vpa\nspec:\n  targetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: myapp\n  updatePolicy:\n    updateMode: \"Off\"\n```\n\n```\nkubectl describe vpa myapp-vpa       # Recommendation: Lower Bound, Target, Upper Bound\n```\n\n## Mẹo phòng thi\n\nKhông dùng HPA theo CPU cùng VPA trên cùng Deployment: hai bên chỉnh cùng một thứ theo hai hướng.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Vertical Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/)** (10 phút).\n\n"
+  },
+  "05-23-lab-vpa": {
+   "id": "05-23-lab-vpa",
+   "kind": "lab",
+   "num": "05-23",
+   "title": "5.23 · Lab: VPA",
+   "src": "lessons/05-23-lab-vpa.md",
+   "html": "lessons/05-23-lab-vpa.html",
+   "quizzes": {},
+   "md": "# Lab: VPA\n\nCài VPA từ repo chính thức, tạo một VPA chế độ `Off` cho một Deployment ăn memory, và đọc đề xuất của nó.\n\n**Từ đã biết:** VPA ([5.22](05-22-vertical-pod-autoscaler.md)), metrics-server ([4.2](04-02-monitor-cluster-components.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (cần metrics-server, git, openssl).\n\n**Chưa chạy thử**: bước cài VPA (tải repo rồi chạy script) giáo viên không chạy được trên máy bạn. Script chấm chưa kiểm với VPA thật. Nếu một câu bạn làm đúng mà bị chấm 0, báo giáo viên.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/05-23.sh chuan-bi\nkubectl config set-context --current --namespace=lab-vpa\n```\n\n## Đề\n\n1. Cài VPA theo hướng dẫn chính thức ([installation](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/installation.md)): CRD có trong cluster.\n2. Ba thành phần `vpa-recommender`, `vpa-updater`, `vpa-admission-controller` Running trong `kube-system`.\n3. Tạo VPA `myapp-vpa` cho Deployment `myapp`, `updateMode: \"Off\"`.\n4. Đợi vài phút cho tới khi VPA có đề xuất.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/05-23.sh kiem-tra\nbash scripts/lab/05-23.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ngit clone --depth 1 https://github.com/kubernetes/autoscaler.git ~/autoscaler\ncd ~/autoscaler/vertical-pod-autoscaler && ./hack/vpa-up.sh      # 1, 2\nkubectl -n kube-system get pods | grep vpa\ncat <<'EOF' | kubectl apply -f -                                # 3\napiVersion: autoscaling.k8s.io/v1\nkind: VerticalPodAutoscaler\nmetadata:\n  name: myapp-vpa\n  namespace: lab-vpa\nspec:\n  targetRef: {apiVersion: apps/v1, kind: Deployment, name: myapp}\n  updatePolicy: {updateMode: \"Off\"}\nEOF\nkubectl describe vpa myapp-vpa | grep -A12 Recommendation      # 4\n```\n\nCâu 4: Deployment khai request memory 20Mi nhưng mỗi Pod dùng khoảng 60M; đề xuất Target sẽ lớn hơn 20Mi. Gỡ VPA khi xong: `./hack/vpa-down.sh`.\n\n</details>\n\n"
   },
   "0018-bao-tri-node": {
    "id": "0018-bao-tri-node",
@@ -5300,30 +5347,62 @@ window.COURSE = {
   "lessons/03-23-validating-and-mutating-admission-controllers.html": "03-23-validating-and-mutating-admission-controllers",
   "lessons/03-24-lab-admission-controllers.md": "03-24-lab-admission-controllers",
   "lessons/03-24-lab-admission-controllers.html": "03-24-lab-admission-controllers",
-  "lessons/0012-giam-sat-va-log.md": "0012-giam-sat-va-log",
-  "lessons/0012-giam-sat-va-log.html": "0012-giam-sat-va-log",
-  "lessons/0012b-giam-sat-va-log-thuc-hanh.md": "0012b-giam-sat-va-log-thuc-hanh",
-  "lessons/0012b-giam-sat-va-log-thuc-hanh.html": "0012b-giam-sat-va-log-thuc-hanh",
-  "lessons/0013-rolling-update-va-rollback.md": "0013-rolling-update-va-rollback",
-  "lessons/0013-rolling-update-va-rollback.html": "0013-rolling-update-va-rollback",
-  "lessons/0013b-rolling-update-va-rollback-thuc-hanh.md": "0013b-rolling-update-va-rollback-thuc-hanh",
-  "lessons/0013b-rolling-update-va-rollback-thuc-hanh.html": "0013b-rolling-update-va-rollback-thuc-hanh",
-  "lessons/0014-cau-hinh-ung-dung.md": "0014-cau-hinh-ung-dung",
-  "lessons/0014-cau-hinh-ung-dung.html": "0014-cau-hinh-ung-dung",
-  "lessons/0014b-cau-hinh-ung-dung-thuc-hanh.md": "0014b-cau-hinh-ung-dung-thuc-hanh",
-  "lessons/0014b-cau-hinh-ung-dung-thuc-hanh.html": "0014b-cau-hinh-ung-dung-thuc-hanh",
-  "lessons/0015-multi-container-init-sidecar.md": "0015-multi-container-init-sidecar",
-  "lessons/0015-multi-container-init-sidecar.html": "0015-multi-container-init-sidecar",
-  "lessons/0015b-multi-container-init-sidecar-thuc-hanh.md": "0015b-multi-container-init-sidecar-thuc-hanh",
-  "lessons/0015b-multi-container-init-sidecar-thuc-hanh.html": "0015b-multi-container-init-sidecar-thuc-hanh",
-  "lessons/0016-probe-va-tu-phuc-hoi.md": "0016-probe-va-tu-phuc-hoi",
-  "lessons/0016-probe-va-tu-phuc-hoi.html": "0016-probe-va-tu-phuc-hoi",
-  "lessons/0016b-probe-va-tu-phuc-hoi-thuc-hanh.md": "0016b-probe-va-tu-phuc-hoi-thuc-hanh",
-  "lessons/0016b-probe-va-tu-phuc-hoi-thuc-hanh.html": "0016b-probe-va-tu-phuc-hoi-thuc-hanh",
-  "lessons/0017-autoscaling.md": "0017-autoscaling",
-  "lessons/0017-autoscaling.html": "0017-autoscaling",
-  "lessons/0017b-autoscaling-thuc-hanh.md": "0017b-autoscaling-thuc-hanh",
-  "lessons/0017b-autoscaling-thuc-hanh.html": "0017b-autoscaling-thuc-hanh",
+  "lessons/04-01-section-introduction.md": "04-01-section-introduction",
+  "lessons/04-01-section-introduction.html": "04-01-section-introduction",
+  "lessons/04-02-monitor-cluster-components.md": "04-02-monitor-cluster-components",
+  "lessons/04-02-monitor-cluster-components.html": "04-02-monitor-cluster-components",
+  "lessons/04-03-lab-monitoring-cluster-components.md": "04-03-lab-monitoring-cluster-components",
+  "lessons/04-03-lab-monitoring-cluster-components.html": "04-03-lab-monitoring-cluster-components",
+  "lessons/04-04-managing-application-logs.md": "04-04-managing-application-logs",
+  "lessons/04-04-managing-application-logs.html": "04-04-managing-application-logs",
+  "lessons/04-05-lab-monitor-application-logs.md": "04-05-lab-monitor-application-logs",
+  "lessons/04-05-lab-monitor-application-logs.html": "04-05-lab-monitor-application-logs",
+  "lessons/05-01-section-introduction.md": "05-01-section-introduction",
+  "lessons/05-01-section-introduction.html": "05-01-section-introduction",
+  "lessons/05-02-rolling-updates-and-rollbacks.md": "05-02-rolling-updates-and-rollbacks",
+  "lessons/05-02-rolling-updates-and-rollbacks.html": "05-02-rolling-updates-and-rollbacks",
+  "lessons/05-03-lab-rolling-updates-and-rollbacks.md": "05-03-lab-rolling-updates-and-rollbacks",
+  "lessons/05-03-lab-rolling-updates-and-rollbacks.html": "05-03-lab-rolling-updates-and-rollbacks",
+  "lessons/05-04-commands-and-arguments-in-docker.md": "05-04-commands-and-arguments-in-docker",
+  "lessons/05-04-commands-and-arguments-in-docker.html": "05-04-commands-and-arguments-in-docker",
+  "lessons/05-05-commands-and-arguments-in-kubernetes.md": "05-05-commands-and-arguments-in-kubernetes",
+  "lessons/05-05-commands-and-arguments-in-kubernetes.html": "05-05-commands-and-arguments-in-kubernetes",
+  "lessons/05-06-lab-commands-and-arguments.md": "05-06-lab-commands-and-arguments",
+  "lessons/05-06-lab-commands-and-arguments.html": "05-06-lab-commands-and-arguments",
+  "lessons/05-07-environment-variables.md": "05-07-environment-variables",
+  "lessons/05-07-environment-variables.html": "05-07-environment-variables",
+  "lessons/05-08-configmaps.md": "05-08-configmaps",
+  "lessons/05-08-configmaps.html": "05-08-configmaps",
+  "lessons/05-09-lab-env-variables-and-configmaps.md": "05-09-lab-env-variables-and-configmaps",
+  "lessons/05-09-lab-env-variables-and-configmaps.html": "05-09-lab-env-variables-and-configmaps",
+  "lessons/05-10-secrets.md": "05-10-secrets",
+  "lessons/05-10-secrets.html": "05-10-secrets",
+  "lessons/05-11-lab-secrets.md": "05-11-lab-secrets",
+  "lessons/05-11-lab-secrets.html": "05-11-lab-secrets",
+  "lessons/05-12-encrypting-secret-data-at-rest.md": "05-12-encrypting-secret-data-at-rest",
+  "lessons/05-12-encrypting-secret-data-at-rest.html": "05-12-encrypting-secret-data-at-rest",
+  "lessons/05-13-multi-container-pods.md": "05-13-multi-container-pods",
+  "lessons/05-13-multi-container-pods.html": "05-13-multi-container-pods",
+  "lessons/05-14-multi-container-design-patterns.md": "05-14-multi-container-design-patterns",
+  "lessons/05-14-multi-container-design-patterns.html": "05-14-multi-container-design-patterns",
+  "lessons/05-15-initcontainers.md": "05-15-initcontainers",
+  "lessons/05-15-initcontainers.html": "05-15-initcontainers",
+  "lessons/05-16-lab-multi-container-and-init-containers.md": "05-16-lab-multi-container-and-init-containers",
+  "lessons/05-16-lab-multi-container-and-init-containers.html": "05-16-lab-multi-container-and-init-containers",
+  "lessons/05-17-self-healing-applications.md": "05-17-self-healing-applications",
+  "lessons/05-17-self-healing-applications.html": "05-17-self-healing-applications",
+  "lessons/05-18-introduction-to-autoscaling.md": "05-18-introduction-to-autoscaling",
+  "lessons/05-18-introduction-to-autoscaling.html": "05-18-introduction-to-autoscaling",
+  "lessons/05-19-horizontal-pod-autoscaler.md": "05-19-horizontal-pod-autoscaler",
+  "lessons/05-19-horizontal-pod-autoscaler.html": "05-19-horizontal-pod-autoscaler",
+  "lessons/05-20-lab-manual-scaling-and-hpa.md": "05-20-lab-manual-scaling-and-hpa",
+  "lessons/05-20-lab-manual-scaling-and-hpa.html": "05-20-lab-manual-scaling-and-hpa",
+  "lessons/05-21-in-place-resize-of-pods.md": "05-21-in-place-resize-of-pods",
+  "lessons/05-21-in-place-resize-of-pods.html": "05-21-in-place-resize-of-pods",
+  "lessons/05-22-vertical-pod-autoscaler.md": "05-22-vertical-pod-autoscaler",
+  "lessons/05-22-vertical-pod-autoscaler.html": "05-22-vertical-pod-autoscaler",
+  "lessons/05-23-lab-vpa.md": "05-23-lab-vpa",
+  "lessons/05-23-lab-vpa.html": "05-23-lab-vpa",
   "lessons/0018-bao-tri-node.md": "0018-bao-tri-node",
   "lessons/0018-bao-tri-node.html": "0018-bao-tri-node",
   "lessons/0018b-bao-tri-node-thuc-hanh.md": "0018b-bao-tri-node-thuc-hanh",
