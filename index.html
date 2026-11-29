@@ -456,18 +456,30 @@ window.COURSE = {
   {
    "title": "9 · Networking",
    "items": [
-    "0030-nen-mang-linux",
-    "0030b-nen-mang-linux-thuc-hanh",
-    "0031-cni-va-mang-pod",
-    "0031b-cni-va-mang-pod-thuc-hanh",
-    "0032-service-networking-kube-proxy",
-    "0032b-service-networking-kube-proxy-thuc-hanh",
-    "0033-coredns",
-    "0033b-coredns-thuc-hanh",
-    "0034-ingress",
-    "0034b-ingress-thuc-hanh",
-    "0035-gateway-api",
-    "0035b-gateway-api-thuc-hanh"
+    "09-01-networking-introduction",
+    "09-02-switching-routing-gateways",
+    "09-03-dns",
+    "09-04-coredns-prerequisite",
+    "09-05-network-namespaces",
+    "09-06-docker-networking",
+    "09-07-cni",
+    "09-08-cluster-networking",
+    "09-09-lab-explore-environment",
+    "09-10-pod-networking",
+    "09-11-cni-in-kubernetes",
+    "09-12-lab-cni",
+    "09-13-ipam",
+    "09-14-service-networking",
+    "09-15-lab-service-networking",
+    "09-16-dns-in-kubernetes",
+    "09-17-coredns-in-kubernetes",
+    "09-18-lab-coredns-in-kubernetes",
+    "09-19-ingress",
+    "09-20-ingress-annotations-and-rewrite-target",
+    "09-21-lab-ingress-networking",
+    "09-22-introduction-to-gateway-api",
+    "09-23-practical-guide-to-gateway-api",
+    "09-24-lab-gateway-api"
    ]
   },
   {
@@ -3867,569 +3879,505 @@ window.COURSE = {
    "quizzes": {},
    "md": "# Lab: StorageClass\n\nĐọc class mặc định, dùng một PV `local` qua class `local-storage`, tạo một class mới, và để class mặc định cấp ổ tự động.\n\n**Từ đã biết:** StorageClass ([8.10](08-10-storage-class.md)). **Domain:** Storage. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 7/7 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (script tạo thư mục `/opt/vol1` trên `cka-worker`).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/7, làm theo đáp án cho 7/7.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/08-11.sh chuan-bi\nkubectl config set-context --current --namespace=lab-sc8\n```\n\nCâu 1–3: ghi vào `~/cka/lab/08-11.txt`.\n\n## Đề\n\n1. StorageClass mặc định của cluster tên gì?\n2. Provisioner của nó là gì?\n3. Class `local-storage` có `volumeBindingMode` gì?\n4. Tạo PVC `local-pvc`: class `local-storage`, RWO, 500Mi. Nó Pending; giải thích cho mình.\n5. Tạo Pod `nginx` (`nginx:1.27`) gắn `local-pvc` ở `/var/www/html`. PVC phải bind vào `local-pv`.\n6. Tạo StorageClass `delayed-volume-sc`: provisioner `kubernetes.io/no-provisioner`, `WaitForFirstConsumer`.\n7. Tạo PVC `data-pvc` 1Gi không ghi class và một Pod `data-user` dùng nó. PVC phải Bound qua cấp phát động.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/08-11.sh kiem-tra\nbash scripts/lab/08-11.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get sc                         # 1: standard (default)  2: rancher.io/local-path  3: WaitForFirstConsumer\n# 4: PVC có storageClassName: local-storage; Pending vì WaitForFirstConsumer, chưa có Pod\n# 5: Pod có volumes: [{name: data, persistentVolumeClaim: {claimName: local-pvc}}]\nkubectl get pvc local-pvc              #    Bound local-pv; Pod chạy trên cka-worker (nodeAffinity của PV)\n# 6: YAML StorageClass ở bài 8.10, provisioner kubernetes.io/no-provisioner\n# 7: PVC không có storageClassName → nhận standard; tạo Pod dùng nó rồi\nkubectl get pvc data-pvc               #    Bound, VOLUME pvc-...\n```\n\nCâu 5: Pod nginx bị kéo về `cka-worker` vì PV `local` có `nodeAffinity` trỏ vào node đó.\n\n</details>\n\n"
   },
-  "0030-nen-mang-linux": {
-   "id": "0030-nen-mang-linux",
+  "09-01-networking-introduction": {
+   "id": "09-01-networking-introduction",
    "kind": "lesson",
-   "num": "0030",
-   "title": "30 · Nền mạng Linux: namespace, veth, bridge, route, DNS",
-   "src": "lessons/0030-nen-mang-linux.md",
-   "html": "lessons/0030-nen-mang-linux.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Namespace mới tạo bằng ip netns add có gì?",
-      "options": [
-       "eth0 nối sẵn tới bridge của node",
-       "Chỉ có lo, và lo đang down",
-       "Bản sao mọi interface của node",
-       "Không có interface nào cả"
-      ],
-      "answer": 1,
-      "why": "Man page ip-netns: namespace mới chỉ có loopback, và ví dụ chính thức phải ip link set lo up."
-     },
-     {
-      "q": "Pod ở namespace default tra tên api. Tên đầu tiên được hỏi CoreDNS là gì?",
-      "options": [
-       "api",
-       "api.cluster.local",
-       "api.default.svc.cluster.local",
-       "api.svc.cluster.local"
-      ],
-      "answer": 2,
-      "why": "api có 0 dấu chấm < ndots 5, nên thử search theo thứ tự; hậu tố đầu là default.svc.cluster.local."
-     },
-     {
-      "q": "Namespace red ping được bridge 10.99.0.254 nhưng không ping được IP của node. Thiếu gì trước tiên?",
-      "options": [
-       "Một cặp veth thứ hai",
-       "Tắt ip_forward trên node",
-       "Một bản ghi DNS cho node",
-       "Route default qua 10.99.0.254 trong red"
-      ],
-      "answer": 3,
-      "why": "red chỉ có route cho 10.99.0.0/24. Không có default route thì gói tới mạng khác không biết đi đâu (lab 30b)."
-     }
-    ]
-   },
-   "md": "# Nền mạng Linux: namespace, veth, bridge, route, DNS\n\nMạng của Kubernetes được dựng từ năm viên gạch có sẵn trong Linux. Mỗi Pod là một network namespace; dây nối Pod ra node là một cặp veth; các Pod trên một node cắm chung một bridge; route đưa gói sang node khác; và DNS trong Pod là một file `resolv.conf`. Nắm năm thứ này thì CNI hết bí ẩn.\n\n**Từ đã biết:** Docker (namespace, bridge `docker0`: nền Linux bạn đã có), Pod chung IP ([bài 15](0015-multi-container-init-sidecar.md)), `/etc/resolv.conf` của Pod ([bài 4b](0004b-service-va-namespace-thuc-hanh.md)). **Từ mới:** network namespace, veth pair, Linux bridge, route, default gateway, `ip_forward`, `search`, `ndots`. **Domain:** Services & Networking. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** vẽ được đường đi của một gói từ một container ra node, và giải thích vì sao tên ngắn của Service phân giải được trong cùng namespace.\n\n## 1. Network namespace\n\nNetwork namespace là \"một bản sao khác của network stack, có routes, firewall rules, network devices riêng\" ([ip-netns(8)](https://man7.org/linux/man-pages/man8/ip-netns.8.html)). Mỗi Pod có một namespace riêng; các container trong Pod chung namespace đó, nên gọi nhau qua `localhost`.\n\n```\nip netns add red\nip netns list\nip netns exec red ip link          # chỉ có lo, và lo đang DOWN\nip netns exec red ip link set lo up\nip -n red addr                     # viết tắt của ip netns exec red ip addr\n```\n\n## 2. veth pair: sợi dây hai đầu\n\nveth luôn tạo theo cặp; gói vào đầu này ra đầu kia ([veth(4)](https://man7.org/linux/man-pages/man4/veth.4.html)). Đặt hai đầu ở hai namespace là có đường nối:\n\n```\nip link add veth-red type veth peer name veth-blue\nip link set veth-red netns red\nip link set veth-blue netns blue\nip -n red addr add 10.99.0.1/24 dev veth-red\nip -n red link set veth-red up\n```\n\nCNI làm đúng việc này cho mỗi Pod: một đầu là `eth0` trong Pod, đầu kia là một `veth...` trên node.\n\n## 3. Linux bridge: switch ảo\n\nHai namespace thì một cặp veth là đủ; nhiều namespace thì cắm tất cả vào một bridge ([ip-link(8)](https://man7.org/linux/man-pages/man8/ip-link.8.html)):\n\n```\nip link add br-lab type bridge\nip addr add 10.99.0.254/24 dev br-lab      # bridge có IP: làm gateway cho các namespace\nip link set br-lab up\nip link set veth-red-br master br-lab      # cắm đầu bên node của veth vào bridge\n```\n\n`docker0` của Docker và `cni0` của plugin `bridge` là đúng mô hình này.\n\n## 4. Route và IP forwarding\n\n- `ip route` liệt kê đường đi; gói tới mạng không có route khớp đi theo `default via <gateway>` ([ip-route(8)](https://man7.org/linux/man-pages/man8/ip-route.8.html)).\n- Namespace chỉ biết mạng nó gắn vào. Muốn ra ngoài: thêm `ip route add default via 10.99.0.254` (IP của bridge).\n- Node muốn chuyển gói giữa các interface (từ bridge ra eth0, hay sang node khác) phải bật `net.ipv4.ip_forward = 1`. Đây là một trong các tiền đề kubeadm đòi (bài 37).\n- Gói từ mạng riêng ra ngoài cần NAT (masquerade) để có đường về; kindnet làm việc đó cho Pod.\n\n## 5. DNS trong Pod\n\nkubelet ghi vào mỗi Pod ([DNS for Services and Pods](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/)):\n\n```\nsearch default.svc.cluster.local svc.cluster.local cluster.local\nnameserver 10.96.0.10\noptions ndots:5\n```\n\n- `nameserver`: IP của Service `kube-dns` (CoreDNS, bài 33).\n- `search`: tên chưa \"đủ dài\" được thử nối lần lượt với từng hậu tố. `api` thành `api.default.svc.cluster.local` trước tiên.\n- `ndots:5`: tên có ít hơn 5 dấu chấm thì thử các hậu tố search trước rồi mới hỏi nguyên văn ([resolv.conf(5)](https://man7.org/linux/man-pages/man5/resolv.conf.5.html)). Hệ quả: `www.google.com` sinh vài truy vấn thừa trước khi được hỏi đúng tên.\n\n## Mẹo phòng thi\n\n- Trên node: `ip -br addr`, `ip route`, `ip -br link | grep veth` cho bức tranh nhanh.\n- Image tối giản không có `ip` hay `nslookup`: dùng Pod tạm `busybox` hoặc image `agnhost` của bài 33.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Cluster Networking](https://kubernetes.io/docs/concepts/cluster-administration/networking/)** (10 phút): bốn bài toán mạng của Kubernetes và ai giải bài nào.\n\n",
-   "pair": "0030b-nen-mang-linux-thuc-hanh"
+   "num": "09-01",
+   "title": "9.1 · Networking: Introduction",
+   "src": "lessons/09-01-networking-introduction.md",
+   "html": "lessons/09-01-networking-introduction.html",
+   "quizzes": {},
+   "md": "# Phần 9: mạng\n\nPhần dài thứ hai của khoá. Nửa đầu là nền tảng mạng Linux mà Kubernetes dựa vào (switch, route, DNS, network namespace, bridge, CNI). Nửa sau là mạng của cluster: mạng Pod, mạng Service, CoreDNS, Ingress, Gateway API.\n\n**Từ đã biết:** Service ([2.20](02-20-services.md)), kube-proxy ([2.12](02-12-kube-proxy.md)). **Domain:** Services & Networking. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** biết thứ tự 24 bài và sáu lab của phần.\n\n## Bản đồ phần\n\n| Bài | Nội dung | Lab | Chạy trên |\n|---|---|---|---|\n| 9.2–9.7 | Nền: switch, route, DNS, CoreDNS, network namespace, mạng Docker, CNI | trong bài | WSL (cần sudo) |\n| 9.8–9.9 | Mạng của cluster, cổng của các thành phần | 9.9 | kind |\n| 9.10–9.13 | Mạng Pod, CNI trong Kubernetes, IPAM | 9.12 | kind |\n| 9.14–9.15 | Mạng Service | 9.15 | kind, Docker Desktop |\n| 9.16–9.18 | DNS trong cluster, CoreDNS | 9.18 | kind, Docker Desktop |\n| 9.19–9.21 | Ingress | 9.21 | kind + cloud-provider-kind |\n| 9.22–9.24 | Gateway API | 9.24 | kind + cloud-provider-kind |\n\n"
   },
-  "0030b-nen-mang-linux-thuc-hanh": {
-   "id": "0030b-nen-mang-linux-thuc-hanh",
-   "kind": "lab",
-   "num": "0030b",
-   "title": "30b · Tự tay dựng mạng Pod bằng namespace: thực hành",
-   "src": "lessons/0030b-nen-mang-linux-thuc-hanh.md",
-   "html": "lessons/0030b-nen-mang-linux-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Xoá namespace red thì đầu veth-red-br trên bridge ra sao?",
-      "options": [
-       "Ở lại, chờ namespace mới cắm vào",
-       "Mất theo, vì veth luôn đi theo cặp",
-       "Chuyển sang namespace mặc định",
-       "Thành DOWN nhưng vẫn còn trên bridge"
-      ],
-      "answer": 1,
-      "why": "Một đầu veth bị xoá (cùng namespace của nó) thì đầu kia cũng mất."
-     },
-     {
-      "q": "red ping bridge được, ping IP máy báo Network is unreachable. Sửa gì?",
-      "options": [
-       "Bật lại lo trong red",
-       "Thêm IP thứ hai cho veth-red",
-       "Thêm default route qua 10.99.0.254 trong red",
-       "Đổi bridge sang dải 172.x"
-      ],
-      "answer": 2,
-      "why": "unreachable là không có route khớp đích. Bridge là gateway của mạng 10.99.0.0/24."
-     },
-     {
-      "q": "MASQUERADE làm gì với gói từ red ra Internet?",
-      "options": [
-       "Đổi địa chỉ nguồn thành IP của máy để có đường về",
-       "Mã hoá gói trước khi ra khỏi máy",
-       "Chặn gói không có địa chỉ đích hợp lệ",
-       "Chuyển gói qua DNS của cluster"
-      ],
-      "answer": 0,
-      "why": "NAT nguồn: bên ngoài thấy IP của máy, trả lời về máy, máy dịch ngược về 10.99.0.1."
-     }
-    ]
-   },
-   "md": "# Tự tay dựng mạng Pod bằng namespace: thực hành\n\nHai \"Pod giả\" `red` và `blue` là hai network namespace. Nối chúng bằng một cặp veth, rồi bằng một bridge, cho chúng ra ngoài bằng route, và cuối cùng bằng NAT. Đây đúng là việc một CNI làm cho mỗi Pod.\n\n**Từ đã biết:** network namespace, veth, bridge, route, ip_forward ([bài 30](0030-nen-mang-linux.md)). **Từ mới:** MASQUERADE (NAT nguồn). **Domain:** Services & Networking. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** hai namespace ping được nhau qua bridge và ping được ra ngoài máy.\n\n**Đã chạy thử (2026-11-25) bên trong node kind `cka-worker2`** (có quyền root, dùng busybox ping); bạn làm trong WSL bằng sudo nên tên interface và IP của máy khác. Dải `10.99.0.0/24` được chọn để không trùng mạng nào của Docker, kind hay WSL.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 30: namespace mới có interface nào? Bridge cần IP để làm gì?\n\n### Bước 1 · Hai namespace, một sợi dây\n\n```\nsudo ip netns add red\nsudo ip netns add blue\nsudo ip netns list\nsudo ip -n red link\nsudo ip link add veth-red type veth peer name veth-blue\nsudo ip link set veth-red netns red\nsudo ip link set veth-blue netns blue\nsudo ip -n red addr add 10.99.0.1/24 dev veth-red\nsudo ip -n blue addr add 10.99.0.2/24 dev veth-blue\nsudo ip -n red link set veth-red up\nsudo ip -n blue link set veth-blue up\nsudo ip netns exec red ping -c2 10.99.0.2\nsudo ip -n red -br addr\nsudo ip -n red route\n```\n\nMong đợi: `blue`, `red`. Namespace mới chỉ có `1: lo: <LOOPBACK> ... state DOWN`. Ping: `2 packets transmitted, 2 received, 0% packet loss`. `veth-red@ifNN UP 10.99.0.1/24` (`@ifNN` là số interface của đầu bên kia), `lo DOWN`. Route duy nhất: `10.99.0.0/24 dev veth-red proto kernel scope link src 10.99.0.1`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Thay dây bằng bridge\n\n```\nsudo ip netns del red; sudo ip netns del blue\nsudo ip netns add red; sudo ip netns add blue\nsudo ip link add br-lab type bridge\nsudo ip addr add 10.99.0.254/24 dev br-lab\nsudo ip link set br-lab up\nfor n in red blue; do\n  sudo ip link add veth-$n type veth peer name veth-$n-br\n  sudo ip link set veth-$n netns $n\n  sudo ip link set veth-$n-br master br-lab\n  sudo ip link set veth-$n-br up\ndone\nsudo ip -n red addr add 10.99.0.1/24 dev veth-red\nsudo ip -n blue addr add 10.99.0.2/24 dev veth-blue\nsudo ip -n red link set veth-red up; sudo ip -n blue link set veth-blue up\nsudo ip netns exec red ping -c2 10.99.0.2\nsudo ip netns exec red ping -c1 10.99.0.254\nip link show master br-lab\n```\n\nMong đợi: xoá namespace thì đầu veth trong nó mất, và đầu kia mất theo. Qua bridge, `red` ping được `blue` và ping được chính bridge `10.99.0.254`. `ip link show master br-lab` liệt kê `veth-blue-br` và `veth-red-br`: hai \"cổng\" cắm vào switch ảo.\n\nTôi đã xong bước 2\n\n### Bước 3 · Ra khỏi mạng riêng: route\n\n```\nHOST_IP=$(ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1); echo $HOST_IP\nsudo ip netns exec red ping -c1 -W1 $HOST_IP\nsudo ip netns exec red ip route add default via 10.99.0.254\nsudo ip netns exec red ip route\nsudo ip netns exec red ping -c1 -W1 $HOST_IP\nsysctl net.ipv4.ip_forward\n```\n\nMong đợi: lần ping đầu báo `Network is unreachable`: `red` không có route nào ngoài `10.99.0.0/24`. Thêm `default via 10.99.0.254` thì ping IP của máy (eth0 của WSL) được. `ip_forward = 1` (Docker đã bật).\n\nTôi đã xong bước 3\n\n### Bước 4 · Ra Internet: NAT\n\n```\nsudo ip netns exec red ping -c1 -W2 1.1.1.1\nsudo iptables -t nat -A POSTROUTING -s 10.99.0.0/24 ! -o br-lab -j MASQUERADE\nsudo ip netns exec red ping -c1 -W2 1.1.1.1\nsudo iptables -t nat -D POSTROUTING -s 10.99.0.0/24 ! -o br-lab -j MASQUERADE\n```\n\nMong đợi (khác lúc chạy thử): lần đầu có thể thất bại: gói đi ra với địa chỉ nguồn `10.99.0.1`, mạng bên ngoài không biết đường về. Thêm MASQUERADE (đổi địa chỉ nguồn thành IP của máy khi gói rời bridge) thì ping được. Trong node kind lúc chạy thử, ping sang node khác chạy được cả khi chưa có NAT vì các node chung một mạng Docker và kindnet đã có luật riêng; đừng ngạc nhiên nếu kết quả khác. CNI làm đúng việc này: kindnet có cờ `ipMasq`.\n\nTôi đã xong bước 4\n\n### Bước 5 · Dọn dẹp\n\n```\nsudo ip netns del red; sudo ip netns del blue\nsudo ip link del br-lab\nip link show type bridge\n```\n\nMong đợi: `br-lab` không còn; chỉ còn `docker0` và các bridge của Docker (`br-...`).\n\nTôi đã xong bước 5\n\n## Mẹo phòng thi\n\nĐề không bắt bạn dựng namespace bằng tay, nhưng câu \"Pod trên node X không ra được ngoài\" cần đúng cách nghĩ này: có interface chưa, có route chưa, có NAT chưa, node có `ip_forward` chưa.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[ip-netns(8)](https://man7.org/linux/man-pages/man8/ip-netns.8.html)** (10 phút): mọi lệnh của bước 1 và 2, kèm ví dụ.\n\n",
-   "pair": "0030-nen-mang-linux"
-  },
-  "0031-cni-va-mang-pod": {
-   "id": "0031-cni-va-mang-pod",
+  "09-02-switching-routing-gateways": {
+   "id": "09-02-switching-routing-gateways",
    "kind": "lesson",
-   "num": "0031",
-   "title": "31 · CNI và mạng Pod",
-   "src": "lessons/0031-cni-va-mang-pod.md",
-   "html": "lessons/0031-cni-va-mang-pod.html",
+   "num": "09-02",
+   "title": "9.2 · Prerequisite: Switching, Routing, Gateways",
+   "src": "lessons/09-02-switching-routing-gateways.md",
+   "html": "lessons/09-02-switching-routing-gateways.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Trên v1.37, thành phần nào chạy binary CNI khi tạo Pod?",
+      "q": "Gói tới 8.8.8.8, bảng route chỉ có dải nội bộ và default via 172.21.0.1. Gói đi đâu?",
       "options": [
-       "kubelet, qua cờ --network-plugin",
-       "kube-proxy trên node đó",
-       "kube-controller-manager",
-       "Container runtime (containerd)"
-      ],
-      "answer": 3,
-      "why": "Từ v1.24 các cờ CNI của kubelet đã bị xoá; containerd/CRI-O nạp cấu hình trong /etc/cni/net.d và chạy plugin."
-     },
-     {
-      "q": "Pod A gửi tới Pod B ở node khác. Pod B thấy địa chỉ nguồn nào?",
-      "options": [
-       "IP của node chạy Pod A",
-       "IP của Pod A, không có NAT",
-       "ClusterIP của Service của Pod A",
-       "IP của bridge cni0 trên node B"
+       "Bị bỏ",
+       "Tới 172.21.0.1",
+       "Tới 8.8.8.8 trực tiếp",
+       "Tới loopback"
       ],
       "answer": 1,
-      "why": "Luật mạng Kubernetes: Pod nói chuyện với Pod không qua NAT."
-     },
-     {
-      "q": "Vì sao mỗi node có một dải podCIDR riêng khi dùng IPAM host-local?",
-      "options": [
-       "host-local chỉ biết IP đã cấp trên chính node đó",
-       "Mỗi node cần một Service riêng",
-       "kube-proxy yêu cầu mỗi node một dải",
-       "Để mỗi node có một DNS riêng"
-      ],
-      "answer": 0,
-      "why": "host-local lưu trạng thái trên filesystem của node; chia dải theo node thì IP không bao giờ trùng giữa các node."
+      "why": "Không có route riêng thì dùng default gateway."
      }
     ]
    },
-   "md": "# CNI và mạng Pod\n\nKubernetes đặt luật: mọi Pod có IP riêng và nói chuyện thẳng với mọi Pod, không NAT. Kubernetes không tự làm việc đó: nó giao cho một plugin mạng theo chuẩn CNI. Container runtime gọi plugin mỗi khi tạo và xoá Pod.\n\n**Từ đã biết:** namespace, veth, bridge, route ([bài 30](0030-nen-mang-linux.md)), CRI, containerd ([bài 2](0002-thanh-phan-cluster.md)), kindnet (bài 1b). **Từ mới:** mô hình mạng Kubernetes, CNI, plugin, IPAM, `host-local`, Pod CIDR, `podCIDR` của node. **Domain:** Services & Networking, Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** tìm được file cấu hình CNI và dải IP Pod của một node, và giải thích một Pod ở node A gửi gói tới Pod ở node B đi đường nào.\n\n## 1. Mô hình mạng\n\nBốn bài toán ([Cluster Networking](https://kubernetes.io/docs/concepts/cluster-administration/networking/)):\n\n| Bài toán | Ai giải |\n|---|---|\n| Container với container trong Pod | Chung network namespace: `localhost` |\n| Pod với Pod | Plugin mạng (CNI) |\n| Pod với Service | kube-proxy (bài 32) |\n| Bên ngoài với Service | NodePort, LoadBalancer, Ingress, Gateway |\n\nLuật: mọi Pod nói chuyện được với mọi Pod trên mọi node, trực tiếp, không proxy, không NAT ([Services, Load Balancing, and Networking](https://kubernetes.io/docs/concepts/services-networking/)). Ba dải IP không được chồng nhau: Pod, Service, Node.\n\n## 2. CNI là gì\n\nContainer Network Interface: một chuẩn (spec bản 1.1.0) định nghĩa cách container runtime gọi plugin mạng ([CNI SPEC](https://github.com/containernetworking/cni/blob/main/SPEC.md)):\n\n- Plugin là một **file chạy được**. Runtime chạy nó, truyền lệnh qua biến môi trường (`CNI_COMMAND=ADD|DEL|CHECK|GC|VERSION|STATUS`, `CNI_NETNS`, `CNI_IFNAME`...), cấu hình JSON qua stdin, nhận kết quả JSON qua stdout.\n- `ADD`: tạo interface trong network namespace của Pod và cấp IP. `DEL`: dọn.\n- Từ v1.24, kubelet không quản CNI nữa: containerd hay CRI-O nạp và gọi plugin ([Network Plugins](https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/)).\n- Mặc định: cấu hình ở `/etc/cni/net.d`, binary ở `/opt/cni/bin`. containerd mặc định chỉ nạp một file cấu hình.\n\n## 3. IPAM và dải IP\n\nMột plugin có thể giao việc cấp IP cho plugin IPAM khác. `host-local` cấp IP từ một dải và ghi trạng thái trên máy, nên chỉ duy nhất trong một node ([host-local](https://www.cni.dev/plugins/current/ipam/host-local/)). Vì vậy mỗi node có dải riêng:\n\n- `kubeadm init --pod-network-cidr=10.244.0.0/16` bật `--allocate-node-cidrs` và `--cluster-cidr` trên kube-controller-manager.\n- Controller cấp cho mỗi node một mảnh, ghi ở `spec.podCIDR` (cluster `cka`: `10.244.0.0/24`, `10.244.1.0/24`, `10.244.2.0/24`).\n- Một số CNI (Calico) có IPAM riêng, không dùng `podCIDR` của node.\n\n## 4. Một gói đi qua hai node\n\nVới kindnet (plugin `ptp`, không có bridge): Pod A `10.244.1.22` ở node `cka-worker2` gửi tới Pod B `10.244.2.28` ở `cka-worker`:\n\n1. Trong Pod A, route mặc định đẩy gói ra `eth0`, sang đầu veth trên node.\n2. Node `cka-worker2` có route `10.244.2.0/24 via 172.21.0.3` (IP của `cka-worker`), do kindnet tạo.\n3. Gói tới `cka-worker`, node đó có route `10.244.2.28 dev veth...`, đưa thẳng vào Pod B.\n\nKhông có NAT: Pod B thấy đúng IP của Pod A. Các CNI khác (Calico, Flannel, Cilium) dùng VXLAN, BGP hay eBPF thay cho route tĩnh, nhưng kết quả nhìn từ Pod là như nhau.\n\n## Mẹo phòng thi\n\n- \"CNI nào đang dùng\": `ls /etc/cni/net.d` trên node, hoặc tìm DaemonSet trong `kube-system` (kindnet, calico-node, cilium...).\n- Node `NotReady` với lý do `NetworkPluginNotReady` / `cni plugin not initialized`: chưa cài CNI, hoặc `/etc/cni/net.d` trống.\n- Dải Pod của cluster: `grep cluster-cidr /etc/kubernetes/manifests/kube-controller-manager.yaml`, hoặc `kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Network Plugins](https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/)** (10 phút): CNI trong Kubernetes, ai gọi nó, yêu cầu tối thiểu (loopback, portmap).\n\n",
-   "pair": "0031b-cni-va-mang-pod-thuc-hanh"
+   "md": "# Switch, route, gateway\n\nMáy trong cùng mạng nói chuyện qua switch. Muốn sang mạng khác cần router, và máy phải biết gửi gói tới router nào: đó là bảng route; gateway mặc định là nơi gửi mọi gói không có route riêng. Máy Linux có thể làm router nếu bật IP forwarding.\n\n**Từ đã biết:** địa chỉ IP. **Từ mới:** switch, router, route, default gateway, `ip addr`, `ip route`, `ip_forward`. **Domain:** Services & Networking. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** đọc bảng route của một node và biết gói đi đâu.\n\n## 1. Lệnh\n\n```\nip link                       # interface\nip addr                       # IP của từng interface\nip addr add 192.168.1.10/24 dev eth0\nip route                      # bảng route\nip route add 192.168.2.0/24 via 192.168.1.1\nip route add default via 192.168.1.1\ncat /proc/sys/net/ipv4/ip_forward     # 1: máy chuyển tiếp gói giữa các interface\n```\n\n## 2. Đọc bảng route\n\nTrên node control plane của cluster kind:\n\n```\ndefault via 172.21.0.1 dev eth0              # mọi gói không có route riêng: gửi tới 172.21.0.1\n10.244.0.2 dev veth6fa88e17 scope host       # một Pod trên chính node này: đi thẳng vào veth của nó\n10.244.1.0/24 via 172.21.0.3 dev eth0        # dải Pod của node khác: gửi qua IP của node đó\n172.21.0.0/16 dev eth0 proto kernel scope link src 172.21.0.4\n```\n\nDòng thứ hai là cách kindnet nối mạng Pod giữa các node (bài 9.10).\n\n## Mẹo phòng thi\n\nPod trên hai node không gọi được nhau mà cùng node thì được: kiểm route tới dải Pod của node kia và Pod của CNI trên cả hai node.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[ip-route(8)](https://man7.org/linux/man-pages/man8/ip-route.8.html)** (tra cứu).\n\n"
   },
-  "0031b-cni-va-mang-pod-thuc-hanh": {
-   "id": "0031b-cni-va-mang-pod-thuc-hanh",
-   "kind": "lab",
-   "num": "0031b",
-   "title": "31b · CNI trên cluster kind: thực hành",
-   "src": "lessons/0031b-cni-va-mang-pod-thuc-hanh.md",
-   "html": "lessons/0031b-cni-va-mang-pod-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Route 10.244.2.0/24 via 172.21.0.3 trên worker2 nghĩa là gì?",
-      "options": [
-       "Gói tới Pod trên node 172.21.0.3 đi qua IP của node đó",
-       "Mọi gói ra Internet đi qua node 172.21.0.3",
-       "Pod ở worker2 có IP trong 10.244.2.0/24",
-       "Service có ClusterIP trong dải 10.244.2.0/24"
-      ],
-      "answer": 0,
-      "why": "10.244.2.0/24 là podCIDR của cka-worker (IP 172.21.0.3); kindnet thêm route này trên mọi node khác."
-     },
-     {
-      "q": "kindnet dùng plugin ptp. Khác gì so với plugin bridge?",
-      "options": [
-       "ptp không cấp IP cho Pod",
-       "ptp chỉ cho Pod cùng node nói chuyện",
-       "ptp nối mỗi Pod bằng một cặp veth riêng, không có bridge chung",
-       "ptp bắt buộc dùng NAT giữa các Pod"
-      ],
-      "answer": 2,
-      "why": "Bước 3: mỗi Pod có route /32 tới veth riêng; không có cni0. Plugin bridge thì cắm mọi veth vào một bridge."
-     },
-     {
-      "q": "Node mới join, NotReady với cni plugin not initialized. Kiểm gì trước?",
-      "options": [
-       "Chứng chỉ của kubelet trên node",
-       "File trong /etc/cni/net.d và Pod CNI trên node đó",
-       "Số Pod đang chạy trên control-plane",
-       "Dải Service trong kube-apiserver"
-      ],
-      "answer": 1,
-      "why": "Runtime báo mạng chưa sẵn sàng khi chưa có cấu hình CNI; thường do DaemonSet CNI chưa chạy trên node đó."
-     }
-    ]
-   },
-   "md": "# CNI trên cluster kind: thực hành\n\nĐọc cấu hình kindnet, tìm dải Pod của từng node, rồi lần theo route và veth trên node để thấy đường đi của gói giữa hai Pod.\n\n**Từ đã biết:** CNI, IPAM, podCIDR, route giữa node ([bài 31](0031-cni-va-mang-pod.md)). **Từ mới:** plugin `ptp`, `iflink`. **Domain:** Services & Networking. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** bảng \"node, dải Pod, Pod nào, route nào\" của cluster `cka`, tự đọc ra.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. IP, tên veth và node của từng Pod sẽ khác.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 31: cấu hình CNI nằm ở thư mục nào? Ai cấp `podCIDR` cho node?\n\n### Bước 1 · Cấu hình và binary CNI\n\n```\ndocker exec cka-worker2 ls /etc/cni/net.d\ndocker exec cka-worker2 cat /etc/cni/net.d/10-kindnet.conflist\ndocker exec cka-worker2 ls /opt/cni/bin\n```\n\nMong đợi: một file `10-kindnet.conflist`, `\"cniVersion\": \"0.3.1\"`, `\"name\": \"kindnet\"`, hai plugin nối tiếp: `\"type\": \"ptp\"` (mỗi Pod một cặp veth, không bridge) với `\"ipam\": {\"type\": \"host-local\", ... \"ranges\": [[{\"subnet\": \"10.244.1.0/24\"}]]}`, và `\"type\": \"portmap\"` (cho `hostPort`). Binary: `host-local`, `loopback`, `portmap`, `ptp`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Dải Pod của từng node\n\n```\nkubectl get nodes -o custom-columns=NAME:.metadata.name,PODCIDR:.spec.podCIDR,IP:.status.addresses[0].address\ndocker exec cka-control-plane grep -E \"cluster-cidr|allocate-node-cidrs|service-cluster-ip-range\" /etc/kubernetes/manifests/kube-controller-manager.yaml\n```\n\nMong đợi: ba node, mỗi node một `/24` trong `10.244.0.0/16` (vd control-plane `10.244.0.0/24`, worker2 `10.244.1.0/24`, worker `10.244.2.0/24`), IP node dạng `172.21.0.x`. Controller-manager: `--allocate-node-cidrs=true`, `--cluster-cidr=10.244.0.0/16`, `--service-cluster-ip-range=10.96.0.0/16`. Subnet trong file CNI của worker2 trùng đúng `podCIDR` của nó.\n\nTôi đã xong bước 2\n\n### Bước 3 · Pod ở đâu, route ở đâu\n\n```\nkubectl create deployment net --image=nginx:1.27 --replicas=4\nkubectl rollout status deploy/net\nkubectl get pods -l app=net -o wide\ndocker exec cka-worker2 ip route\ndocker exec cka-worker2 ip -br link | grep veth\n```\n\nMong đợi: Pod nhận IP trong dải của node chạy nó (Pod trên worker2 là `10.244.1.x`). Route của worker2:\n\n```\ndefault via 172.21.0.1 dev eth0\n10.244.0.0/24 via 172.21.0.4 dev eth0      # dải của control-plane: qua IP của nó\n10.244.1.22 dev veth457021b2 scope host    # mỗi Pod trên node này một route tới veth của nó\n10.244.1.23 dev vethae841879 scope host\n10.244.2.0/24 via 172.21.0.3 dev eth0      # dải của worker: qua IP của nó\n172.21.0.0/16 dev eth0 ...\n```\n\nMỗi Pod trên node có một `veth...@if2` `UP`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Nhìn từ trong Pod\n\n```\nP=$(kubectl get pod -l app=net -o jsonpath=\"{.items[?(@.spec.nodeName=='cka-worker2')].metadata.name}\" | awk '{print $1}')\nkubectl exec $P -- cat /sys/class/net/eth0/iflink\nkubectl exec $P -- cat /proc/net/route\nkubectl delete deploy net\n```\n\nMong đợi: `iflink` là một số (vd `30`): chỉ số của đầu veth bên node; so với `ip link` trên node để biết veth nào là của Pod này. `/proc/net/route` (image nginx không có lệnh `ip`) có hai dòng `eth0`: route mặc định và route cho dải node, Gateway `0101F40A` là `10.244.1.1` viết ngược theo byte.\n\nTôi đã xong bước 4\n\n## Mẹo phòng thi\n\nPod không gọi được Pod ở node khác nhưng gọi được Pod cùng node: nhìn vào route giữa các node (hoặc Pod của CNI trên node đó, vd `kubectl -n kube-system get pods -o wide | grep <cni>`). Pod của CNI chết là route không còn.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[CNI Specification](https://github.com/containernetworking/cni/blob/main/SPEC.md)** (20 phút, tuỳ chọn): đọc phần \"Section 1: Network configuration format\" để hiểu file `.conflist`.\n\n",
-   "pair": "0031-cni-va-mang-pod"
-  },
-  "0032-service-networking-kube-proxy": {
-   "id": "0032-service-networking-kube-proxy",
+  "09-03-dns": {
+   "id": "09-03-dns",
    "kind": "lesson",
-   "num": "0032",
-   "title": "32 · Service networking và kube-proxy",
-   "src": "lessons/0032-service-networking-kube-proxy.md",
-   "html": "lessons/0032-service-networking-kube-proxy.html",
+   "num": "09-03",
+   "title": "9.3 · Prerequisite: DNS",
+   "src": "lessons/09-03-dns.md",
+   "html": "lessons/09-03-dns.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "ping 10.96.99.70 (ClusterIP của Service) từ node không có phản hồi, nhưng curl tới cổng Service thì chạy. Vì sao?",
+      "q": "resolv.conf có search cluster.local, ndots:5. Gọi tên web.apps.svc. Resolver thử gì đầu tiên?",
       "options": [
-       "Service đang không có endpoint nào",
-       "ClusterIP chỉ có luật cho cổng và giao thức của Service",
-       "CoreDNS chặn mọi gói ICMP",
-       "kube-proxy đã chết trên node"
+       "web.apps.svc",
+       "web.apps.svc.cluster.local",
+       "web",
+       "Hỏi /etc/hosts trước, bỏ qua DNS"
       ],
       "answer": 1,
-      "why": "Không có máy nào mang IP đó; chỉ có luật DNAT cho tcp:80. Gói ICMP không khớp luật nào."
-     },
-     {
-      "q": "Mode mặc định của kube-proxy trên v1.37?",
-      "options": [
-       "nftables",
-       "ipvs",
-       "userspace",
-       "iptables"
-      ],
-      "answer": 3,
-      "why": "Docs v1.37: iptables vẫn là mặc định; nftables GA nhưng chưa thành mặc định; ipvs deprecated."
-     },
-     {
-      "q": "Deployment 3 Pod sau một Service. Trên node có bao nhiêu chain KUBE-SEP cho Service đó?",
-      "options": [
-       "Ba, mỗi endpoint sẵn sàng một chain",
-       "Một, dùng chung cho mọi Pod",
-       "Bằng số node trong cluster",
-       "Không có, chỉ có KUBE-SVC"
-      ],
-      "answer": 0,
-      "why": "Lab 32b: scale 4 → 2 thì số luật DNAT KUBE-SEP của Service từ 4 xuống 2."
+      "why": "Tên có 2 dấu chấm, ít hơn ndots 5, nên ghép hậu tố search trước."
      }
     ]
    },
-   "md": "# Service networking và kube-proxy\n\nClusterIP không gắn vào interface nào: không có máy nào mang IP đó. Nó chỉ tồn tại dưới dạng luật trong kernel của mọi node, do kube-proxy viết. Gói gửi tới ClusterIP bị luật đó đổi đích thành IP của một Pod.\n\n**Từ đã biết:** Service, EndpointSlice ([bài 4](0004-service-va-namespace.md)), kube-proxy là DaemonSet ([bài 2b](0002b-soi-thanh-phan-tren-node.md)), NAT ([bài 30b](0030b-nen-mang-linux-thuc-hanh.md)). **Từ mới:** virtual IP, kube-proxy mode (`iptables`, `nftables`, `ipvs`), DNAT, ServiceCIDR, IPAddress, headless Service, traffic policy. **Domain:** Services & Networking. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** tìm được mode của kube-proxy và đọc được chuỗi luật iptables của một Service trên node.\n\n## 1. Ai cấp ClusterIP\n\nkube-apiserver cấp ClusterIP từ dải `--service-cluster-ip-range` (cluster `cka`: `10.96.0.0/16`; mặc định của kubeadm `10.96.0.0/12`). Từ v1.33, dải này là object **ServiceCIDR**, và mỗi ClusterIP đã cấp là một object **IPAddress** ([Extend Service IP Ranges](https://kubernetes.io/docs/tasks/network/extend-service-ip-ranges/)):\n\n```\nkubectl get servicecidr\nkubectl get ipaddress 10.96.0.1\n```\n\nHết IP thì tạo Service lỗi `failed to allocate a serviceIP: range is full`; mở rộng bằng cách tạo thêm ServiceCIDR. Quy ước: DNS dùng IP thứ 10 của dải (`10.96.0.10`).\n\n## 2. kube-proxy và ba mode\n\nkube-proxy chạy trên mỗi node, theo dõi Service và EndpointSlice, rồi viết luật vào kernel ([Virtual IPs and Service Proxies](https://kubernetes.io/docs/reference/networking/virtual-ips/)):\n\n| Mode | Trạng thái v1.37 |\n|---|---|\n| `iptables` | Vẫn là mặc định. Một bản tương lai sẽ đổi mặc định sang nftables, nên docs khuyên luôn ghi rõ `mode`. |\n| `nftables` | GA từ v1.33, cần kernel ≥ 5.13. Khác iptables: NodePort mặc định chỉ nghe trên IP chính của node. |\n| `ipvs` | Deprecated từ v1.35, tắt mặc định từ v1.40, xoá ở v1.43. |\n\nXem mode: trên node `curl localhost:10249/proxyMode`; hoặc ConfigMap `kube-proxy` trong `kube-system`, key `config.conf`, field `mode`; log kube-proxy có dòng `Using iptables Proxier`.\n\n## 3. Chuỗi luật iptables\n\n```\nKUBE-SERVICES                         # mọi gói đi qua đây\n  └─ KUBE-SVC-<hash>   (đích = ClusterIP:port của Service)\n        ├─ KUBE-SEP-<hash>  -j DNAT --to-destination 10.244.1.23:80   (xác suất 1/n)\n        ├─ KUBE-SEP-<hash>  -j DNAT --to-destination 10.244.2.28:80\n        └─ ...\n```\n\nMỗi endpoint sẵn sàng một chain `KUBE-SEP` (Service EndPoint); chain `KUBE-SVC` chọn ngẫu nhiên một cái. Lệnh xem: `iptables-save | grep <namespace>/<service>` ([Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)). Scale Pod thì số chain `KUBE-SEP` đổi theo.\n\n## 4. Các kiểu Service nhìn từ mạng\n\n- **ClusterIP**: luật DNAT trên mọi node.\n- **NodePort**: thêm luật cho cổng 30000–32767 trên mọi node, dẫn vào cùng chain `KUBE-SVC`.\n- **LoadBalancer**: thêm một load balancer bên ngoài trỏ về NodePort (hoặc thẳng vào Pod, tuỳ implementation).\n- **Headless** (`clusterIP: None`): không có ClusterIP, kube-proxy bỏ qua; DNS trả thẳng IP các Pod (bài 33).\n- `externalTrafficPolicy: Local`: chỉ gửi tới Pod trên chính node nhận gói, giữ được IP nguồn của client; node không có Pod thì gói bị bỏ. `externalIPs` deprecated từ v1.36.\n\n## Mẹo phòng thi\n\n- Service có endpoint đúng mà không gọi được qua ClusterIP, gọi thẳng IP Pod thì được: kiểm Pod `kube-proxy` trên node đó (`kubectl -n kube-system get pods -o wide | grep kube-proxy`, log của nó).\n- Đổi mode kube-proxy: sửa `mode` trong ConfigMap `kube-proxy`, rồi `kubectl -n kube-system rollout restart ds kube-proxy`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Virtual IPs and Service Proxies](https://kubernetes.io/docs/reference/networking/virtual-ips/)** (25 phút): ba mode, traffic policy, session affinity.\n\n",
-   "pair": "0032b-service-networking-kube-proxy-thuc-hanh"
+   "md": "# DNS trên Linux\n\nMáy đổi tên thành IP bằng hai nguồn: file `/etc/hosts`, và máy chủ DNS ghi trong `/etc/resolv.conf`. Dòng `search` cho phép gọi tên ngắn; `ndots` quyết định khi nào thử thêm hậu tố.\n\n**Từ đã biết:** IP. **Từ mới:** `/etc/hosts`, `/etc/resolv.conf`, `nameserver`, `search`, `ndots`, bản ghi A, CNAME, `nslookup`, `dig`. **Domain:** Services & Networking. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** đọc `resolv.conf` của một Pod và đoán đúng tên nào sẽ phân giải.\n\n## 1. Hai nguồn\n\n```\ncat /etc/hosts          # 192.168.1.11  db\ncat /etc/resolv.conf    # nameserver 10.96.0.10\n                        # search lab-dns.svc.cluster.local svc.cluster.local cluster.local\n                        # options ndots:5\n```\n\nThứ tự tra (hosts trước hay DNS trước) đặt ở `/etc/nsswitch.conf`.\n\n## 2. search và ndots\n\nTên có ít hơn `ndots` dấu chấm thì resolver thử ghép từng hậu tố trong `search` trước ([resolv.conf](https://man7.org/linux/man-pages/man5/resolv.conf.5.html)). Với `ndots:5` của Pod, tên `mysql.lab-payroll` được thử thành `mysql.lab-payroll.lab-dns.svc.cluster.local`, rồi `mysql.lab-payroll.svc.cluster.local` (trúng).\n\n## 3. Công cụ\n\n```\nnslookup web-service.apps.svc.cluster.local\ndig +short web-service.apps.svc.cluster.local\n```\n\nBẫy đã gặp khi chạy thử lab 9.18: `nslookup` của busybox 1.37 không dùng `search`, nên `nslookup mysql.lab-payroll` trả `NXDOMAIN` dù ứng dụng (dùng resolver của hệ thống, vd `wget`) vẫn gọi được tên đó. Với busybox, tra bằng tên đầy đủ.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[resolv.conf(5)](https://man7.org/linux/man-pages/man5/resolv.conf.5.html)** (tra cứu): `search` và `ndots`.\n\n"
   },
-  "0032b-service-networking-kube-proxy-thuc-hanh": {
-   "id": "0032b-service-networking-kube-proxy-thuc-hanh",
-   "kind": "lab",
-   "num": "0032b",
-   "title": "32b · kube-proxy và iptables: thực hành",
-   "src": "lessons/0032b-service-networking-kube-proxy-thuc-hanh.md",
-   "html": "lessons/0032b-service-networking-kube-proxy-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Vì sao worker2 có luật DNAT cho cả Pod chạy trên node khác?",
-      "options": [
-       "kube-proxy trên mọi node viết luật cho mọi endpoint của Service",
-       "worker2 là node chính của Service net",
-       "Luật được chép từ control-plane sang",
-       "CoreDNS yêu cầu mỗi node có đủ luật"
-      ],
-      "answer": 0,
-      "why": "Gói tới ClusterIP có thể xuất phát từ bất kỳ node nào, nên node nào cũng cần luật cho mọi endpoint."
-     },
-     {
-      "q": "Lệnh nhanh nhất để biết kube-proxy đang chạy mode gì trên một node?",
-      "options": [
-       "kubectl get svc -o wide",
-       "kubectl describe node <tên>",
-       "curl localhost:10249/proxyMode trên node đó",
-       "iptables -L trên control-plane"
-      ],
-      "answer": 2,
-      "why": "kube-proxy mở cổng metrics 10249 cục bộ; đường /proxyMode trả về mode."
-     },
-     {
-      "q": "Đổi mode kube-proxy sang nftables trên kubeadm. Sửa ở đâu?",
-      "options": [
-       "Cờ của kube-apiserver trong manifest",
-       "ConfigMap kube-proxy, rồi restart DaemonSet",
-       "File /etc/cni/net.d trên mọi node",
-       "Service kubernetes trong default"
-      ],
-      "answer": 1,
-      "why": "kubeadm đặt cấu hình kube-proxy trong ConfigMap kube-proxy (key config.conf, field mode)."
-     }
-    ]
-   },
-   "md": "# kube-proxy và iptables: thực hành\n\nTạo một Service, xem ServiceCIDR và IPAddress của nó, tìm mode kube-proxy, đọc luật DNAT trên node, rồi scale Pod và xem luật đổi theo.\n\n**Từ đã biết:** ServiceCIDR, kube-proxy mode, chuỗi KUBE-SERVICES/SVC/SEP ([bài 32](0032-service-networking-kube-proxy.md)). **Từ mới:** `iptables-save`. **Domain:** Services & Networking. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** liệt kê được luật kube-proxy viết cho một Service cụ thể.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. ClusterIP, hash chain và IP Pod sẽ khác.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 32: xem mode kube-proxy bằng cách nào? ClusterIP do thành phần nào cấp?\n\n### Bước 1 · Service và IP của nó\n\n```\nkubectl create deployment net --image=nginx:1.27 --replicas=4\nkubectl rollout status deploy/net\nkubectl expose deploy net --port=80\nSIP=$(kubectl get svc net -o jsonpath='{.spec.clusterIP}'); echo $SIP\nkubectl get servicecidr\nkubectl get ipaddress $SIP\n```\n\nMong đợi: ClusterIP dạng `10.96.x.y`. ServiceCIDR `kubernetes 10.96.0.0/16`. IPAddress `10.96.99.70 services/default/net`: mỗi ClusterIP là một object, PARENTREF là Service sở hữu nó.\n\nTôi đã xong bước 1\n\n### Bước 2 · Mode của kube-proxy\n\n```\ndocker exec cka-worker2 curl -s localhost:10249/proxyMode; echo\nkubectl -n kube-system get cm kube-proxy -o jsonpath='{.data.config\\.conf}' | grep -E \"^mode|clusterCIDR\"\nkubectl -n kube-system logs ds/kube-proxy | grep -E \"Proxier|nodePortAddresses\"\n```\n\nMong đợi: `iptables`. ConfigMap: `clusterCIDR: 10.244.0.0/16`, `mode: iptables`. Log: `\"Using iptables Proxier\"`, và một cảnh báo `nodePortAddresses is unset; NodePort connections will be accepted on all local IPs. Consider using `--nodeport-addresses primary``.\n\nTôi đã xong bước 2\n\n### Bước 3 · Luật DNAT\n\n```\nkubectl get pods -l app=net -o wide\ndocker exec cka-worker2 sh -c \"iptables-save | grep 'default/net' | head -8\"\ndocker exec cka-worker2 sh -c \"iptables-save -t nat | grep 'default/net' | grep -c 'KUBE-SEP-.*-j DNAT'\"\n```\n\nMong đợi: các dòng dạng `-A KUBE-SEP-7ANEPDWGVOGFFCSG -p tcp -m comment --comment \"default/net\" -m tcp -j DNAT --to-destination 10.244.1.23:80`: đích là đúng IP:cổng của một Pod ở lệnh trên. Mỗi SEP còn một dòng `KUBE-MARK-MASQ` (đánh dấu để NAT khi Pod gọi chính Service của nó). Số luật DNAT: `4`. Luật nằm trên worker2 kể cả cho Pod chạy ở node khác.\n\nTôi đã xong bước 3\n\n### Bước 4 · Scale, luật đổi theo\n\n```\nkubectl scale deploy net --replicas=2\nsleep 5\ndocker exec cka-worker2 sh -c \"iptables-save -t nat | grep 'default/net' | grep -c 'KUBE-SEP-.*-j DNAT'\"\nkubectl delete deploy net; kubectl delete svc net\nkubectl get ipaddress | grep services/default/net || echo \"IPAddress da duoc thu hoi\"\n```\n\nMong đợi: `2`: kube-proxy theo dõi EndpointSlice và viết lại luật ngay. Xoá Service thì object IPAddress của nó mất (bước cuối lúc chạy thử chưa chụp; nếu còn thấy, đợi vài giây).\n\nTôi đã xong bước 4\n\n## Mẹo phòng thi\n\nKhông cần đọc luật iptables để sửa phần lớn lỗi Service; nhưng khi EndpointSlice đúng mà vẫn hỏng, đếm luật DNAT của Service trên node là cách chứng minh nhanh kube-proxy có làm việc hay không.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)** (20 phút): mục \"Is kube-proxy working?\" dùng đúng các lệnh của lab này.\n\n",
-   "pair": "0032-service-networking-kube-proxy"
-  },
-  "0033-coredns": {
-   "id": "0033-coredns",
+  "09-04-coredns-prerequisite": {
+   "id": "09-04-coredns-prerequisite",
    "kind": "lesson",
-   "num": "0033",
-   "title": "33 · DNS trong cluster: CoreDNS",
-   "src": "lessons/0033-coredns.md",
-   "html": "lessons/0033-coredns.html",
+   "num": "09-04",
+   "title": "9.4 · Prerequisite: CoreDNS",
+   "src": "lessons/09-04-coredns-prerequisite.md",
+   "html": "lessons/09-04-coredns-prerequisite.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "nslookup headless.default trả về hai địa chỉ 10.244.x.y. Vì sao không phải một ClusterIP?",
+      "q": "Plugin nào chuyển truy vấn không trả lời được sang máy chủ DNS khác?",
       "options": [
-       "CoreDNS đang lỗi cache",
-       "Service có hai ClusterIP cho dual-stack",
-       "kube-proxy chưa viết luật cho Service",
-       "Service headless (clusterIP: None) trả IP từng Pod"
-      ],
-      "answer": 3,
-      "why": "Headless không có ClusterIP; bản ghi A là tập IP các Pod sẵn sàng sau nó."
-     },
-     {
-      "q": "Pod cần phân giải tên ngoài cluster như www.google.com. CoreDNS làm gì?",
-      "options": [
-       "Từ chối, chỉ trả lời tên cluster.local",
-       "Chuyển cho resolver trong /etc/resolv.conf của node (forward)",
-       "Hỏi thẳng máy chủ gốc của Internet",
-       "Trả về ClusterIP của Service kubernetes"
+       "cache",
+       "forward",
+       "hosts",
+       "log"
       ],
       "answer": 1,
-      "why": "Plugin forward . /etc/resolv.conf gửi mọi tên không thuộc vùng kubernetes ra resolver của node."
-     },
-     {
-      "q": "dnsPolicy nào là mặc định khi Pod không ghi gì?",
-      "options": [
-       "ClusterFirst",
-       "Default",
-       "None",
-       "ClusterFirstWithHostNet"
-      ],
-      "answer": 0,
-      "why": "Docs: \"Default\" không phải mặc định; mặc định là ClusterFirst."
+      "why": "forward gửi truy vấn tới upstream (vd /etc/resolv.conf của node)."
      }
     ]
    },
-   "md": "# DNS trong cluster: CoreDNS\n\nCoreDNS là một Deployment trong `kube-system` trả lời DNS cho mọi Pod. Nó đọc Service và Pod từ API server để trả lời tên trong `cluster.local`, và chuyển mọi tên khác ra resolver của node. Cấu hình của nó là một file Corefile nằm trong ConfigMap.\n\n**Từ đã biết:** `resolv.conf`, `search`, `ndots` ([bài 30](0030-nen-mang-linux.md)), tên `svc.cluster.local` ([bài 4](0004-service-va-namespace.md)), headless Service ([bài 32](0032-service-networking-kube-proxy.md)). **Từ mới:** CoreDNS, Corefile, plugin, `kube-dns`, bản ghi A/SRV, tên DNS của Pod, `dnsPolicy`. **Domain:** Services & Networking. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** đọc được Corefile mặc định, viết đúng tên DNS của Service, Pod, Pod sau headless Service, và biết trình tự kiểm DNS chính thức.\n\n## 1. CoreDNS trong cluster kubeadm\n\n- Deployment `coredns` (2 bản), Pod nhãn `k8s-app=kube-dns`, Service vẫn tên cũ `kube-dns` với IP `10.96.0.10`: chính là `nameserver` trong mọi Pod ([Debugging DNS Resolution](https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/)).\n- ConfigMap `coredns` chứa Corefile. kubeadm v1.37 dùng CoreDNS v1.14.6.\n- CoreDNS cần quyền RBAC `list`/`watch` endpoints, services, pods, namespaces và endpointslices (ClusterRole `system:coredns`).\n\n## 2. Corefile mặc định\n\nCorefile của cluster `cka` (lab 33b):\n\n```\n.:53 {\n    errors                     # log lỗi ra stdout\n    health { lameduck 5s }     # :8080/health (liveness)\n    ready                      # :8181/ready (readiness)\n    kubernetes cluster.local in-addr.arpa ip6.arpa {\n       pods insecure           # trả lời tên Pod dạng 10-244-1-23...\n       fallthrough in-addr.arpa ip6.arpa\n       ttl 30\n    }\n    prometheus :9153           # metrics\n    forward . /etc/resolv.conf { max_concurrent 1000 }   # tên ngoài cluster: hỏi resolver của node\n    cache 30 { disable success cluster.local\n               disable denial cluster.local }\n    loop                       # phát hiện vòng lặp forward thì dừng\n    reload                     # tự nạp lại khi ConfigMap đổi\n    loadbalance                # xáo thứ tự bản ghi\n}\n```\n\nÝ nghĩa từng plugin: [Customizing DNS Service](https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/). Trang đó in Corefile thiếu `max_concurrent` và khối `cache`; bản thật của kubeadm v1.37 như trên. Thêm stub domain (gửi một vùng tên sang DNS riêng) bằng một khối server mới, vd `consul.local:53 { forward . 10.150.0.1 }`.\n\n## 3. Tên DNS\n\nTheo [DNS for Services and Pods](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/):\n\n| Đối tượng | Tên | Trả về |\n|---|---|---|\n| Service thường | `net.default.svc.cluster.local` | ClusterIP |\n| Service headless | `headless.default.svc.cluster.local` | IP của từng Pod sẵn sàng |\n| Pod | `10-244-1-23.default.pod.cluster.local` | IP Pod (dấu chấm thành gạch) |\n| Pod của StatefulSet | `web-0.nginx.default.svc.cluster.local` | IP Pod đó (cần headless Service `nginx`) |\n| Named port | `_http._tcp.net.default.svc.cluster.local` | Bản ghi SRV (cổng) |\n\n`dnsPolicy` của Pod: `ClusterFirst` là mặc định thật (dùng CoreDNS); `Default` nghĩa là dùng DNS của node, *không* phải mặc định; Pod `hostNetwork: true` muốn dùng DNS cluster phải đặt `ClusterFirstWithHostNet`.\n\n## 4. Trình tự kiểm DNS chính thức\n\n1. `kubectl exec -it dnsutils -- nslookup kubernetes.default` (Pod dnsutils từ `https://k8s.io/examples/admin/dns/dnsutils.yaml`).\n2. `kubectl exec -it dnsutils -- cat /etc/resolv.conf`\n3. `kubectl get pods -n kube-system -l k8s-app=kube-dns`\n4. `kubectl logs -n kube-system -l k8s-app=kube-dns`\n5. `kubectl get svc -n kube-system` và EndpointSlice của `kube-dns`.\n\nCoreDNS `CrashLoopBackOff`: thường do plugin `loop` phát hiện vòng lặp (resolver của node trỏ ngược về chính nó), hoặc Corefile sai cú pháp (lab 33b gặp: `plugin/hosts: this plugin can only be used once per Server Block`).\n\n## Mẹo phòng thi\n\n- Sửa Corefile: `kubectl -n kube-system edit cm coredns`. `reload` tự nạp sau khoảng nửa phút; cần chắc thì `kubectl -n kube-system rollout restart deploy coredns`.\n- Sửa sai Corefile mà rollout restart: Pod mới crash, nhưng Pod cũ vẫn chạy nhờ rolling update, nên DNS chưa chết hẳn. Sửa lại Corefile cho đúng rồi restart.\n- Đề \"ghi kết quả nslookup Service X vào file\": dùng Pod `busybox:1.28` hoặc `dnsutils`; một số bản busybox mới in khác định dạng.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[DNS for Services and Pods](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/)** (20 phút): mọi dạng tên và `dnsPolicy`/`dnsConfig`.\n\n",
-   "pair": "0033b-coredns-thuc-hanh"
+   "md": "# CoreDNS là gì\n\nCoreDNS là một máy chủ DNS viết bằng Go, cấu hình bằng file `Corefile`: mỗi khối là một vùng tên, mỗi dòng trong khối là một plugin. Kubernetes dùng nó làm DNS của cluster với plugin `kubernetes`.\n\n**Từ đã biết:** DNS ([9.3](09-03-dns.md)). **Từ mới:** CoreDNS, Corefile, plugin (`forward`, `hosts`, `cache`, `kubernetes`). **Domain:** Services & Networking. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** đọc một Corefile và nói nó trả lời tên nào, chuyển tên nào đi đâu.\n\n## Corefile\n\n```\n.:53 {                         # mọi tên, cổng 53\n    hosts /etc/coredns/hosts {  # trả lời từ file kiểu /etc/hosts\n        fallthrough\n    }\n    forward . 8.8.8.8           # còn lại: hỏi tiếp máy chủ khác\n    cache 30\n    log\n}\n```\n\nPlugin chạy theo thứ tự định sẵn của CoreDNS, không theo thứ tự dòng; `fallthrough` cho tên không có trong `hosts` đi tiếp xuống plugin sau ([CoreDNS Manual](https://coredns.io/manual/toc/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[CoreDNS Manual](https://coredns.io/manual/toc/)** (10 phút).\n\n"
   },
-  "0033b-coredns-thuc-hanh": {
-   "id": "0033b-coredns-thuc-hanh",
-   "kind": "lab",
-   "num": "0033b",
-   "title": "33b · CoreDNS: thực hành",
-   "src": "lessons/0033b-coredns-thuc-hanh.md",
-   "html": "lessons/0033b-coredns-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Sau khi sửa Corefile, nslookup lúc được lúc không trong khoảng nửa phút. Vì sao?",
-      "options": [
-       "Plugin cache giữ kết quả cũ mãi",
-       "Hai Pod CoreDNS nạp lại cấu hình không cùng lúc",
-       "kube-proxy đổi luật cho kube-dns",
-       "Pod dnsutils có resolv.conf sai"
-      ],
-      "answer": 1,
-      "why": "Plugin reload trong mỗi Pod kiểm thay đổi riêng; Service kube-dns chia truy vấn cho cả hai."
-     },
-     {
-      "q": "Pod CoreDNS mới crash vì Corefile sai, nhưng DNS vẫn chạy. Vì sao?",
-      "options": [
-       "Pod CoreDNS cũ vẫn chạy vì rolling update chưa xoá nó",
-       "kubelet tự sửa Corefile cho đúng",
-       "Mọi Pod dùng DNS của node khi CoreDNS crash",
-       "Corefile sai chỉ ảnh hưởng tên ngoài cluster"
-      ],
-      "answer": 0,
-      "why": "Deployment không bỏ Pod cũ khi Pod mới chưa Ready (maxUnavailable). Pod cũ chạy cấu hình đã nạp trước đó."
-     },
-     {
-      "q": "kubectl apply -f coredns.yaml (xuất từ trước khi sửa) bị từ chối. Nguyên nhân hợp lý?",
-      "options": [
-       "ConfigMap trong kube-system không được apply",
-       "File thiếu trường apiVersion",
-       "resourceVersion trong file đã cũ so với object hiện tại",
-       "CoreDNS đang khoá ConfigMap của nó"
-      ],
-      "answer": 2,
-      "why": "YAML xuất bằng get -o yaml mang resourceVersion; object đã đổi thì API server từ chối ghi (khoá lạc quan)."
-     }
-    ]
-   },
-   "md": "# CoreDNS: thực hành\n\nĐọc Corefile, phân giải Service, Pod, Service headless và một tên ngoài cluster, thêm một tên riêng bằng plugin `hosts`, rồi gặp chính lỗi làm CoreDNS crash.\n\n**Từ đã biết:** CoreDNS, Corefile, plugin, tên DNS, trình tự kiểm DNS ([bài 33](0033-coredns.md)). **Từ mới:** plugin `hosts`, `resourceVersion` (khoá lạc quan). **Domain:** Services & Networking, Troubleshooting. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** tên `may-in.lab.local` phân giải được trong mọi Pod, và biết cách sửa Corefile không làm hỏng DNS.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 33: Service DNS của cluster tên gì, IP bao nhiêu? Plugin nào chuyển tên ngoài cluster đi?\n\n### Bước 1 · CoreDNS và Corefile\n\n```\nmkdir -p ~/cka/m9 && cd ~/cka/m9\nkubectl -n kube-system get svc kube-dns\nkubectl -n kube-system get pods -l k8s-app=kube-dns -o wide\nkubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}'\nkubectl get clusterrole system:coredns -o jsonpath='{.rules}{\"\\n\"}'\n```\n\nMong đợi: `kube-dns ClusterIP 10.96.0.10 53/UDP,53/TCP,9153/TCP`; 2 Pod `coredns-...` Running. Corefile đúng như bài 33 (có `max_concurrent 1000` và khối `cache 30 { disable success ... }`). Quyền: `list`/`watch` trên `endpoints`, `services`, `pods`, `namespaces`, và `endpointslices` của `discovery.k8s.io`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Pod dnsutils, các dạng tên\n\n```\nkubectl apply -f https://k8s.io/examples/admin/dns/dnsutils.yaml\nkubectl wait --for=condition=Ready pod/dnsutils --timeout=120s\nkubectl create deployment net --image=nginx:1.27 --replicas=2; kubectl expose deploy net --port=80\nkubectl rollout status deploy/net\nkubectl exec dnsutils -- nslookup kubernetes.default\nkubectl exec dnsutils -- nslookup net.default.svc.cluster.local\nPIP=$(kubectl get pod -l app=net -o jsonpath='{.items[0].status.podIP}'); D=$(echo $PIP | tr . -)\nkubectl exec dnsutils -- nslookup $D.default.pod.cluster.local\nkubectl exec dnsutils -- cat /etc/resolv.conf\n```\n\nMong đợi: `Server: 10.96.0.10`; `kubernetes.default.svc.cluster.local` → `10.96.0.1` (tên ngắn `kubernetes.default` được nối search). `net.default.svc.cluster.local` → ClusterIP của `net`. Tên Pod dạng `10-244-1-23.default.pod.cluster.local` → đúng IP Pod. `resolv.conf`: `search default.svc.cluster.local svc.cluster.local cluster.local`, `nameserver 10.96.0.10`, `options ndots:5`.\n\nTôi đã xong bước 2\n\n### Bước 3 · Headless và tên ngoài cluster\n\n```\nkubectl create service clusterip headless --clusterip=None --tcp=80:80\nkubectl set selector svc headless app=net\nsleep 3; kubectl exec dnsutils -- nslookup headless\nkubectl exec dnsutils -- nslookup www.google.com\nkubectl delete svc headless\n```\n\nMong đợi: `headless.default.svc.cluster.local` có hai `Address`, là IP của hai Pod `net`, không phải một ClusterIP. `www.google.com` phân giải được (qua `forward` ra resolver của node), trả cả địa chỉ IPv4 lẫn IPv6.\n\nTôi đã xong bước 3\n\n### Bước 4 · Thêm tên riêng bằng plugin hosts (cách an toàn)\n\nXuất riêng Corefile ra file, sửa, tạo lại ConfigMap từ file đó. Cách này không dính `resourceVersion` cũ (bước 5).\n\n```\nkubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' > Corefile.goc\ncp Corefile.goc Corefile.moi\nsed -i 's/^    ready$/    ready\\n    hosts {\\n       10.10.10.10 may-in.lab.local\\n       fallthrough\\n    }/' Corefile.moi\ndiff Corefile.goc Corefile.moi\nkubectl -n kube-system create configmap coredns --from-file=Corefile=Corefile.moi --dry-run=client -o yaml | kubectl apply -f -\nok=0; for i in $(seq 60); do if kubectl exec dnsutils -- nslookup may-in.lab.local >/dev/null 2>&1; then ok=$((ok+1)); else ok=0; fi; [ $ok -ge 6 ] && break; sleep 5; done; echo \"on dinh sau ~$((i*5))s\"\nkubectl exec dnsutils -- nslookup may-in.lab.local\nkubectl -n kube-system logs -l k8s-app=kube-dns --tail=3 | grep -i reload\n```\n\nMong đợi: `diff` chỉ thêm khối `hosts { 10.10.10.10 may-in.lab.local / fallthrough }` sau `ready`. Sau khoảng 30 giây, sáu lần liên tiếp đều phân giải được: `Address: 10.10.10.10`. Lúc chạy thử, có lúc lần này được lần sau không: hai Pod CoreDNS nạp lại không cùng lúc, nên phải đợi cả hai. Log có `[INFO] Reloading` và `Reloading complete`. `fallthrough` để tên không có trong `hosts` đi tiếp xuống plugin `kubernetes`.\n\nTôi đã xong bước 4\n\n### Bước 5 · Cái bẫy: hai khối hosts\n\n```\ncp Corefile.moi Corefile.hong\nsed -i 's/^    ready$/    ready\\n    hosts {\\n       10.10.10.10 may-in.lab.local\\n       fallthrough\\n    }/' Corefile.hong\ngrep -c \"hosts {\" Corefile.hong\nkubectl -n kube-system create configmap coredns --from-file=Corefile=Corefile.hong --dry-run=client -o yaml | kubectl apply -f -\nkubectl -n kube-system rollout restart deploy coredns\nsleep 40; kubectl -n kube-system get pods -l k8s-app=kube-dns\nP=$(kubectl -n kube-system get pods -l k8s-app=kube-dns --sort-by=.metadata.creationTimestamp -o name | tail -1)\nkubectl -n kube-system logs $P | tail -2\nkubectl exec dnsutils -- nslookup kubernetes.default | tail -2\n```\n\nMong đợi: `2`. Pod CoreDNS mới `CrashLoopBackOff`, log `plugin/hosts: this plugin can only be used once per Server Block`. Nhưng một Pod cũ vẫn `Running` (rolling update không xoá nó khi Pod mới chưa Ready), nên `nslookup` vẫn chạy. Lúc chạy thử, giáo viên rơi vào đây vì khôi phục bằng một file YAML có `resourceVersion` cũ: `kubectl apply` từ chối file đó (xung đột phiên bản), Corefile vẫn còn khối `hosts`, và lần sửa sau thêm khối thứ hai.\n\nTôi đã xong bước 5\n\n### Bước 6 · Sửa và trả về như cũ\n\n```\nkubectl -n kube-system create configmap coredns --from-file=Corefile=Corefile.goc --dry-run=client -o yaml | kubectl apply -f -\nkubectl -n kube-system rollout restart deploy coredns\nkubectl -n kube-system rollout status deploy coredns\nkubectl -n kube-system get pods -l k8s-app=kube-dns\nkubectl delete deploy net; kubectl delete svc net; kubectl delete pod dnsutils\n```\n\nMong đợi: rollout xong, hai Pod CoreDNS mới `1/1 Running`, Pod hỏng biến mất. `Corefile.goc` là bản gốc của bước 4: giữ file này trong `~/cka/m9`.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nTrước khi sửa ConfigMap hệ thống, lưu nội dung (không phải cả object) ra file: `kubectl get cm X -o jsonpath='{.data.<key>}' > goc`. Khôi phục bằng `create --dry-run=client -o yaml | apply`, không bằng YAML cũ có `resourceVersion`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Debugging DNS Resolution](https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/)** (15 phút): trình tự kiểm DNS chính thức, kể cả bật plugin `log`.\n\n",
-   "pair": "0033-coredns"
-  },
-  "0034-ingress": {
-   "id": "0034-ingress",
+  "09-05-network-namespaces": {
+   "id": "09-05-network-namespaces",
    "kind": "lesson",
-   "num": "0034",
-   "title": "34 · Ingress",
-   "src": "lessons/0034-ingress.md",
-   "html": "lessons/0034-ingress.html",
+   "num": "09-05",
+   "title": "9.5 · Prerequisite: Network Namespaces",
+   "src": "lessons/09-05-network-namespaces.md",
+   "html": "lessons/09-05-network-namespaces.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Rule path /app2, pathType Exact. Request /app2/hostname ra sao?",
+      "q": "Thứ gì đóng vai switch ảo nối nhiều namespace?",
       "options": [
-       "Khớp, vì bắt đầu bằng /app2",
-       "Khớp, nhưng bị rewrite thành /hostname",
-       "Không khớp rule này",
-       "Khớp, nếu có header Host đúng"
-      ],
-      "answer": 2,
-      "why": "Exact chỉ khớp đúng /app2. Lab 34b: /app2 trả 200, /app2/hostname trả 404."
-     },
-     {
-      "q": "kubectl create ingress --rule=\"shop.lab/app1*=app1:80\". Dấu * nghĩa là gì?",
-      "options": [
-       "Khớp mọi host như shop.lab",
-       "pathType Prefix cho /app1",
-       "Gửi tới mọi cổng của Service app1",
-       "Bật TLS cho đường dẫn này"
+       "veth pair",
+       "bridge",
+       "iptables",
+       "netns"
       ],
       "answer": 1,
-      "why": "Docs kubectl create ingress: path kết thúc bằng * là Prefix; không có * là Exact."
-     },
-     {
-      "q": "Bạn tạo Ingress đúng cú pháp nhưng ADDRESS trống mãi. Nghĩ đến gì trước?",
-      "options": [
-       "Không có Ingress controller cho IngressClass đó",
-       "Service phía sau đang không có endpoint",
-       "Thiếu Secret TLS cho host",
-       "CoreDNS chưa có bản ghi cho host"
-      ],
-      "answer": 0,
-      "why": "ADDRESS do controller ghi. Không có controller nhận class đó thì Ingress chỉ là dữ liệu."
+      "why": "veth là sợi dây hai đầu; bridge là switch cắm nhiều đầu veth."
      }
     ]
    },
-   "md": "# Ingress\n\nMột địa chỉ vào duy nhất cho nhiều Service, chia theo tên miền và đường dẫn HTTP. Ingress là luật; Ingress controller là phần mềm làm theo luật. API Ingress vẫn GA nhưng đã đóng băng: dự án Kubernetes khuyên dùng Gateway API (bài 35). Đề thi vẫn hỏi cả hai.\n\n**Từ đã biết:** Service, LoadBalancer, cloud-provider-kind ([bài 4b](0004b-service-va-namespace-thuc-hanh.md)), Secret TLS ([bài 14](0014-cau-hinh-ung-dung.md)). **Từ mới:** Ingress, Ingress controller, IngressClass, rule, `pathType` (`Prefix`, `Exact`, `ImplementationSpecific`), `defaultBackend`, TLS. **Domain:** Services & Networking. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** viết Ingress bằng một lệnh `kubectl create ingress`, và đoán đúng đường dẫn nào khớp rule nào.\n\n## 1. Ingress và controller\n\n\"You must have an Ingress controller to satisfy an Ingress. Only creating an Ingress resource has no effect\" ([Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/)). Trên kind, cloud-provider-kind (từ v0.9.0) làm Ingress controller luôn và đặt IngressClass `cloud-provider-kind` làm mặc định (lab 4b đã thấy).\n\n**ingress-nginx đã nghỉ hưu** ngày 2026-03-24: repo lưu trữ, không còn bản vá bảo mật; kubernetes.io không còn liệt kê nó ([Ingress NGINX Retirement](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)). \"NGINX Ingress Controller\" của F5 là sản phẩm khác. Annotation `nginx.ingress.kubernetes.io/rewrite-target` chỉ là của ingress-nginx, không phải của Ingress API; Gateway API có filter `URLRewrite` thay thế.\n\n## 2. YAML\n\n```\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: shop\nspec:\n  ingressClassName: cloud-provider-kind   # bỏ trống thì dùng IngressClass mặc định\n  rules:\n  - host: shop.lab\n    http:\n      paths:\n      - path: /app1\n        pathType: Prefix\n        backend:\n          service:\n            name: app1\n            port:\n              number: 80\n      - path: /app2\n        pathType: Exact\n        backend:\n          service:\n            name: app2\n            port:\n              number: 80\n```\n\nLệnh tạo nhanh ([kubectl create ingress](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/)); dấu `*` cuối path nghĩa là `Prefix`, không có là `Exact`:\n\n```\nkubectl create ingress shop --class=cloud-provider-kind \\\n  --rule=\"shop.lab/app1*=app1:80\" --rule=\"shop.lab/app2=app2:80\"\n```\n\n## 3. Luật khớp\n\n| `pathType` | Khớp |\n|---|---|\n| `Exact` | Đúng chuỗi, phân biệt hoa thường. `/app2` không khớp `/app2/` hay `/app2/x`. |\n| `Prefix` | Theo từng phần tử tách bởi `/`. `/foo/bar` khớp `/foo/bar/baz`, không khớp `/foo/barbaz`. |\n| `ImplementationSpecific` | Tuỳ controller |\n\n- Nhiều path cùng khớp: path dài nhất thắng; bằng nhau thì `Exact` thắng `Prefix`.\n- Có `host` thì request phải mang đúng header `Host`. `*.foo.com` khớp đúng một nhãn (`bar.foo.com`, không khớp `foo.com` hay `a.b.foo.com`).\n- Ingress không đổi đường dẫn: backend nhận nguyên `/app1/...`. App phải tự phục vụ dưới tiền tố đó (lab 34b thấy rõ).\n- `defaultBackend`: nơi nhận request không khớp rule nào; Ingress không có rule thì bắt buộc có.\n\n## 4. TLS\n\n```\nspec:\n  tls:\n  - hosts: [shop.lab]\n    secretName: shop-tls          # Secret type kubernetes.io/tls, key tls.crt và tls.key\n  rules:\n  - host: shop.lab\n    ...\n```\n\nTạo Secret: `kubectl create secret tls shop-tls --cert=tls.crt --key=tls.key`. TLS kết thúc ở controller, chỉ cổng 443.\n\n## Mẹo phòng thi\n\n- Dùng `kubectl create ingress ... $do` rồi sửa; nhớ `*` cho Prefix.\n- Đề có nhiều IngressClass: luôn ghi `--class`. `kubectl get ingressclass` cho biết class nào mặc định.\n- Kiểm bằng `curl -H 'Host: shop.lab' http://<ADDRESS>/app1`; `kubectl describe ingress` liệt kê backend và IP Pod sau nó.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/)** (25 phút): đọc \"Path types\", bảng \"Examples\" và \"Hostname wildcards\". Trang được mở trong phòng thi.\n\n",
-   "pair": "0034b-ingress-thuc-hanh"
+   "md": "# Network namespace\n\nNetwork namespace cho một tiến trình bộ interface, bảng route, luật iptables riêng. Mỗi Pod có một network namespace. Nối namespace với nhau bằng cặp veth (sợi dây ảo hai đầu) và bridge (switch ảo).\n\n**Từ đã biết:** route ([9.2](09-02-switching-routing-gateways.md)). **Từ mới:** network namespace, veth pair, bridge, `ip netns`, NAT (MASQUERADE). **Domain:** Services & Networking. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** hai namespace ping được nhau qua một bridge, và ra được máy chủ.\n\n**Chạy trên:** WSL (cần sudo).\n\n**Đã chạy thử** trong WSL Ubuntu 24.04 của bạn (2026-11-25): các dòng \"Mong đợi\" là đầu ra thật.\n\n### Bước 1 · Hai namespace, một sợi dây\n\n```\nsudo ip netns add red; sudo ip netns add blue\nsudo ip link add veth-red type veth peer name veth-blue\nsudo ip link set veth-red netns red; sudo ip link set veth-blue netns blue\nsudo ip -n red addr add 10.99.0.1/24 dev veth-red\nsudo ip -n blue addr add 10.99.0.2/24 dev veth-blue\nsudo ip -n red link set veth-red up; sudo ip -n blue link set veth-blue up\nsudo ip netns exec red ping -c2 10.99.0.2\n```\n\nMong đợi: `2 packets transmitted, 2 received, 0% packet loss`. Namespace mới chỉ có `lo` ở trạng thái DOWN trước khi gắn veth.\n\nBước 1 xong\n\n### Bước 2 · Thay dây bằng bridge\n\n```\nsudo ip netns del red; sudo ip netns del blue\nsudo ip netns add red; sudo ip netns add blue\nsudo ip link add br-lab type bridge\nsudo ip addr add 10.99.0.254/24 dev br-lab; sudo ip link set br-lab up\nfor n in red blue; do\n  sudo ip link add veth-$n type veth peer name veth-$n-br\n  sudo ip link set veth-$n netns $n\n  sudo ip link set veth-$n-br master br-lab; sudo ip link set veth-$n-br up\ndone\nsudo ip -n red addr add 10.99.0.1/24 dev veth-red; sudo ip -n blue addr add 10.99.0.2/24 dev veth-blue\nsudo ip -n red link set veth-red up; sudo ip -n blue link set veth-blue up\nsudo ip netns exec red ping -c2 10.99.0.2\n```\n\nMong đợi: ping qua bridge thành công. `ip link show master br-lab` liệt kê `veth-blue-br` và `veth-red-br`: hai cổng cắm vào switch ảo.\n\nBước 2 xong\n\n### Bước 3 · Route ra ngoài, rồi dọn\n\n```\nsudo ip netns exec red ip route add default via 10.99.0.254\nsudo ip netns exec red ping -c1 -W1 $(ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1)\nsudo ip netns del red; sudo ip netns del blue; sudo ip link del br-lab\n```\n\nMong đợi: trước khi thêm route, ping IP của máy báo `Network is unreachable`; sau khi thêm, ping được. Ra Internet còn cần NAT: `iptables -t nat -A POSTROUTING -s 10.99.0.0/24 ! -o br-lab -j MASQUERADE`.\n\nBước 3 xong\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[ip-netns(8)](https://man7.org/linux/man-pages/man8/ip-netns.8.html)** (tra cứu).\n\n"
   },
-  "0034b-ingress-thuc-hanh": {
-   "id": "0034b-ingress-thuc-hanh",
-   "kind": "lab",
-   "num": "0034b",
-   "title": "34b · Ingress: thực hành",
-   "src": "lessons/0034b-ingress-thuc-hanh.md",
-   "html": "lessons/0034b-ingress-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Vì sao curl /app1/hostname không trả tên Pod?",
-      "options": [
-       "Ingress gửi request tới app2",
-       "Backend nhận nguyên /app1/hostname, app không có đường đó",
-       "Service app1 chưa có endpoint",
-       "cloud-provider-kind chặn đường /hostname"
-      ],
-      "answer": 1,
-      "why": "Ingress không rewrite path. agnhost chỉ biết /hostname nên trả trang mặc định NOW: ..."
-     },
-     {
-      "q": "Request với Host: khac.lab trả 404. Vì sao?",
-      "options": [
-       "Mọi rule của Ingress đều có host shop.lab",
-       "DNS không phân giải được khac.lab",
-       "IngressClass chỉ nhận một host",
-       "kube-proxy chưa có luật cho host mới"
-      ],
-      "answer": 0,
-      "why": "Rule có host thì chỉ khớp request mang đúng header Host đó; không có defaultBackend nên trả 404."
-     },
-     {
-      "q": "Ingress không ghi ingressClassName vẫn có ADDRESS. Vì sao?",
-      "options": [
-       "Mọi controller đều nhận Ingress không có class",
-       "kubectl tự điền class khi apply",
-       "Có IngressClass mặc định được admission điền vào",
-       "Ingress không cần class để có địa chỉ"
-      ],
-      "answer": 2,
-      "why": "Admission plugin DefaultIngressClass điền class có annotation is-default-class (cloud-provider-kind)."
-     }
-    ]
-   },
-   "md": "# Ingress: thực hành\n\nHai ứng dụng nhỏ, một Ingress chia theo host và path với hai `pathType` khác nhau, kiểm từng đường bằng curl.\n\n**Từ đã biết:** Ingress, IngressClass, `pathType`, `kubectl create ingress` ([bài 34](0034-ingress.md)); cloud-provider-kind đang chạy ([bài 4b](0004b-service-va-namespace-thuc-hanh.md)). **Từ mới:** image `agnhost netexec`. **Domain:** Services & Networking. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** Ingress `shop` có địa chỉ thật, `/app1/...` về app1, đúng `/app2` về app2.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. IP sẽ khác.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 34: `Exact /app2` có khớp `/app2/` không? Ingress có đổi đường dẫn trước khi gửi cho backend không?\n\n### Bước 1 · Hai ứng dụng\n\n`agnhost netexec` là một máy chủ HTTP nhỏ dùng trong test của Kubernetes; đường `/hostname` trả về tên Pod.\n\n```\ndocker ps --format '{{.Names}}' | grep cloud-provider-kind\nkubectl get ingressclass\nkubectl create deployment app1 --image=registry.k8s.io/e2e-test-images/agnhost:2.39 -- /agnhost netexec --http-port=8080\nkubectl create deployment app2 --image=registry.k8s.io/e2e-test-images/agnhost:2.39 -- /agnhost netexec --http-port=8080\nkubectl expose deploy app1 --port=80 --target-port=8080\nkubectl expose deploy app2 --port=80 --target-port=8080\nkubectl rollout status deploy/app1; kubectl rollout status deploy/app2\n```\n\nMong đợi: container `cloud-provider-kind` đang chạy (bài 4b; nếu không, `docker start cloud-provider-kind`). IngressClass `cloud-provider-kind (default)`, CONTROLLER `kind.sigs.k8s.io/ingress-controller`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Ingress bằng một lệnh\n\n```\nkubectl create ingress shop --rule=\"shop.lab/app1*=app1:80\" --rule=\"shop.lab/app2=app2:80\" --dry-run=client -o yaml | tee ing.yaml\nkubectl apply -f ing.yaml\nsleep 10; kubectl get ingress shop\nIIP=$(kubectl get ingress shop -o jsonpath='{.status.loadBalancer.ingress[0].ip}'); echo $IIP\n```\n\nMong đợi: YAML có hai path: `/app1` với `pathType: Prefix` (nhờ dấu `*`), `/app2` với `pathType: Exact`; không có `ingressClassName` (sẽ dùng class mặc định). `get ingress`: CLASS `cloud-provider-kind`, HOSTS `shop.lab`, ADDRESS dạng `172.21.0.5,fc00:...`, PORTS `80`.\n\nTôi đã xong bước 2\n\n### Bước 3 · Thử từng đường\n\n```\ncurl -s -H 'Host: shop.lab' http://$IIP/app1/hostname; echo\ncurl -s -o /dev/null -w \"%{http_code}\\n\" -H 'Host: shop.lab' http://$IIP/app2\ncurl -s -o /dev/null -w \"%{http_code}\\n\" -H 'Host: shop.lab' http://$IIP/app2/hostname\ncurl -s -o /dev/null -w \"%{http_code}\\n\" -H 'Host: khac.lab' http://$IIP/app1/hostname\nkubectl describe ingress shop | sed -n '/Rules:/,/Events/p'\n```\n\nMong đợi:\n\n- `/app1/hostname` trả `NOW: 2026-...`, không phải tên Pod: backend nhận nguyên đường `/app1/hostname`, mà agnhost chỉ biết `/hostname`, nên trả trang mặc định. Ingress không rewrite path.\n- `/app2`: `200` (khớp Exact).\n- `/app2/hostname`: `404` (Exact không khớp đường dài hơn).\n- Host `khac.lab`: `404` (không rule nào khớp host).\n- Describe: `shop.lab /app1 app1:80 (10.244.x.y:8080)`, `/app2 app2:80 (...)`: kèm IP Pod thật phía sau.\n\nTôi đã xong bước 3\n\n### Bước 4 · Tự làm: defaultBackend (tự chấm)\n\nThêm `defaultBackend` trỏ về `app2:80` vào `ing.yaml`, apply lại, và thử lại request host `khac.lab`.\n\n```\nkubectl explain ingress.spec.defaultBackend\n```\n\nTự kiểm (giáo viên chưa chạy bước này): theo docs, request không khớp rule nào đi về `defaultBackend`, nên host `khac.lab` giờ có thể trả `200` thay vì `404`. Cách xử lý request không khớp tuỳ controller; nếu vẫn `404`, ghi lại cho giáo viên. Giữ `app1`, `app2` cho bài 35b; xoá Ingress: `kubectl delete ingress shop`.\n\nTôi đã xong bước 4\n\n## Mẹo phòng thi\n\nApp chỉ phục vụ ở `/` mà đề bảo đưa nó ra `/app1`: Ingress chuẩn không làm được nếu không có annotation riêng của controller. Đọc đề có cho annotation hay controller nào không; với Gateway API thì dùng filter `URLRewrite`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[kind: Ingress](https://kind.sigs.k8s.io/docs/user/ingress/)** (5 phút): Ingress trên kind với cloud-provider-kind.\n\n",
-   "pair": "0034-ingress"
-  },
-  "0035-gateway-api": {
-   "id": "0035-gateway-api",
+  "09-06-docker-networking": {
+   "id": "09-06-docker-networking",
    "kind": "lesson",
-   "num": "0035",
-   "title": "35 · Gateway API",
-   "src": "lessons/0035-gateway-api.md",
-   "html": "lessons/0035-gateway-api.html",
+   "num": "09-06",
+   "title": "9.6 · Prerequisite: Docker Networking",
+   "src": "lessons/09-06-docker-networking.md",
+   "html": "lessons/09-06-docker-networking.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Hai backendRefs weight 80 và 20. Khoảng bao nhiêu phần lưu lượng tới backend thứ hai?",
+      "q": "Container chạy --network host mở cổng 80. Cổng đó nằm ở đâu?",
       "options": [
-       "80%",
-       "50%",
-       "20%",
-       "100%"
-      ],
-      "answer": 2,
-      "why": "20 / (80 + 20). Lab 35b: 16 trên 50 request (32%), dao động quanh 20% với mẫu nhỏ."
-     },
-     {
-      "q": "HTTPRoute nói gắn vào Gateway nào bằng field nào?",
-      "options": [
-       "spec.backendRefs",
-       "spec.gatewayClassName",
-       "spec.hostnames",
-       "spec.parentRefs"
-      ],
-      "answer": 3,
-      "why": "parentRefs trỏ tới Gateway (và có thể sectionName cho listener). backendRefs là nơi gửi tới."
-     },
-     {
-      "q": "Gateway có allowedRoutes from: Same. HTTPRoute ở namespace khác trỏ vào nó. Kết quả?",
-      "options": [
-       "Route không được chấp nhận vào listener",
-       "Route được nhận nếu cùng hostname",
-       "Gateway tự chuyển Route sang namespace của nó",
-       "Route được nhận, nhưng chỉ cổng 443"
-      ],
-      "answer": 0,
-      "why": "Listener chỉ cho Route cùng namespace gắn vào; Route khác namespace có condition Accepted False."
-     }
-    ]
-   },
-   "md": "# Gateway API\n\nGateway API tách Ingress làm ba vai. Người vận hành hạ tầng định nghĩa GatewayClass, người vận hành cluster dựng Gateway, đội ứng dụng viết HTTPRoute. Những thứ Ingress phải nhờ annotation (chia tải theo trọng số, khớp header, rewrite) giờ là field chuẩn.\n\n**Từ đã biết:** Ingress, IngressClass ([bài 34](0034-ingress.md)), CRD ([bài 27](0027-crd-va-operator.md)), GatewayClass `cloud-provider-kind` ([bài 27b](0027b-crd-va-operator-thuc-hanh.md)). **Từ mới:** GatewayClass, Gateway, listener, HTTPRoute, `parentRefs`, `backendRefs`, `weight`, `matches`, filter, ReferenceGrant. **Domain:** Services & Networking. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** viết một Gateway và một HTTPRoute chia tải 80/20, với luật riêng cho header `env: canary`.\n\n## 1. Ba vai, ba loại object\n\n| Object | Ai viết | Nói gì |\n|---|---|---|\n| **GatewayClass** (cluster) | Nhà cung cấp hạ tầng | Controller nào lo Gateway của class này |\n| **Gateway** | Người vận hành cluster | Một điểm vào: listener nào (giao thức, cổng, hostname, TLS), cho Route ở namespace nào gắn vào |\n| **HTTPRoute** | Đội ứng dụng | Gắn vào Gateway nào (`parentRefs`), khớp gì, gửi tới Service nào (`backendRefs`) |\n\nGateway API là addon gồm CRD, không có sẵn trong Kubernetes ([Gateway API](https://kubernetes.io/docs/concepts/services-networking/gateway/)). Bản hiện tại v1.7.0; kênh standard có GatewayClass, Gateway, HTTPRoute, GRPCRoute, ReferenceGrant, BackendTLSPolicy, ListenerSet, TLSRoute, TCPRoute, UDPRoute. Cài CRD standard ([Getting started](https://gateway-api.sigs.k8s.io/guides/getting-started/introduction/)):\n\n```\nkubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml\n```\n\nTrên kind, cloud-provider-kind đã tự cài CRD và GatewayClass `cloud-provider-kind` (bài 27b), nên không cần lệnh trên.\n\n## 2. Gateway và HTTPRoute\n\n```\napiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\nmetadata:\n  name: web-gw\nspec:\n  gatewayClassName: cloud-provider-kind\n  listeners:\n  - name: http\n    protocol: HTTP\n    port: 80\n    allowedRoutes:\n      namespaces:\n        from: Same           # chỉ Route cùng namespace được gắn\n---\napiVersion: gateway.networking.k8s.io/v1\nkind: HTTPRoute\nmetadata:\n  name: split\nspec:\n  parentRefs:\n  - name: web-gw\n  hostnames: [\"web.lab\"]\n  rules:\n  - matches:\n    - headers:\n      - type: Exact\n        name: env\n        value: canary\n    backendRefs:\n    - name: app2\n      port: 80\n  - backendRefs:\n    - name: app1\n      port: 80\n      weight: 80\n    - name: app2\n      port: 80\n      weight: 20\n```\n\n- `weight` là tỉ lệ, không phải phần trăm: tổng các weight trong rule là mẫu số; `weight: 0` là không nhận ([Traffic splitting](https://gateway-api.sigs.k8s.io/guides/user-guides/traffic-splitting/)).\n- Rule có `matches` cụ thể hơn thắng rule không có ([HTTP routing](https://gateway-api.sigs.k8s.io/guides/user-guides/http-routing/)).\n- Kiểm trạng thái: Gateway có `PROGRAMMED True` và địa chỉ; HTTPRoute có condition `Accepted` và `ResolvedRefs` trong `status.parents`.\n\n## 3. Những thứ Ingress phải nhờ annotation\n\n```\nfilters:\n- type: URLRewrite             # thay cho rewrite-target của ingress-nginx\n  urlRewrite:\n    path:\n      type: ReplacePrefixMatch\n      replacePrefixMatch: /\n```\n\nTLS: listener `protocol: HTTPS`, `tls.certificateRefs` trỏ tới Secret TLS. Tham chiếu Secret hay Service ở namespace khác cần một **ReferenceGrant** đặt ở namespace đích ([TLS](https://gateway-api.sigs.k8s.io/guides/user-guides/tls/)). Chuyển từ Ingress: công cụ `ingress2gateway` ([Migrating from Ingress](https://gateway-api.sigs.k8s.io/guides/getting-started/migrating-from-ingress/)).\n\n## Mẹo phòng thi\n\n- Không có `kubectl create gateway`: chép mẫu từ gateway-api.sigs.k8s.io, sửa `gatewayClassName` theo `kubectl get gatewayclass`.\n- Route không có tác dụng: `kubectl describe httproute`, đọc condition. `Accepted False` thường do `parentRefs` sai tên hoặc listener không cho namespace đó; `ResolvedRefs False` do Service hoặc cổng sai.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Gateway API: API Overview](https://gateway-api.sigs.k8s.io/docs/concepts/api-overview/)** (20 phút): vai trò, cách Route gắn vào Gateway, ReferenceGrant. Trang có trạng thái TCPRoute/UDPRoute đã cũ so với bản v1.7.0.\n\n",
-   "pair": "0035b-gateway-api-thuc-hanh"
-  },
-  "0035b-gateway-api-thuc-hanh": {
-   "id": "0035b-gateway-api-thuc-hanh",
-   "kind": "lab",
-   "num": "0035b",
-   "title": "35b · Gateway API: thực hành",
-   "src": "lessons/0035b-gateway-api-thuc-hanh.md",
-   "html": "lessons/0035b-gateway-api-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Request có header env: canary khớp cả hai rule. Nó đi đâu?",
-      "options": [
-       "Chia 80/20 như rule thứ hai",
-       "Rule có matches cụ thể hơn: app2",
-       "Ngẫu nhiên giữa hai rule",
-       "Bị từ chối vì khớp hai rule"
+       "Trong namespace riêng",
+       "Trên chính máy chủ",
+       "Trên docker0",
+       "Không mở được"
       ],
       "answer": 1,
-      "why": "Gateway API chọn rule khớp cụ thể nhất. Lab: 10/10 về app2."
-     },
-     {
-      "q": "Condition ResolvedRefs của HTTPRoute là False. Kiểm gì?",
-      "options": [
-       "Tên GatewayClass trong Gateway",
-       "Header trong rule matches",
-       "Service và cổng trong backendRefs",
-       "Nhãn của namespace chứa Route"
-      ],
-      "answer": 2,
-      "why": "ResolvedRefs nói về các tham chiếu backend. Gateway sai là việc của condition Accepted."
-     },
-     {
-      "q": "Gateway của cloud-provider-kind thực chất chạy bằng gì?",
-      "options": [
-       "Một Pod nginx trong kube-system",
-       "Luật iptables của kube-proxy",
-       "Một Deployment Envoy trong cluster",
-       "Một container Envoy chạy cạnh các node kind"
-      ],
-      "answer": 3,
-      "why": "Bước 2: container kindccm-gw-... chạy image envoyproxy/envoy trên Docker, ngoài cluster."
+      "why": "host dùng chung network namespace với máy chủ."
      }
     ]
    },
-   "md": "# Gateway API: thực hành\n\nDựng Gateway `web-gw` trên cloud-provider-kind, một HTTPRoute chia 80/20 giữa app1 và app2, kèm luật header `env: canary`, và đếm xem lưu lượng thật đi đâu.\n\n**Từ đã biết:** GatewayClass, Gateway, HTTPRoute, weight, matches ([bài 35](0035-gateway-api.md)); app1, app2 ([bài 34b](0034b-ingress-thuc-hanh.md)). **Từ mới:** không. **Domain:** Services & Networking. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** một Gateway có IP thật, và bằng chứng định lượng cho luật chia tải và luật header.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. IP và tỉ lệ đếm được sẽ khác.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 35: `weight` là phần trăm hay tỉ lệ? Rule nào thắng khi một request khớp cả rule có `matches` lẫn rule không có?\n\n### Bước 1 · Gateway và HTTPRoute\n\n```\ncd ~/cka/m9\nkubectl get gatewayclass\nkubectl get deploy app1 app2 || echo \"tao lai app1, app2 theo bai 34b buoc 1\"\ncat > gw.yaml <<'EOF'\napiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\nmetadata:\n  name: web-gw\nspec:\n  gatewayClassName: cloud-provider-kind\n  listeners:\n  - name: http\n    protocol: HTTP\n    port: 80\n    allowedRoutes:\n      namespaces:\n        from: Same\n---\napiVersion: gateway.networking.k8s.io/v1\nkind: HTTPRoute\nmetadata:\n  name: split\nspec:\n  parentRefs:\n  - name: web-gw\n  hostnames:\n  - \"web.lab\"\n  rules:\n  - matches:\n    - headers:\n      - type: Exact\n        name: env\n        value: canary\n    backendRefs:\n    - name: app2\n      port: 80\n  - backendRefs:\n    - name: app1\n      port: 80\n      weight: 80\n    - name: app2\n      port: 80\n      weight: 20\nEOF\nkubectl apply -f gw.yaml\nsleep 10; kubectl get gateway web-gw; kubectl get httproute split\nkubectl get httproute split -o jsonpath='{.status.parents[0].conditions[*].type}={.status.parents[0].conditions[*].status}{\"\\n\"}'\nGIP=$(kubectl get gateway web-gw -o jsonpath='{.status.addresses[0].value}'); echo $GIP\n```\n\nMong đợi: GatewayClass `cloud-provider-kind` ACCEPTED `True`. Gateway `web-gw` CLASS `cloud-provider-kind`, ADDRESS dạng `172.21.0.6`, PROGRAMMED `True`. HTTPRoute `split` HOSTNAMES `[\"web.lab\"]`, conditions `Accepted ResolvedRefs=True True`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Đếm lưu lượng\n\n```\nc1=0; c2=0; for i in $(seq 50); do h=$(curl -s -m3 -H 'Host: web.lab' http://$GIP/hostname); case $h in app1*) c1=$((c1+1));; app2*) c2=$((c2+1));; esac; done; echo \"app1=$c1 app2=$c2\"\nc2=0; for i in $(seq 10); do h=$(curl -s -m3 -H 'Host: web.lab' -H 'env: canary' http://$GIP/hostname); case $h in app2*) c2=$((c2+1));; esac; done; echo \"canary->app2 $c2/10\"\ncurl -s -o /dev/null -w \"%{http_code}\\n\" -H 'Host: khac.lab' http://$GIP/hostname\ndocker ps --format '{{.Names}} {{.Image}}' | grep kindccm\n```\n\nMong đợi: lúc chạy thử `app1=34 app2=16` (tỉ lệ 68/32 với 50 mẫu, quanh 80/20). Với header `env: canary`: `canary->app2 10/10`. Host lạ: `404`. Ở đây `/hostname` trả đúng tên Pod vì HTTPRoute không có điều kiện path, backend nhận nguyên `/hostname`. `docker ps` có container `kindccm-gw-...` chạy `envoyproxy/envoy`: Gateway thật là một Envoy.\n\nTôi đã xong bước 2\n\n### Bước 3 · Tự làm: rewrite (tự chấm)\n\nThêm một rule vào `split`: khớp `path` kiểu `PathPrefix` giá trị `/app1`, filter `URLRewrite` với `ReplacePrefixMatch` thành `/`, backend `app1`. Thử `curl -H 'Host: web.lab' http://$GIP/app1/hostname`. So với bài 34b.\n\nTự kiểm (giáo viên chưa chạy bước này): nếu cloud-provider-kind hỗ trợ filter này, curl trả tên một Pod `app1-...`: backend nhận `/hostname` sau khi rewrite. Nếu Route báo condition lỗi kiểu không hỗ trợ, dán `kubectl describe httproute split` cho giáo viên. Mẫu YAML: trang \"HTTP path redirects and rewrites\" của gateway-api.sigs.k8s.io.\n\nTôi đã xong bước 3\n\n### Bước 4 · Dọn dẹp\n\n```\nkubectl delete -f gw.yaml\nkubectl delete deploy app1 app2; kubectl delete svc app1 app2\ndocker ps --format '{{.Names}}' | grep kindccm || echo \"da don Envoy\"\n```\n\nMong đợi: xoá Gateway thì container Envoy của nó cũng bị cloud-provider-kind dọn (có thể mất vài giây).\n\nTôi đã xong bước 4\n\n## Mẹo phòng thi\n\nĐề chia tải kiểu \"10% sang bản mới\": hai `backendRefs` với weight `90` và `10` trong cùng một rule. Đừng tạo hai rule: rule nào cũng có thể khớp trọn request.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[HTTP path redirects and rewrites](https://gateway-api.sigs.k8s.io/guides/user-guides/http-redirect-rewrite/)** (10 phút): mẫu cho bước 3.\n\n",
-   "pair": "0035-gateway-api"
+   "md": "# Mạng của Docker\n\nDocker có ba chế độ mạng: `none` (không mạng), `host` (dùng thẳng mạng của máy), và `bridge` mặc định (mỗi container một namespace, nối vào bridge `docker0`, ra ngoài qua NAT). Mở cổng ra máy chủ bằng luật DNAT của iptables.\n\n**Từ đã biết:** network namespace, bridge ([9.5](09-05-network-namespaces.md)). **Từ mới:** `docker0`, `--network`, port mapping, DNAT. **Domain:** Services & Networking. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** giải thích vì sao từ WSL gọi thẳng được IP của node kind.\n\n## Ba chế độ\n\n| Chế độ | Container thấy |\n|---|---|\n| `--network none` | Chỉ `lo` |\n| `--network host` | Interface của máy; cổng mở thẳng trên máy |\n| `bridge` (mặc định) | Một `eth0` riêng, nối vào bridge `docker0` hoặc bridge của network tự tạo |\n\n```\ndocker run -p 8080:80 nginx       # DNAT: cổng 8080 của máy tới cổng 80 của container\ndocker network ls                 # cluster kind dùng network tên \"kind\"\n```\n\nNode kind là container trên network `kind` (IP dạng `172.x.0.y`), và WSL có route tới bridge đó: vì thế `curl <IP node>:30080` từ WSL chạy được (lab 2.23). cloud-provider-kind chạy `--network host` để quản các container load balancer ([Docker networking](https://docs.docker.com/engine/network/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Docker: Networking overview](https://docs.docker.com/engine/network/)** (10 phút).\n\n"
+  },
+  "09-07-cni": {
+   "id": "09-07-cni",
+   "kind": "lesson",
+   "num": "09-07",
+   "title": "9.7 · Prerequisite: CNI (Container Network Interface)",
+   "src": "lessons/09-07-cni.md",
+   "html": "lessons/09-07-cni.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Thư mục nào chứa file cấu hình CNI?",
+      "options": [
+       "/opt/cni/bin",
+       "/etc/cni/net.d",
+       "/var/lib/kubelet",
+       "/etc/kubernetes/manifests"
+      ],
+      "answer": 1,
+      "why": "/etc/cni/net.d là cấu hình; /opt/cni/bin là chương trình plugin."
+     }
+    ]
+   },
+   "md": "# CNI\n\nCNI là chuẩn chung cho việc \"nối mạng cho một container\": runtime tạo network namespace, rồi gọi một chương trình plugin với lệnh ADD (hoặc DEL), plugin tạo veth, gán IP, đặt route. Cấu hình ở `/etc/cni/net.d`, chương trình ở `/opt/cni/bin`.\n\n**Từ đã biết:** network namespace ([9.5](09-05-network-namespaces.md)), CRI ([2.3](02-03-docker-vs-containerd.md)). **Từ mới:** CNI, plugin (bridge, ptp, host-local, portmap), `/etc/cni/net.d`, `/opt/cni/bin`. **Domain:** Services & Networking. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** biết tìm cấu hình và binary CNI trên bất kỳ node nào.\n\n## Ai làm gì\n\n1. kubelet bảo container runtime (containerd) tạo Pod sandbox.\n2. containerd tạo network namespace, đọc file đầu tiên (theo thứ tự tên) trong `/etc/cni/net.d`, và gọi các plugin trong đó từ `/opt/cni/bin` với lệnh `ADD`.\n3. Plugin chính (vd `bridge`, `ptp`) nối namespace ra node; plugin IPAM (vd `host-local`) cấp IP.\n\nTừ v1.24 kubelet không còn cờ `--cni-conf-dir`, `--cni-bin-dir`: runtime tự đọc CNI ([Network Plugins](https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/)). Cấu hình của cluster `cka` là `10-kindnet.conflist`: plugin `ptp`, IPAM `host-local`, thêm `portmap`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[CNI Specification](https://github.com/containernetworking/cni/blob/main/SPEC.md)** (tra cứu).\n\n"
+  },
+  "09-08-cluster-networking": {
+   "id": "09-08-cluster-networking",
+   "kind": "lesson",
+   "num": "09-08",
+   "title": "9.8 · Cluster Networking",
+   "src": "lessons/09-08-cluster-networking.md",
+   "html": "lessons/09-08-cluster-networking.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "kubelet nghe API ở cổng nào?",
+      "options": [
+       "6443",
+       "10250",
+       "10259",
+       "2379"
+      ],
+      "answer": 1,
+      "why": "10250 là kubelet API; API server gọi vào đó để lấy log, exec."
+     }
+    ]
+   },
+   "md": "# Mạng giữa các node và cổng của thành phần\n\nMỗi node cần IP và tên riêng, và các thành phần phải mở đúng cổng cho nhau: 6443 cho API server, 2379–2380 cho etcd, 10250 cho kubelet, 10257 và 10259 cho controller-manager và scheduler, 30000–32767 cho NodePort.\n\n**Từ đã biết:** các thành phần ([2.2](02-02-cluster-architecture.md)). **Từ mới:** bảng cổng, `ss -nltp`. **Domain:** Cluster Architecture, Services & Networking. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** bảng cổng của control plane và worker.\n\n## Cổng\n\n| Cổng | Thành phần | Node |\n|---|---|---|\n| 6443 | kube-apiserver | control plane |\n| 2379–2380 | etcd (client, peer) | control plane |\n| 10250 | kubelet API | mọi node |\n| 10257 | kube-controller-manager | control plane |\n| 10259 | kube-scheduler | control plane |\n| 30000–32767 | NodePort | mọi node |\n\nNguồn: [Ports and Protocols](https://kubernetes.io/docs/reference/networking/ports-and-protocols/). Trên node control plane của kind, `ss -nltp` cho thấy scheduler và controller-manager chỉ nghe `127.0.0.1`, còn API server nghe `*:6443` và kubelet `*:10250`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Ports and Protocols](https://kubernetes.io/docs/reference/networking/ports-and-protocols/)** (5 phút).\n\n"
+  },
+  "09-09-lab-explore-environment": {
+   "id": "09-09-lab-explore-environment",
+   "kind": "lab",
+   "num": "09-09",
+   "title": "9.9 · Lab: Explore Environment",
+   "src": "lessons/09-09-lab-explore-environment.md",
+   "html": "lessons/09-09-lab-explore-environment.html",
+   "quizzes": {},
+   "md": "# Lab: khám phá mạng của node\n\nVào node control plane, đọc IP, interface, cổng đang nghe, và gateway mặc định. Mọi câu là câu hỏi; script so với trạng thái thật.\n\n**Từ đã biết:** `ip addr`, `ip route` ([9.2](09-02-switching-routing-gateways.md)), bảng cổng ([9.8](09-08-cluster-networking.md)). **Domain:** Services & Networking. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (vào node).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/09-09.sh chuan-bi\ndocker exec -it cka-control-plane bash\n```\n\nGhi câu trả lời vào `~/cka/lab/09-09.txt` (trong WSL).\n\n## Đề\n\n1. InternalIP của `cka-control-plane` là gì?\n2. Interface nào trên node mang IP đó?\n3. kube-scheduler nghe cổng nào?\n4. etcd dùng cổng nào để nói chuyện với thành viên etcd khác?\n5. Gateway mặc định của node là gì?\n\n## Chấm và dọn\n\n```\nbash scripts/lab/09-09.sh kiem-tra\nbash scripts/lab/09-09.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get node cka-control-plane -o wide      # 1: cột INTERNAL-IP\nip -br addr                                     # 2: eth0\nss -nltp | grep -E 'scheduler|etcd'            # 3: 10259   4: 2380\nip route | grep default                         # 5: default via 172.x.0.1\n```\n\n</details>\n\n"
+  },
+  "09-10-pod-networking": {
+   "id": "09-10-pod-networking",
+   "kind": "lesson",
+   "num": "09-10",
+   "title": "9.10 · Pod Networking",
+   "src": "lessons/09-10-pod-networking.md",
+   "html": "lessons/09-10-pod-networking.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Pod A trên node1 gọi Pod B trên node2. Theo mô hình Kubernetes, IP nguồn B thấy là gì?",
+      "options": [
+       "IP của node1",
+       "IP của Pod A",
+       "ClusterIP",
+       "IP của node2"
+      ],
+      "answer": 1,
+      "why": "Mô hình đòi Pod gọi Pod không qua NAT."
+     }
+    ]
+   },
+   "md": "# Mạng Pod\n\nKubernetes không tự làm mạng Pod; nó đặt ra luật và để plugin CNI làm. Luật: mỗi Pod một IP; mọi Pod gọi được mọi Pod khác, kể cả khác node, không qua NAT. Plugin cấp cho mỗi node một dải IP Pod và nối các dải lại.\n\n**Từ đã biết:** network namespace, bridge ([9.5](09-05-network-namespaces.md)), CNI ([9.7](09-07-cni.md)). **Từ mới:** mô hình mạng Kubernetes, podCIDR, cluster CIDR, overlay. **Domain:** Services & Networking. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** lần theo đường đi của một gói từ Pod trên node này tới Pod trên node khác.\n\n## 1. Luật\n\n- Mỗi Pod có một IP duy nhất trong cluster.\n- Pod gọi Pod (cùng hay khác node) bằng IP đó, không NAT.\n- Agent trên node (kubelet) gọi được mọi Pod của node.\n\nNguồn: [The Kubernetes network model](https://kubernetes.io/docs/concepts/services-networking/#the-kubernetes-network-model).\n\n## 2. Trên cluster kind\n\n```\nkubectl get nodes -o custom-columns=NODE:.metadata.name,PODCIDR:.spec.podCIDR\ndocker exec cka-control-plane ip route | grep 10.244\n```\n\nController-manager (`--allocate-node-cidrs=true`, `--cluster-cidr=10.244.0.0/16`) cấp mỗi node một `/24`, vd `10.244.0.0/24`, `10.244.1.0/24`, `10.244.2.0/24`. Plugin `ptp` cho mỗi Pod một veth và một route `/32` trên node (vd `10.244.0.2 dev veth6fa88e17 scope host`); kindnet thêm route tới dải Pod của node khác qua IP của node đó (`10.244.1.0/24 via 172.21.0.3 dev eth0`, đã thấy khi chạy thử); gói đi thẳng trên mạng Docker, không đóng gói (không overlay). Plugin như Calico (VXLAN, IP-in-IP) hay Flannel (VXLAN) đóng gói khi mạng giữa node không định tuyến được dải Pod.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Cluster Networking](https://kubernetes.io/docs/concepts/cluster-administration/networking/)** (10 phút).\n\n"
+  },
+  "09-11-cni-in-kubernetes": {
+   "id": "09-11-cni-in-kubernetes",
+   "kind": "lesson",
+   "num": "09-11",
+   "title": "9.11 · CNI in Kubernetes",
+   "src": "lessons/09-11-cni-in-kubernetes.md",
+   "html": "lessons/09-11-cni-in-kubernetes.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Sau kubeadm init, node NotReady, CoreDNS Pending. Thiếu gì?",
+      "options": [
+       "metrics-server",
+       "Plugin CNI",
+       "Ingress controller",
+       "kube-proxy"
+      ],
+      "answer": 1,
+      "why": "Không có CNI thì kubelet báo network plugin chưa sẵn sàng."
+     }
+    ]
+   },
+   "md": "# CNI trong cluster\n\nPlugin CNI thường được cài bằng một manifest: một DaemonSet chạy agent trên mỗi node, agent chép binary vào `/opt/cni/bin` và viết cấu hình vào `/etc/cni/net.d`. Chưa có CNI thì node `NotReady` và Pod kẹt `ContainerCreating`.\n\n**Từ đã biết:** CNI ([9.7](09-07-cni.md)), DaemonSet ([3.14](03-14-daemonsets.md)). **Từ mới:** cài CNI, triệu chứng thiếu CNI. **Domain:** Services & Networking, Troubleshooting. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** nhận ra cluster thiếu CNI và biết nơi cấu hình của nó.\n\n## 1. Thiếu CNI\n\n| Thấy | Ở đâu |\n|---|---|\n| Node `NotReady`, `network plugin is not ready: cni plugin not initialized` | `kubectl describe node` |\n| CoreDNS `Pending` hoặc `ContainerCreating` | `kubectl -n kube-system get pods` |\n| `/etc/cni/net.d` trống | Trên node |\n\n## 2. Cài\n\n```\nkubectl apply -f <manifest của plugin>      # vd Calico, đổi CIDR cho khớp --pod-network-cidr\nkubectl -n kube-system get ds               # kindnet trên kind; calico-node với Calico\n```\n\nDải Pod của plugin phải khớp `--pod-network-cidr` đã đưa cho `kubeadm init`, và không trùng mạng của máy (Phần 11).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Network Plugins](https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/)** (8 phút).\n\n"
+  },
+  "09-12-lab-cni": {
+   "id": "09-12-lab-cni",
+   "kind": "lab",
+   "num": "09-12",
+   "title": "9.12 · Lab: CNI",
+   "src": "lessons/09-12-lab-cni.md",
+   "html": "lessons/09-12-lab-cni.html",
+   "quizzes": {},
+   "md": "# Lab: CNI trên node\n\nVào `cka-worker`, đọc cấu hình CNI, tìm binary, tìm DaemonSet của plugin, và đối chiếu IP của một Pod với dải Pod của node.\n\n**Từ đã biết:** CNI ([9.7](09-07-cni.md), [9.11](09-11-cni-in-kubernetes.md)). **Domain:** Services & Networking. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** 7/7 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (vào node).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/7, làm theo đáp án cho 7/7.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/09-12.sh chuan-bi\ndocker exec -it cka-worker bash\n```\n\nGhi câu trả lời vào `~/cka/lab/09-12.txt`.\n\n## Đề\n\n1. File cấu hình CNI trên `cka-worker` tên gì?\n2. Plugin đầu tiên trong file đó (`type`) là gì?\n3. Plugin IPAM (`ipam.type`) là gì?\n4. Binary của plugin nằm ở thư mục nào?\n5. DaemonSet nào trong `kube-system` là plugin mạng?\n6. Dải IP Pod (podCIDR) của `cka-worker` là gì?\n7. Pod `p1` (namespace `lab-cni`, chạy trên `cka-worker`) có IP gì? Nó có nằm trong dải ở câu 6?\n\n## Chấm và dọn\n\n```\nbash scripts/lab/09-12.sh kiem-tra\nbash scripts/lab/09-12.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nls /etc/cni/net.d                          # 1: 10-kindnet.conflist\ncat /etc/cni/net.d/10-kindnet.conflist     # 2: ptp   3: host-local\nls /opt/cni/bin                            # 4: /opt/cni/bin (host-local, loopback, portmap, ptp)\nkubectl -n kube-system get ds              # 5: kindnet\nkubectl get node cka-worker -o jsonpath='{.spec.podCIDR}'        # 6\nkubectl -n lab-cni get pod p1 -o wide                             # 7: IP nằm trong dải ở câu 6\n```\n\n</details>\n\n"
+  },
+  "09-13-ipam": {
+   "id": "09-13-ipam",
+   "kind": "lesson",
+   "num": "09-13",
+   "title": "9.13 · IPAM & CNI Plugins",
+   "src": "lessons/09-13-ipam.md",
+   "html": "lessons/09-13-ipam.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Plugin IPAM host-local cấp IP trong dải nào?",
+      "options": [
+       "Service CIDR",
+       "podCIDR của node",
+       "Mạng Docker",
+       "Dải của etcd"
+      ],
+      "answer": 1,
+      "why": "Mỗi node cấp IP từ dải podCIDR riêng của nó."
+     }
+    ]
+   },
+   "md": "# IPAM: ai cấp IP cho Pod\n\nIPAM (IP Address Management) là phần của CNI lo cấp và thu hồi IP, không để hai Pod trùng IP. Plugin `host-local` giữ danh sách IP đã cấp trong một thư mục trên node, trong dải podCIDR của node đó. Mỗi plugin mạng có cách IPAM riêng.\n\n**Từ đã biết:** podCIDR ([9.10](09-10-pod-networking.md)), CNI ([9.7](09-07-cni.md)). **Từ mới:** IPAM, `host-local`, cluster CIDR. **Domain:** Services & Networking. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** tìm dải IP Pod của cluster và của từng node.\n\n## Trên cluster kind\n\n```\n\"ipam\": {\n  \"type\": \"host-local\",\n  \"dataDir\": \"/run/cni-ipam-state\",\n  \"ranges\": [[ { \"subnet\": \"10.244.0.0/24\" } ]]\n}\n```\n\nMỗi node một file cấu hình với subnet bằng podCIDR của node; IP đã cấp lưu trong `dataDir` ([host-local](https://www.cni.dev/plugins/current/ipam/host-local/)).\n\n| Muốn biết | Xem |\n|---|---|\n| Dải Pod cả cluster | `--cluster-cidr` của controller-manager, hoặc cấu hình của plugin (vd Calico IPPool) |\n| Dải Pod của một node | `kubectl get node X -o jsonpath='{.spec.podCIDR}'` |\n| Dải Service | `--service-cluster-ip-range` của API server (bài 9.14) |\n\nWeave Net, plugin mà nhiều tài liệu cũ dùng làm ví dụ, đã ngừng phát triển; khoá này dùng kindnet trên kind và Calico ở Phần 11.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[CNI plugins: host-local](https://www.cni.dev/plugins/current/ipam/host-local/)** (5 phút).\n\n"
+  },
+  "09-14-service-networking": {
+   "id": "09-14-service-networking",
+   "kind": "lesson",
+   "num": "09-14",
+   "title": "9.14 · Service Networking",
+   "src": "lessons/09-14-service-networking.md",
+   "html": "lessons/09-14-service-networking.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Dải IP của Service đặt ở cờ nào?",
+      "options": [
+       "--cluster-cidr của controller-manager",
+       "--service-cluster-ip-range của API server",
+       "podCIDR của node",
+       "clusterDNS của kubelet"
+      ],
+      "answer": 1,
+      "why": "API server cấp ClusterIP từ --service-cluster-ip-range."
+     }
+    ]
+   },
+   "md": "# Mạng Service\n\nClusterIP không thuộc Pod hay node nào: API server cấp nó từ dải Service, và kube-proxy trên mọi node viết luật để IP đó dẫn tới Pod. Dải Service và dải Pod phải tách nhau.\n\n**Từ đã biết:** kube-proxy ([2.12](02-12-kube-proxy.md)), Service ([2.20](02-20-services.md)). **Từ mới:** service CIDR, `--service-cluster-ip-range`, chuỗi iptables của Service. **Domain:** Services & Networking. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** tìm dải Service, dải Pod và chế độ kube-proxy của bất kỳ cluster nào.\n\n## 1. Ba con số\n\n```\nkubectl -n kube-system get pod -l component=kube-apiserver -o yaml | grep service-cluster-ip-range\nkubectl -n kube-system get pod -l component=kube-controller-manager -o yaml | grep cluster-cidr\nkubectl -n kube-system logs ds/kube-proxy | grep -i proxier\n```\n\nCluster `cka`: `10.96.0.0/16`, `10.244.0.0/16`, `\"Using iptables Proxier\"`.\n\n## 2. Đường đi trong iptables\n\n```\nKUBE-SERVICES  → KUBE-SVC-xxx (một Service)  → KUBE-SEP-yyy (một endpoint)  → DNAT tới IP-Pod:cổng\n```\n\nMỗi Service một chuỗi `KUBE-SVC`, mỗi endpoint một chuỗi `KUBE-SEP` chọn ngẫu nhiên theo xác suất ([Virtual IPs](https://kubernetes.io/docs/reference/networking/virtual-ips/)). NodePort thêm chuỗi `KUBE-NODEPORTS`.\n\n```\ndocker exec cka-worker iptables -t nat -L KUBE-SERVICES -n | head\n```\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Virtual IPs and Service Proxies](https://kubernetes.io/docs/reference/networking/virtual-ips/)** (15 phút).\n\n"
+  },
+  "09-15-lab-service-networking": {
+   "id": "09-15-lab-service-networking",
+   "kind": "lab",
+   "num": "09-15",
+   "title": "9.15 · Lab: Service Networking",
+   "src": "lessons/09-15-lab-service-networking.md",
+   "html": "lessons/09-15-lab-service-networking.html",
+   "quizzes": {},
+   "md": "# Lab: mạng Service\n\nTìm dải Service, dải Pod và chế độ kube-proxy của cluster, rồi tạo một Service và kiểm ClusterIP của nó nằm trong dải đúng.\n\n**Từ đã biết:** mạng Service ([9.14](09-14-service-networking.md)). **Domain:** Services & Networking. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/09-15.sh chuan-bi\n```\n\nCâu 1–4, 6: ghi vào `~/cka/lab/09-15.txt`.\n\n## Đề\n\n1. Dải IP của Service (service CIDR) là gì?\n2. Dải IP Pod của cluster (cluster CIDR) là gì?\n3. kube-proxy chạy chế độ nào?\n4. kube-proxy chạy dưới dạng object gì?\n5. Tạo Service ClusterIP `web-svc` cổng 80 cho Deployment `web` (namespace `lab-svcnet`).\n6. ClusterIP của `web-svc` là gì? Nó có trong dải ở câu 1?\n\n## Chấm và dọn\n\n```\nbash scripts/lab/09-15.sh kiem-tra\nbash scripts/lab/09-15.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl -n kube-system get pod -l component=kube-apiserver -o yaml | grep service-cluster-ip-range   # 1\nkubectl -n kube-system get pod -l component=kube-controller-manager -o yaml | grep cluster-cidr       # 2\nkubectl -n kube-system logs ds/kube-proxy | grep -i proxier         # 3: iptables\nkubectl -n kube-system get ds kube-proxy                            # 4: DaemonSet\nkubectl -n lab-svcnet expose deployment web --name=web-svc --port=80    # 5\nkubectl -n lab-svcnet get svc web-svc                               # 6\n```\n\n</details>\n\n"
+  },
+  "09-16-dns-in-kubernetes": {
+   "id": "09-16-dns-in-kubernetes",
+   "kind": "lesson",
+   "num": "09-16",
+   "title": "9.16 · DNS in Kubernetes",
+   "src": "lessons/09-16-dns-in-kubernetes.md",
+   "html": "lessons/09-16-dns-in-kubernetes.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Pod ở namespace dev gọi Service db ở namespace prod. Tên ngắn nhất chạy được?",
+      "options": [
+       "db",
+       "db.prod",
+       "prod.db",
+       "db.svc"
+      ],
+      "answer": 1,
+      "why": "Khác namespace phải có tên namespace; resolver ghép tiếp svc.cluster.local từ search."
+     }
+    ]
+   },
+   "md": "# Tên DNS trong cluster\n\nMỗi Service có tên `<svc>.<ns>.svc.cluster.local`. Pod cũng có tên, dựng từ IP (`10-244-1-5.<ns>.pod.cluster.local`). kubelet ghi vào mỗi Pod một `resolv.conf` trỏ tới Service DNS của cluster, với danh sách `search` theo namespace của Pod.\n\n**Từ đã biết:** resolv.conf, search, ndots ([9.3](09-03-dns.md)), namespace ([2.24](02-24-namespaces.md)). **Từ mới:** bản ghi Service, bản ghi Pod, `clusterDNS`, `clusterDomain`. **Domain:** Services & Networking. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** viết đúng tên ngắn nhất để gọi một Service từ một Pod bất kỳ.\n\n## 1. Tên\n\n| Gọi từ | Tên dùng được |\n|---|---|\n| Cùng namespace | `web-service` |\n| Namespace khác | `web-service.apps`, `web-service.apps.svc`, `web-service.apps.svc.cluster.local` |\n| Pod theo IP | `10-244-1-5.apps.pod.cluster.local` (dấu chấm của IP đổi thành gạch) |\n\n## 2. resolv.conf của Pod\n\n```\nnameserver 10.96.0.10\nsearch lab-dns.svc.cluster.local svc.cluster.local cluster.local\noptions ndots:5\n```\n\n`10.96.0.10` là ClusterIP của Service `kube-dns` trong `kube-system`, lấy từ `clusterDNS` trong cấu hình kubelet; `cluster.local` lấy từ `clusterDomain` ([DNS for Services and Pods](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/)).\n\n## Mẹo phòng thi\n\nThử tên từ một Pod tạm: `kubectl run t --image=busybox:1.37 --rm -it --restart=Never -- nslookup web-service.apps.svc.cluster.local`. Với busybox, dùng tên đầy đủ (bài 9.3).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[DNS for Services and Pods](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/)** (15 phút).\n\n"
+  },
+  "09-17-coredns-in-kubernetes": {
+   "id": "09-17-coredns-in-kubernetes",
+   "kind": "lesson",
+   "num": "09-17",
+   "title": "9.17 · CoreDNS in Kubernetes",
+   "src": "lessons/09-17-coredns-in-kubernetes.md",
+   "html": "lessons/09-17-coredns-in-kubernetes.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Service DNS của cluster tên gì?",
+      "options": [
+       "coredns",
+       "kube-dns",
+       "cluster-dns",
+       "dns-default"
+      ],
+      "answer": 1,
+      "why": "Deployment tên coredns, Service vẫn giữ tên kube-dns để tương thích."
+     },
+     {
+      "q": "Tên ngoài cluster (vd google.com) được CoreDNS xử lý thế nào?",
+      "options": [
+       "Trả NXDOMAIN",
+       "forward ra resolv.conf của node",
+       "Hỏi API server",
+       "Trả IP của node"
+      ],
+      "answer": 1,
+      "why": "forward . /etc/resolv.conf chuyển mọi tên không thuộc cluster.local."
+     }
+    ]
+   },
+   "md": "# CoreDNS của cluster\n\nCoreDNS chạy dạng Deployment `coredns` trong `kube-system`, đứng sau Service tên `kube-dns`. Corefile nằm trong ConfigMap `coredns`. Plugin `kubernetes` trả lời tên của Service và Pod; tên khác chuyển ra DNS của node.\n\n**Từ đã biết:** Corefile ([9.4](09-04-coredns-prerequisite.md)), tên DNS ([9.16](09-16-dns-in-kubernetes.md)). **Từ mới:** ConfigMap `coredns`, plugin `kubernetes`, `reload`. **Domain:** Services & Networking. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** đọc Corefile của cluster và sửa nó mà không làm hỏng CoreDNS.\n\n**Đã chạy thử** trên cluster kind v1.37: Corefile dưới đây là bản thật.\n\n## 1. Corefile của cluster\n\n```\n.:53 {\n    errors\n    health { lameduck 5s }\n    ready\n    kubernetes cluster.local in-addr.arpa ip6.arpa {\n       pods insecure\n       fallthrough in-addr.arpa ip6.arpa\n       ttl 30\n    }\n    prometheus :9153\n    forward . /etc/resolv.conf { max_concurrent 1000 }\n    cache 30 { ... }\n    loop\n    reload\n    loadbalance\n}\n```\n\n`kubernetes cluster.local` trả lời mọi tên dưới `cluster.local`; `pods insecure` cho bản ghi Pod theo IP; `forward . /etc/resolv.conf` chuyển mọi tên khác ra DNS của node; `reload` tự nạp lại Corefile khi ConfigMap đổi ([Customizing DNS](https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/)).\n\n## 2. Sửa an toàn\n\n```\nkubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' > Corefile\n# sửa file Corefile, vd thêm một miền:\n#   lab.local:53 { forward . 10.10.10.10 }\nkubectl -n kube-system create cm coredns --from-file=Corefile --dry-run=client -o yaml | kubectl apply -f -\nkubectl -n kube-system rollout restart deploy coredns\n```\n\nSau khi sửa, đọc lại Corefile và xem log CoreDNS (`kubectl -n kube-system logs -l k8s-app=kube-dns`). Corefile sai cú pháp làm Pod CoreDNS mới không lên, và cả cluster mất DNS khi Pod cũ bị thay hết.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Customizing DNS Service](https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/)** (15 phút).\n\n"
+  },
+  "09-18-lab-coredns-in-kubernetes": {
+   "id": "09-18-lab-coredns-in-kubernetes",
+   "kind": "lab",
+   "num": "09-18",
+   "title": "9.18 · Lab: CoreDNS in Kubernetes",
+   "src": "lessons/09-18-lab-coredns-in-kubernetes.md",
+   "html": "lessons/09-18-lab-coredns-in-kubernetes.html",
+   "quizzes": {},
+   "md": "# Lab: CoreDNS\n\nTìm Service DNS, ConfigMap và miền gốc của cluster; sửa một ứng dụng đang gọi database bằng tên sai namespace; lưu kết quả tra DNS ra file.\n\n**Từ đã biết:** tên DNS, CoreDNS ([9.16](09-16-dns-in-kubernetes.md), [9.17](09-17-coredns-in-kubernetes.md)). **Domain:** Services & Networking. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6. Khi chạy thử, `nslookup mysql.lab-payroll` trong busybox trả `NXDOMAIN`; dùng tên đầy đủ.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/09-18.sh chuan-bi\nkubectl config set-context --current --namespace=lab-dns\n```\n\nCâu 1–4: ghi vào `~/cka/lab/09-18.txt`.\n\n## Đề\n\n1. ClusterIP của Service DNS của cluster là gì?\n2. Corefile nằm trong ConfigMap nào?\n3. Miền gốc (cluster domain) là gì?\n4. Pod `test` (namespace `lab-dns`) gọi Service `mysql` của namespace `lab-payroll` bằng tên gì?\n5. Deployment `webapp` in `khong ket noi duoc mysql`. Sửa biến `DB_Host` để nó kết nối được.\n6. Từ Pod `test`, tra DNS của Service `mysql` ở `lab-payroll` và lưu kết quả vào `~/cka/lab/09-18-nslookup.txt`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/09-18.sh kiem-tra\nbash scripts/lab/09-18.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl -n kube-system get svc kube-dns          # 1: 10.96.0.10\nkubectl -n kube-system get cm                    # 2: coredns\nkubectl exec test -- cat /etc/resolv.conf        # 3: cluster.local (cuối dòng search)\n# 4: mysql.lab-payroll (hoặc mysql.lab-payroll.svc.cluster.local)\nkubectl logs -l app=webapp --tail=1              # khong ket noi duoc mysql\nkubectl set env deploy/webapp DB_Host=mysql.lab-payroll      # 5\nkubectl exec test -- nslookup mysql.lab-payroll.svc.cluster.local > ~/cka/lab/09-18-nslookup.txt   # 6\n```\n\n</details>\n\n"
+  },
+  "09-19-ingress": {
+   "id": "09-19-ingress",
+   "kind": "lesson",
+   "num": "09-19",
+   "title": "9.19 · Ingress",
+   "src": "lessons/09-19-ingress.md",
+   "html": "lessons/09-19-ingress.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Tạo Ingress mà cluster không có Ingress controller. Kết quả?",
+      "options": [
+       "API từ chối",
+       "Ingress tạo được nhưng không chuyển gì",
+       "Service tự thành LoadBalancer",
+       "kube-proxy làm thay"
+      ],
+      "answer": 1,
+      "why": "Ingress chỉ là luật; controller mới thực thi."
+     },
+     {
+      "q": "--rule=\"/pay*=pay-service:8282\" tạo pathType gì?",
+      "options": [
+       "Exact",
+       "Prefix",
+       "ImplementationSpecific",
+       "Regex"
+      ],
+      "answer": 1,
+      "why": "Dấu * cuối path trong kubectl create ingress nghĩa là Prefix."
+     }
+    ]
+   },
+   "md": "# Ingress\n\nIngress đưa lưu lượng HTTP từ ngoài vào nhiều Service qua một địa chỉ, theo host và path. Object Ingress chỉ là luật; một Ingress controller đọc luật và làm việc chuyển tiếp. Không có controller thì Ingress không có tác dụng.\n\n**Từ đã biết:** Service, LoadBalancer ([2.20](02-20-services.md), [2.22](02-22-services-loadbalancer.md)). **Từ mới:** Ingress, Ingress controller, IngressClass, `rules`, `host`, `path`, `pathType` (Prefix, Exact), default backend. **Domain:** Services & Networking. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** tạo Ingress theo path bằng một lệnh và đọc đúng nó định tuyến đi đâu.\n\n## 1. Luật\n\n```\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: ingress-wear-watch\nspec:\n  ingressClassName: cloud-provider-kind     # bỏ trống: dùng IngressClass mặc định\n  rules:\n  - host: shop.lab.local                    # bỏ trống: mọi host\n    http:\n      paths:\n      - path: /wear\n        pathType: Prefix\n        backend:\n          service: {name: wear-service, port: {number: 8080}}\n```\n\n```\nkubectl create ingress ingress-wear-watch --rule=\"/wear*=wear-service:8080\" --rule=\"/watch*=video-service:8080\"\nkubectl create ingress shop --rule=\"shop.lab.local/=shop:80\"\n```\n\nDấu `*` trong `--rule` cho `pathType: Prefix`, không có thì `Exact` ([kubectl create ingress](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/)). Ingress phải cùng namespace với Service nó trỏ tới.\n\n## 2. Controller\n\nTrên cluster `cka`, cloud-provider-kind là controller (IngressClass `cloud-provider-kind`, mặc định); mỗi Ingress có một địa chỉ ở cột ADDRESS. Ingress NGINX, controller phổ biến nhất trong tài liệu cũ, đã nghỉ hưu ngày 2026-03-24 ([v1.36 release](https://kubernetes.io/blog/2026/04/22/kubernetes-v1-36-release/)); hướng mới là Gateway API (bài 9.22).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/)** (20 phút).\n\n"
+  },
+  "09-20-ingress-annotations-and-rewrite-target": {
+   "id": "09-20-ingress-annotations-and-rewrite-target",
+   "kind": "lesson",
+   "num": "09-20",
+   "title": "9.20 · Ingress: Annotations & rewrite-target",
+   "src": "lessons/09-20-ingress-annotations-and-rewrite-target.md",
+   "html": "lessons/09-20-ingress-annotations-and-rewrite-target.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Annotation nginx.ingress.kubernetes.io/rewrite-target có tác dụng với controller nào?",
+      "options": [
+       "Mọi controller",
+       "Chỉ Ingress NGINX",
+       "Chỉ cloud-provider-kind",
+       "kube-proxy"
+      ],
+      "answer": 1,
+      "why": "Annotation có tiền tố riêng của controller; controller khác bỏ qua nó."
+     }
+    ]
+   },
+   "md": "# Annotation và rewrite-target\n\nĐặc tả Ingress chỉ có host, path, backend. Mọi thứ khác (đổi path trước khi chuyển, chuyển hướng HTTPS, giới hạn tốc độ) là annotation riêng của từng controller. `nginx.ingress.kubernetes.io/rewrite-target` là annotation của Ingress NGINX, controller khác không hiểu nó.\n\n**Từ đã biết:** Ingress ([9.19](09-19-ingress.md)). **Từ mới:** annotation của controller, rewrite. **Domain:** Services & Networking. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** giải thích vì sao một ứng dụng trả 404 qua Ingress mà gọi thẳng thì chạy.\n\n## 1. Vấn đề\n\nIngress có path `/pay` trỏ tới `pay-service`. Request `/pay` tới ứng dụng vẫn mang path `/pay`. Ứng dụng chỉ phục vụ `/` thì trả 404.\n\n## 2. Hai cách\n\n- Bảo controller đổi path: với Ingress NGINX, `nginx.ingress.kubernetes.io/rewrite-target: /`. Thêm lúc tạo bằng cờ `--annotation nginx.ingress.kubernetes.io/rewrite-target=/` của `kubectl create ingress`, hoặc thêm sau bằng `kubectl annotate ingress pay nginx.ingress.kubernetes.io/rewrite-target=/`.\n- Cho ứng dụng phục vụ đúng path, hoặc dùng Gateway API với bộ lọc `URLRewrite` chuẩn (bài 9.23).\n\nDocs Kubernetes ghi rõ annotation là riêng của controller ([The Ingress resource](https://kubernetes.io/docs/concepts/services-networking/ingress/#the-ingress-resource)). Lab 9.21 trên kind dùng ứng dụng phục vụ đúng path, vì controller của cloud-provider-kind không đọc annotation của NGINX.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Ingress: The Ingress resource](https://kubernetes.io/docs/concepts/services-networking/ingress/#the-ingress-resource)** (5 phút).\n\n"
+  },
+  "09-21-lab-ingress-networking": {
+   "id": "09-21-lab-ingress-networking",
+   "kind": "lab",
+   "num": "09-21",
+   "title": "9.21 · Lab: Ingress Networking",
+   "src": "lessons/09-21-lab-ingress-networking.md",
+   "html": "lessons/09-21-lab-ingress-networking.html",
+   "quizzes": {},
+   "md": "# Lab: Ingress\n\nMột Ingress đang định tuyến `/wear` và `/watch`. Bạn đọc nó, đổi một path, thêm một path, rồi tạo Ingress mới ở namespace khác. Mỗi bước kiểm bằng curl tới địa chỉ thật của Ingress.\n\n**Từ đã biết:** Ingress ([9.19](09-19-ingress.md)). **Cần có:** cloud-provider-kind đang chạy (bài 1.1 bước 6). **Domain:** Services & Networking. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind + cloud-provider-kind.\n\n**Đã chạy thử** trên cluster kind v1.37 với cloud-provider-kind v0.12.0: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5; mỗi Ingress có địa chỉ riêng trong mạng Docker `kind`.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/09-21.sh chuan-bi\nkubectl config set-context --current --namespace=lab-ing\nkubectl get ingress        # cột ADDRESS; thử: curl http://<ADDRESS>/wear/\n```\n\nCâu 1–2: ghi vào `~/cka/lab/09-21.txt`.\n\n## Đề\n\n1. IngressClass mặc định của cluster tên gì?\n2. Path `/wear` dẫn tới Service nào?\n3. Đổi path `/watch` thành `/stream` (vẫn tới `video-service:8080`).\n4. Thêm path `/eat` tới `food-service:8080` vào cùng Ingress.\n5. Tạo Ingress `ingress-pay` trong namespace `lab-critical`: path `/pay` tới `pay-service:8282`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/09-21.sh kiem-tra\nbash scripts/lab/09-21.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get ingressclass                     # 1: cloud-provider-kind (default)\nkubectl describe ingress ingress-wear-watch  # 2: wear-service:8080\nkubectl edit ingress ingress-wear-watch      # 3: path: /watch → /stream\n                                             # 4: thêm phần tử vào paths:\n#   - path: /eat\n#     pathType: Prefix\n#     backend: {service: {name: food-service, port: {number: 8080}}}\nkubectl -n lab-critical create ingress ingress-pay --rule=\"/pay*=pay-service:8282\"   # 5\ncurl -s http://$(kubectl -n lab-critical get ingress ingress-pay -o jsonpath='{.status.loadBalancer.ingress[0].ip}')/pay/   # PAY\n```\n\nCâu 5: Ingress phải ở cùng namespace với `pay-service`; tạo ở `lab-ing` thì backend không tìm thấy.\n\n</details>\n\n"
+  },
+  "09-22-introduction-to-gateway-api": {
+   "id": "09-22-introduction-to-gateway-api",
+   "kind": "lesson",
+   "num": "09-22",
+   "title": "9.22 · Introduction to Gateway API",
+   "src": "lessons/09-22-introduction-to-gateway-api.md",
+   "html": "lessons/09-22-introduction-to-gateway-api.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "HTTPRoute gắn vào Gateway bằng trường nào?",
+      "options": [
+       "backendRefs",
+       "parentRefs",
+       "gatewayClassName",
+       "listeners"
+      ],
+      "answer": 1,
+      "why": "parentRefs chỉ Gateway cha; backendRefs chỉ Service đích."
+     }
+    ]
+   },
+   "md": "# Gateway API\n\nGateway API là bộ API mới thay Ingress, chia vai rõ: GatewayClass (loại hạ tầng, do nhà cung cấp), Gateway (một điểm vào với các listener, do người vận hành cluster), và Route (luật định tuyến, do đội ứng dụng). Mọi tính năng hay dùng (header, rewrite, chia tải theo trọng số) nằm trong đặc tả, không cần annotation.\n\n**Từ đã biết:** Ingress, annotation ([9.19](09-19-ingress.md), [9.20](09-20-ingress-annotations-and-rewrite-target.md)). **Từ mới:** GatewayClass, Gateway, listener, HTTPRoute, `parentRefs`, `backendRefs`. **Domain:** Services & Networking. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** vẽ được quan hệ GatewayClass → Gateway → HTTPRoute → Service.\n\n## 1. Ba tầng\n\n| Object | Scope | Ai tạo | Khai gì |\n|---|---|---|---|\n| GatewayClass | Cluster | Nhà cung cấp, controller | `controllerName` |\n| Gateway | Namespace | Người vận hành | Listener: giao thức, cổng, host, TLS; Route nào được gắn |\n| HTTPRoute (và GRPCRoute, TLSRoute...) | Namespace | Đội ứng dụng | Match (path, header), filter, `backendRefs` |\n\nRoute gắn vào Gateway bằng `parentRefs`; Gateway cho phép Route từ namespace nào bằng `allowedRoutes` (mặc định cùng namespace) ([API Overview](https://gateway-api.sigs.k8s.io/concepts/api-overview/)).\n\n## 2. Trạng thái để kiểm\n\n- GatewayClass `ACCEPTED True`: controller nhận class.\n- Gateway condition `Programmed True` và có `status.addresses`.\n- HTTPRoute `status.parents[].conditions`: `Accepted True`, `ResolvedRefs True`.\n\nGateway API là CRD, phải cài riêng. Trên cluster `cka`, cloud-provider-kind tự cài CRD và tạo GatewayClass `cloud-provider-kind`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Gateway API: API Overview](https://gateway-api.sigs.k8s.io/concepts/api-overview/)** (15 phút).\n\n"
+  },
+  "09-23-practical-guide-to-gateway-api": {
+   "id": "09-23-practical-guide-to-gateway-api",
+   "kind": "lesson",
+   "num": "09-23",
+   "title": "9.23 · Practical Guide to Gateway API",
+   "src": "lessons/09-23-practical-guide-to-gateway-api.md",
+   "html": "lessons/09-23-practical-guide-to-gateway-api.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Muốn 10% lưu lượng sang bản mới. Dùng trường nào?",
+      "options": [
+       "hostnames",
+       "weight trong backendRefs",
+       "parentRefs",
+       "listeners.port"
+      ],
+      "answer": 1,
+      "why": "Trọng số của từng backendRef quyết định tỉ lệ chia tải."
+     }
+    ]
+   },
+   "md": "# Viết Gateway và HTTPRoute\n\nMột Gateway nghe HTTP cổng 80. Các HTTPRoute gắn vào nó định tuyến theo host, path, header, chia tải theo trọng số, và đổi path bằng bộ lọc chuẩn. Mọi thứ đều là trường của API, kiểm được bằng `kubectl describe`.\n\n**Từ đã biết:** Gateway API ([9.22](09-22-introduction-to-gateway-api.md)). **Từ mới:** `hostnames`, `matches`, `weight`, filter `URLRewrite`, `RequestRedirect`. **Domain:** Services & Networking. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** ba mẫu HTTPRoute: theo host, theo path, chia tải.\n\n## 1. Gateway\n\n```\napiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\nmetadata: {name: lab-gw}\nspec:\n  gatewayClassName: cloud-provider-kind\n  listeners:\n  - name: http\n    protocol: HTTP\n    port: 80\n```\n\n## 2. Ba mẫu HTTPRoute\n\n```\n# theo host\nspec:\n  parentRefs: [{name: lab-gw}]\n  hostnames: [\"web.lab.local\"]\n  rules:\n  - backendRefs: [{name: web-service, port: 80}]\n\n# theo path, kèm đổi path trước khi chuyển\n  rules:\n  - matches: [{path: {type: PathPrefix, value: /pay}}]\n    filters:\n    - type: URLRewrite\n      urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /}}\n    backendRefs: [{name: pay-service, port: 8282}]\n\n# chia tải 80/20\n  rules:\n  - matches: [{path: {type: PathPrefix, value: /canary}}]\n    backendRefs:\n    - {name: web-v1-service, port: 80, weight: 80}\n    - {name: web-v2-service, port: 80, weight: 20}\n```\n\nNguồn: [HTTP routing](https://gateway-api.sigs.k8s.io/guides/http-routing/), [Traffic splitting](https://gateway-api.sigs.k8s.io/guides/traffic-splitting/), [HTTP redirects and rewrites](https://gateway-api.sigs.k8s.io/guides/http-redirect-rewrite/).\n\n## Mẹo phòng thi\n\nThử route theo host khi chưa có DNS: `curl -H 'Host: web.lab.local' http://<địa chỉ Gateway>/`. Route không chạy: `kubectl describe httproute`, đọc condition `Accepted` và `ResolvedRefs`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Gateway API: HTTP routing](https://gateway-api.sigs.k8s.io/guides/http-routing/)** (15 phút), [Traffic splitting](https://gateway-api.sigs.k8s.io/guides/traffic-splitting/).\n\n"
+  },
+  "09-24-lab-gateway-api": {
+   "id": "09-24-lab-gateway-api",
+   "kind": "lab",
+   "num": "09-24",
+   "title": "9.24 · Lab: Gateway API",
+   "src": "lessons/09-24-lab-gateway-api.md",
+   "html": "lessons/09-24-lab-gateway-api.html",
+   "quizzes": {},
+   "md": "# Lab: Gateway API\n\nĐọc GatewayClass có sẵn, tạo một Gateway, một HTTPRoute theo host, và một HTTPRoute chia tải 80/20.\n\n**Từ đã biết:** Gateway API ([9.22](09-22-introduction-to-gateway-api.md), [9.23](09-23-practical-guide-to-gateway-api.md)). **Cần có:** cloud-provider-kind đang chạy. **Domain:** Services & Networking. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind + cloud-provider-kind.\n\n**Đã chạy thử** trên cluster kind v1.37 với cloud-provider-kind v0.12.0: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5; `curl -H 'Host: web.lab.local'` tới địa chỉ Gateway trả trang nginx.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/09-24.sh chuan-bi\nkubectl config set-context --current --namespace=lab-gw\n```\n\nCâu 1–2: ghi vào `~/cka/lab/09-24.txt`.\n\n## Đề\n\n1. Cluster có GatewayClass nào?\n2. Controller của nó là gì?\n3. Tạo Gateway `lab-gw` dùng class đó, listener HTTP cổng 80.\n4. Tạo HTTPRoute `web-route` gắn vào `lab-gw`: host `web.lab.local` tới `web-service:80`.\n5. Tạo HTTPRoute `canary-route`: path `/canary` chia 80% tới `web-v1-service:80`, 20% tới `web-v2-service:80`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/09-24.sh kiem-tra\nbash scripts/lab/09-24.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get gatewayclass                 # 1: cloud-provider-kind   2: kind.sigs.k8s.io/gateway-controller\n# 3, 4, 5: YAML ở bài 9.23 (Gateway, mẫu theo host, mẫu chia tải)\nkubectl get gateway lab-gw               # PROGRAMMED True, ADDRESS\nGW=$(kubectl get gateway lab-gw -o jsonpath='{.status.addresses[0].value}')\ncurl -s -H 'Host: web.lab.local' http://$GW/ | grep title\nkubectl describe httproute canary-route | grep -A3 Conditions\n```\n\n</details>\n\n"
   },
   "0036-thiet-ke-cluster-va-ha": {
    "id": "0036-thiet-ke-cluster-va-ha",
@@ -5591,30 +5539,54 @@ window.COURSE = {
   "lessons/08-10-storage-class.html": "08-10-storage-class",
   "lessons/08-11-lab-storage-class.md": "08-11-lab-storage-class",
   "lessons/08-11-lab-storage-class.html": "08-11-lab-storage-class",
-  "lessons/0030-nen-mang-linux.md": "0030-nen-mang-linux",
-  "lessons/0030-nen-mang-linux.html": "0030-nen-mang-linux",
-  "lessons/0030b-nen-mang-linux-thuc-hanh.md": "0030b-nen-mang-linux-thuc-hanh",
-  "lessons/0030b-nen-mang-linux-thuc-hanh.html": "0030b-nen-mang-linux-thuc-hanh",
-  "lessons/0031-cni-va-mang-pod.md": "0031-cni-va-mang-pod",
-  "lessons/0031-cni-va-mang-pod.html": "0031-cni-va-mang-pod",
-  "lessons/0031b-cni-va-mang-pod-thuc-hanh.md": "0031b-cni-va-mang-pod-thuc-hanh",
-  "lessons/0031b-cni-va-mang-pod-thuc-hanh.html": "0031b-cni-va-mang-pod-thuc-hanh",
-  "lessons/0032-service-networking-kube-proxy.md": "0032-service-networking-kube-proxy",
-  "lessons/0032-service-networking-kube-proxy.html": "0032-service-networking-kube-proxy",
-  "lessons/0032b-service-networking-kube-proxy-thuc-hanh.md": "0032b-service-networking-kube-proxy-thuc-hanh",
-  "lessons/0032b-service-networking-kube-proxy-thuc-hanh.html": "0032b-service-networking-kube-proxy-thuc-hanh",
-  "lessons/0033-coredns.md": "0033-coredns",
-  "lessons/0033-coredns.html": "0033-coredns",
-  "lessons/0033b-coredns-thuc-hanh.md": "0033b-coredns-thuc-hanh",
-  "lessons/0033b-coredns-thuc-hanh.html": "0033b-coredns-thuc-hanh",
-  "lessons/0034-ingress.md": "0034-ingress",
-  "lessons/0034-ingress.html": "0034-ingress",
-  "lessons/0034b-ingress-thuc-hanh.md": "0034b-ingress-thuc-hanh",
-  "lessons/0034b-ingress-thuc-hanh.html": "0034b-ingress-thuc-hanh",
-  "lessons/0035-gateway-api.md": "0035-gateway-api",
-  "lessons/0035-gateway-api.html": "0035-gateway-api",
-  "lessons/0035b-gateway-api-thuc-hanh.md": "0035b-gateway-api-thuc-hanh",
-  "lessons/0035b-gateway-api-thuc-hanh.html": "0035b-gateway-api-thuc-hanh",
+  "lessons/09-01-networking-introduction.md": "09-01-networking-introduction",
+  "lessons/09-01-networking-introduction.html": "09-01-networking-introduction",
+  "lessons/09-02-switching-routing-gateways.md": "09-02-switching-routing-gateways",
+  "lessons/09-02-switching-routing-gateways.html": "09-02-switching-routing-gateways",
+  "lessons/09-03-dns.md": "09-03-dns",
+  "lessons/09-03-dns.html": "09-03-dns",
+  "lessons/09-04-coredns-prerequisite.md": "09-04-coredns-prerequisite",
+  "lessons/09-04-coredns-prerequisite.html": "09-04-coredns-prerequisite",
+  "lessons/09-05-network-namespaces.md": "09-05-network-namespaces",
+  "lessons/09-05-network-namespaces.html": "09-05-network-namespaces",
+  "lessons/09-06-docker-networking.md": "09-06-docker-networking",
+  "lessons/09-06-docker-networking.html": "09-06-docker-networking",
+  "lessons/09-07-cni.md": "09-07-cni",
+  "lessons/09-07-cni.html": "09-07-cni",
+  "lessons/09-08-cluster-networking.md": "09-08-cluster-networking",
+  "lessons/09-08-cluster-networking.html": "09-08-cluster-networking",
+  "lessons/09-09-lab-explore-environment.md": "09-09-lab-explore-environment",
+  "lessons/09-09-lab-explore-environment.html": "09-09-lab-explore-environment",
+  "lessons/09-10-pod-networking.md": "09-10-pod-networking",
+  "lessons/09-10-pod-networking.html": "09-10-pod-networking",
+  "lessons/09-11-cni-in-kubernetes.md": "09-11-cni-in-kubernetes",
+  "lessons/09-11-cni-in-kubernetes.html": "09-11-cni-in-kubernetes",
+  "lessons/09-12-lab-cni.md": "09-12-lab-cni",
+  "lessons/09-12-lab-cni.html": "09-12-lab-cni",
+  "lessons/09-13-ipam.md": "09-13-ipam",
+  "lessons/09-13-ipam.html": "09-13-ipam",
+  "lessons/09-14-service-networking.md": "09-14-service-networking",
+  "lessons/09-14-service-networking.html": "09-14-service-networking",
+  "lessons/09-15-lab-service-networking.md": "09-15-lab-service-networking",
+  "lessons/09-15-lab-service-networking.html": "09-15-lab-service-networking",
+  "lessons/09-16-dns-in-kubernetes.md": "09-16-dns-in-kubernetes",
+  "lessons/09-16-dns-in-kubernetes.html": "09-16-dns-in-kubernetes",
+  "lessons/09-17-coredns-in-kubernetes.md": "09-17-coredns-in-kubernetes",
+  "lessons/09-17-coredns-in-kubernetes.html": "09-17-coredns-in-kubernetes",
+  "lessons/09-18-lab-coredns-in-kubernetes.md": "09-18-lab-coredns-in-kubernetes",
+  "lessons/09-18-lab-coredns-in-kubernetes.html": "09-18-lab-coredns-in-kubernetes",
+  "lessons/09-19-ingress.md": "09-19-ingress",
+  "lessons/09-19-ingress.html": "09-19-ingress",
+  "lessons/09-20-ingress-annotations-and-rewrite-target.md": "09-20-ingress-annotations-and-rewrite-target",
+  "lessons/09-20-ingress-annotations-and-rewrite-target.html": "09-20-ingress-annotations-and-rewrite-target",
+  "lessons/09-21-lab-ingress-networking.md": "09-21-lab-ingress-networking",
+  "lessons/09-21-lab-ingress-networking.html": "09-21-lab-ingress-networking",
+  "lessons/09-22-introduction-to-gateway-api.md": "09-22-introduction-to-gateway-api",
+  "lessons/09-22-introduction-to-gateway-api.html": "09-22-introduction-to-gateway-api",
+  "lessons/09-23-practical-guide-to-gateway-api.md": "09-23-practical-guide-to-gateway-api",
+  "lessons/09-23-practical-guide-to-gateway-api.html": "09-23-practical-guide-to-gateway-api",
+  "lessons/09-24-lab-gateway-api.md": "09-24-lab-gateway-api",
+  "lessons/09-24-lab-gateway-api.html": "09-24-lab-gateway-api",
   "lessons/0036-thiet-ke-cluster-va-ha.md": "0036-thiet-ke-cluster-va-ha",
   "lessons/0036-thiet-ke-cluster-va-ha.html": "0036-thiet-ke-cluster-va-ha",
   "lessons/0036b-thiet-ke-cluster-va-ha-thuc-hanh.md": "0036b-thiet-ke-cluster-va-ha-thuc-hanh",
