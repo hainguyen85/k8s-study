@@ -386,12 +386,17 @@ window.COURSE = {
   {
    "title": "6 · Cluster Maintenance",
    "items": [
-    "0018-bao-tri-node",
-    "0018b-bao-tri-node-thuc-hanh",
-    "0019-nang-cap-cluster-kubeadm",
-    "0019b-nang-cap-cluster-kubeadm-thuc-hanh",
-    "0020-sao-luu-khoi-phuc-etcd",
-    "0020b-sao-luu-khoi-phuc-etcd-thuc-hanh"
+    "06-01-section-introduction",
+    "06-02-os-upgrades",
+    "06-03-lab-os-upgrades",
+    "06-04-kubernetes-releases-and-versioning",
+    "06-05-kubernetes-releases-and-support-policy",
+    "06-06-cluster-upgrade-introduction",
+    "06-07-demo-cluster-upgrade",
+    "06-08-lab-cluster-upgrade",
+    "06-09-backup-and-restore-methods",
+    "06-10-working-with-etcdctl-and-etcdutl",
+    "06-11-lab-backup-and-restore-methods"
    ]
   },
   {
@@ -2661,287 +2666,232 @@ window.COURSE = {
    "quizzes": {},
    "md": "# Lab: VPA\n\nCài VPA từ repo chính thức, tạo một VPA chế độ `Off` cho một Deployment ăn memory, và đọc đề xuất của nó.\n\n**Từ đã biết:** VPA ([5.22](05-22-vertical-pod-autoscaler.md)), metrics-server ([4.2](04-02-monitor-cluster-components.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (cần metrics-server, git, openssl).\n\n**Chưa chạy thử**: bước cài VPA (tải repo rồi chạy script) giáo viên không chạy được trên máy bạn. Script chấm chưa kiểm với VPA thật. Nếu một câu bạn làm đúng mà bị chấm 0, báo giáo viên.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/05-23.sh chuan-bi\nkubectl config set-context --current --namespace=lab-vpa\n```\n\n## Đề\n\n1. Cài VPA theo hướng dẫn chính thức ([installation](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/installation.md)): CRD có trong cluster.\n2. Ba thành phần `vpa-recommender`, `vpa-updater`, `vpa-admission-controller` Running trong `kube-system`.\n3. Tạo VPA `myapp-vpa` cho Deployment `myapp`, `updateMode: \"Off\"`.\n4. Đợi vài phút cho tới khi VPA có đề xuất.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/05-23.sh kiem-tra\nbash scripts/lab/05-23.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ngit clone --depth 1 https://github.com/kubernetes/autoscaler.git ~/autoscaler\ncd ~/autoscaler/vertical-pod-autoscaler && ./hack/vpa-up.sh      # 1, 2\nkubectl -n kube-system get pods | grep vpa\ncat <<'EOF' | kubectl apply -f -                                # 3\napiVersion: autoscaling.k8s.io/v1\nkind: VerticalPodAutoscaler\nmetadata:\n  name: myapp-vpa\n  namespace: lab-vpa\nspec:\n  targetRef: {apiVersion: apps/v1, kind: Deployment, name: myapp}\n  updatePolicy: {updateMode: \"Off\"}\nEOF\nkubectl describe vpa myapp-vpa | grep -A12 Recommendation      # 4\n```\n\nCâu 4: Deployment khai request memory 20Mi nhưng mỗi Pod dùng khoảng 60M; đề xuất Target sẽ lớn hơn 20Mi. Gỡ VPA khi xong: `./hack/vpa-down.sh`.\n\n</details>\n\n"
   },
-  "0018-bao-tri-node": {
-   "id": "0018-bao-tri-node",
+  "06-01-section-introduction": {
+   "id": "06-01-section-introduction",
    "kind": "lesson",
-   "num": "0018",
-   "title": "18 · Bảo trì node: cordon, drain, phiên bản",
-   "src": "lessons/0018-bao-tri-node.md",
-   "html": "lessons/0018-bao-tri-node.html",
+   "num": "06-01",
+   "title": "6.1 · Cluster Maintenance: Section Introduction",
+   "src": "lessons/06-01-section-introduction.md",
+   "html": "lessons/06-01-section-introduction.html",
+   "quizzes": {},
+   "md": "# Phần 6: bảo trì cluster\n\nBa việc bảo trì có trong đề: đưa một node ra khỏi cluster để sửa (drain, cordon, uncordon), nâng phiên bản cluster bằng kubeadm, và sao lưu, khôi phục etcd.\n\n**Từ đã biết:** etcd, etcdctl ([2.6](02-06-etcd-in-kubernetes.md), [2.7](02-07-etcd-commands.md)), static Pod ([3.16](03-16-static-pods.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** biết lab nào chạy trên kind, lab nào cần máy ảo.\n\n## Bản đồ phần\n\n| Bài | Nội dung | Lab | Chạy trên |\n|---|---|---|---|\n| 6.2–6.3 | drain, cordon, uncordon, PodDisruptionBudget | 6.3 | kind |\n| 6.4–6.5 | Phiên bản, lịch phát hành, version skew |  |  |\n| 6.6–6.8 | Nâng cấp cluster bằng kubeadm | 6.8 | Máy ảo kubeadm (Phần 11) |\n| 6.9–6.11 | Sao lưu, khôi phục etcd | 6.11 | kind |\n\nkind không hỗ trợ `kubeadm upgrade` bên trong node (\"DO NOT DEPEND ON THE INTERNALS OF THE NODE IMAGES\", [kind: Node Image](https://kind.sigs.k8s.io/docs/design/node-image/)), nên lab nâng cấp chạy trên cluster máy ảo dựng ở Phần 11.\n\n"
+  },
+  "06-02-os-upgrades": {
+   "id": "06-02-os-upgrades",
+   "kind": "lesson",
+   "num": "06-02",
+   "title": "6.2 · OS Upgrades (Drain, Cordon, Uncordon)",
+   "src": "lessons/06-02-os-upgrades.md",
+   "html": "lessons/06-02-os-upgrades.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Sau kubectl cordon node1, các Pod đang chạy trên node1 ra sao?",
+      "q": "Đề: node01 không nhận Pod mới, Pod đang chạy giữ nguyên. Lệnh nào?",
       "options": [
-       "Bị đuổi sang node khác ngay",
-       "Ở lại, chỉ Pod mới không tới được",
-       "Bị restart để nhận taint mới",
-       "Chuyển sang trạng thái Pending"
+       "kubectl drain node01",
+       "kubectl cordon node01",
+       "kubectl taint node01 NoExecute",
+       "kubectl delete node node01"
       ],
       "answer": 1,
-      "why": "cordon chỉ đánh dấu unschedulable. Đuổi Pod là việc của drain."
+      "why": "cordon chỉ chặn Pod mới; drain còn đuổi Pod đang chạy."
      },
      {
-      "q": "kube-apiserver đang là 1.37. kubelet nào KHÔNG được phép?",
+      "q": "drain báo cannot delete Pods that declare no controller. Thêm --force thì Pod đó sao?",
       "options": [
-       "kubelet 1.34",
-       "kubelet 1.36",
-       "kubelet 1.37",
-       "kubelet 1.38"
+       "Chuyển sang node khác",
+       "Mất hẳn",
+       "Chờ node xong rồi quay về",
+       "Chuyển thành static Pod"
       ],
-      "answer": 3,
-      "why": "kubelet không được mới hơn API server; được cũ hơn tối đa 3 minor (1.34–1.37)."
-     },
-     {
-      "q": "drain báo cannot delete Pods with local storage cho một Pod metrics-server. Cờ nào?",
-      "options": [
-       "--ignore-daemonsets",
-       "--force",
-       "--delete-emptydir-data",
-       "--disable-eviction"
-      ],
-      "answer": 2,
-      "why": "\"local storage\" ở đây là emptyDir. Cờ --delete-emptydir-data chấp nhận mất dữ liệu đó."
+      "answer": 1,
+      "why": "Không có controller nên không ai tạo lại Pod đó."
      }
     ]
    },
-   "md": "# Bảo trì node: cordon, drain, phiên bản\n\nMuốn vá OS hay nâng kubelet trên một node, trước hết phải đưa Pod đi chỗ khác một cách có trật tự. `cordon` ngăn Pod mới tới, `drain` đuổi Pod đang có, `uncordon` mở lại. Bài này cũng nói về luật phiên bản, nền cho bài nâng cấp cluster.\n\n**Từ đã biết:** taint ([bài 7](0007-taint-toleration-va-affinity.md)), DaemonSet ([bài 9](0009-daemonset-static-pod-priority.md)), `emptyDir` ([bài 15](0015-multi-container-init-sidecar.md)), ReplicaSet tạo bù Pod. **Từ mới:** cordon, drain, uncordon, eviction, PodDisruptionBudget, version skew. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** drain được một node mà không mắc kẹt ở thông báo lỗi, và biết ba thành phần nào được lệch phiên bản bao nhiêu so với API server.\n\n## 1. Ba lệnh\n\n| Lệnh | Làm gì |\n|---|---|\n| `kubectl cordon node1` | Đánh dấu node không nhận Pod mới (`SchedulingDisabled`, thực chất là taint `node.kubernetes.io/unschedulable:NoSchedule`). Pod đang chạy vẫn ở. |\n| `kubectl drain node1 --ignore-daemonsets` | Cordon, rồi đuổi (evict) từng Pod khỏi node. Pod do controller quản sẽ được tạo lại ở node khác. |\n| `kubectl uncordon node1` | Nhận Pod mới trở lại. Pod đã đi không tự quay về. |\n\nNguồn: [Safely Drain a Node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/).\n\n## 2. Ba thứ chặn drain, ba cờ\n\n| Gặp | Thông báo | Cờ |\n|---|---|---|\n| Pod của DaemonSet | `cannot delete DaemonSet-managed Pods` | `--ignore-daemonsets`: bỏ qua, chúng ở lại (DaemonSet sẽ tạo lại chúng ngay) |\n| Pod dùng `emptyDir` | `cannot delete Pods with local storage` | `--delete-emptydir-data`: chấp nhận mất dữ liệu trong emptyDir |\n| Pod không có controller | `cannot delete Pods that declare no controller` | `--force`: xoá luôn, Pod đó mất hẳn |\n\nBất kỳ Pod nào bị chặn là cả lệnh drain dừng, kể cả khi bạn đã thêm cờ cho loại khác (lab 18b: metrics-server dùng emptyDir nên `--force` một mình không đủ).\n\n## 3. PodDisruptionBudget\n\nDrain đuổi Pod qua Eviction API, và Eviction API tôn trọng **PodDisruptionBudget** (PDB): giới hạn số Pod của một ứng dụng được tự nguyện đưa đi cùng lúc ([Disruptions](https://kubernetes.io/docs/concepts/workloads/pods/disruptions/)).\n\n```\nkubectl create pdb web-pdb --selector=app=web --min-available=3\nkubectl get pdb      # cột ALLOWED DISRUPTIONS\n```\n\nNếu đuổi thêm một Pod sẽ làm số Pod sẵn sàng xuống dưới `minAvailable`, drain đợi và thử lại; đặt `--timeout` để nó không đợi mãi. `ALLOWED DISRUPTIONS 0` là dấu hiệu drain sẽ kẹt.\n\n## 4. Phiên bản và độ lệch cho phép\n\nKubernetes ra khoảng ba bản minor mỗi năm, hỗ trợ ba bản mới nhất, mỗi bản được vá khoảng 14 tháng ([Releases](https://kubernetes.io/releases/)). Phiên bản viết `v1.37.0`: major.minor.patch. Luật lệch ([Version Skew Policy](https://kubernetes.io/releases/version-skew-policy/)), lấy kube-apiserver làm mốc:\n\n| Thành phần | So với kube-apiserver 1.37 |\n|---|---|\n| kube-controller-manager, kube-scheduler | Không mới hơn; cũ hơn tối đa 1 minor (1.36–1.37) |\n| kubelet, kube-proxy | Không mới hơn; cũ hơn tối đa 3 minor (1.34–1.37) |\n| kubectl | Lệch 1 minor hai chiều (1.36–1.38) |\n\nVì thế thứ tự nâng cấp luôn là: control plane trước, rồi tới kubelet trên từng node; và chỉ nâng mỗi lần một minor (bài 19).\n\n## Mẹo phòng thi\n\n- Lệnh drain \"chắc ăn\" cho đề thi: `kubectl drain node1 --ignore-daemonsets --delete-emptydir-data`; chỉ thêm `--force` khi đề cho phép mất Pod không có controller.\n- Đề nói \"node đã sẵn sàng trở lại\": nhớ `uncordon`. Kiểm bằng `kubectl get nodes`: không còn `SchedulingDisabled`.\n- Muốn biết Pod nào đang ở node: `kubectl get pods -A -o wide --field-selector spec.nodeName=node1`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Safely Drain a Node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/)** (10 phút): drain, PDB, và Eviction API.\n\n",
-   "pair": "0018b-bao-tri-node-thuc-hanh"
+   "md": "# Drain, cordon, uncordon\n\nTrước khi khởi động lại hay nâng cấp một node, đuổi Pod đi chỗ khác (drain) và cấm Pod mới vào (cordon). Sửa xong, mở lại (uncordon). Pod đã đi không tự quay về.\n\n**Từ đã biết:** taint ([3.6](03-06-taints-and-tolerations.md)), DaemonSet ([3.14](03-14-daemonsets.md)). **Từ mới:** cordon, drain, uncordon, `SchedulingDisabled`, PodDisruptionBudget, eviction. **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** drain một node đúng cờ trong lần đầu, và biết vì sao drain có thể treo.\n\n**Đã chạy thử** trên cluster kind v1.37 (2026-11-25): các thông báo trong bài là đầu ra thật.\n\n## 1. Ba lệnh\n\n| Lệnh | Làm gì |\n|---|---|\n| `kubectl cordon node01` | Đánh dấu không nhận Pod mới (thêm taint `node.kubernetes.io/unschedulable:NoSchedule`); Pod cũ ở yên |\n| `kubectl drain node01 --ignore-daemonsets` | Cordon, rồi đuổi (evict) mọi Pod khỏi node |\n| `kubectl uncordon node01` | Cho nhận Pod mới lại |\n\nNode bị cordon hiện `Ready,SchedulingDisabled` trong `kubectl get nodes`.\n\n## 2. Drain bị chặn bởi gì\n\n| Loại Pod | Thông báo | Cờ |\n|---|---|---|\n| Pod của DaemonSet | `cannot delete DaemonSet-managed Pods` | `--ignore-daemonsets` |\n| Pod có `emptyDir` | `cannot delete Pods with local storage` | `--delete-emptydir-data` (dữ liệu mất) |\n| Pod không có controller | `cannot delete Pods that declare no controller` | `--force` (Pod mất hẳn, không ai tạo lại) |\n| PodDisruptionBudget | `Cannot evict pod as it would violate the pod's disruption budget`, drain thử lại mãi | Đợi, hoặc sửa PDB; `--timeout` để không đợi mãi |\n\nNguồn: [Safely Drain a Node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/), [Disruptions](https://kubernetes.io/docs/concepts/workloads/pods/disruptions/).\n\n## 3. Sau uncordon\n\nKhi chạy thử, sau uncordon mọi Pod `web-...` vẫn nằm hết ở worker kia: Kubernetes không tự cân bằng lại. Muốn chia lại thì `kubectl rollout restart deploy/web`.\n\n## Mẹo phòng thi\n\nĐề nói \"đánh dấu node không nhận Pod mới\" là cordon; \"đưa node vào bảo trì\" là drain. Pod lẻ (không controller) trên node bị drain sẽ mất: đọc đề xem có được phép không.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Safely Drain a Node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/)** (10 phút).\n\n"
   },
-  "0018b-bao-tri-node-thuc-hanh": {
-   "id": "0018b-bao-tri-node-thuc-hanh",
+  "06-03-lab-os-upgrades": {
+   "id": "06-03-lab-os-upgrades",
    "kind": "lab",
-   "num": "0018b",
-   "title": "18b · Cordon, drain, PDB: thực hành",
-   "src": "lessons/0018b-bao-tri-node-thuc-hanh.md",
-   "html": "lessons/0018b-bao-tri-node-thuc-hanh.html",
+   "num": "06-03",
+   "title": "6.3 · Lab: OS Upgrades",
+   "src": "lessons/06-03-lab-os-upgrades.md",
+   "html": "lessons/06-03-lab-os-upgrades.html",
+   "quizzes": {},
+   "md": "# Lab: bảo trì node\n\nDeployment `blue` 4 bản chia trên hai worker, và một Pod lẻ `hr-app` trên `cka-worker2`. Bạn drain `cka-worker`, mở lại nó, rồi cordon `cka-worker2` mà không làm mất `hr-app`.\n\n**Từ đã biết:** drain, cordon, uncordon ([6.2](06-02-os-upgrades.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (cần nhiều node).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5. `don-dep` uncordon cả hai worker.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/06-03.sh chuan-bi\nkubectl config set-context --current --namespace=lab-os\n```\n\nCâu 1, 3: ghi vào `~/cka/lab/06-03.txt`.\n\n## Đề\n\n1. Bao nhiêu Pod của namespace `lab-os` đang chạy trên `cka-worker`?\n2. Đưa `cka-worker` vào bảo trì: đuổi hết Pod ứng dụng khỏi nó.\n3. Các Pod `blue` giờ nằm trên node nào?\n4. Bảo trì xong, cho `cka-worker` nhận Pod trở lại.\n5. `cka-worker2` sắp bảo trì: cho nó không nhận Pod mới, nhưng không được làm mất Pod `hr-app`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/06-03.sh kiem-tra\nbash scripts/lab/06-03.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get pods -o wide | grep -c ' cka-worker '      # 1: 2\nkubectl drain cka-worker --ignore-daemonsets            # 2\nkubectl get pods -o wide                                # 3: cka-worker2\nkubectl uncordon cka-worker                             # 4\nkubectl cordon cka-worker2                              # 5: không drain (hr-app không có controller)\n```\n\nCâu 3: sau câu 4 các Pod vẫn ở `cka-worker2`; uncordon không kéo Pod về. Câu 5: drain `cka-worker2` sẽ báo `cannot delete Pods that declare no controller` cho `hr-app`, và thêm `--force` là mất nó.\n\n</details>\n\n"
+  },
+  "06-04-kubernetes-releases-and-versioning": {
+   "id": "06-04-kubernetes-releases-and-versioning",
+   "kind": "lesson",
+   "num": "06-04",
+   "title": "6.4 · Kubernetes Releases & Versioning",
+   "src": "lessons/06-04-kubernetes-releases-and-versioning.md",
+   "html": "lessons/06-04-kubernetes-releases-and-versioning.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Bạn chạy drain với --ignore-daemonsets --force, nhưng còn một Pod dùng emptyDir. Kết quả?",
+      "q": "v1.37.3: số nào là minor?",
       "options": [
-       "Đuổi mọi Pod khác, bỏ lại Pod emptyDir",
-       "Lệnh dừng, không Pod nào bị đuổi",
-       "Đuổi cả Pod emptyDir vì đã có --force",
-       "Lệnh treo mãi cho tới khi bị huỷ"
+       "1",
+       "37",
+       "3",
+       "1.37.3"
       ],
       "answer": 1,
-      "why": "drain kiểm mọi Pod trước; còn một loại bị chặn là báo lỗi và dừng. --force không bao gồm emptyDir."
-     },
-     {
-      "q": "Sau uncordon, Pod đã bị đuổi có quay về node đó không?",
-      "options": [
-       "Có, scheduler tự cân bằng lại ngay",
-       "Có, sau 5 phút ổn định",
-       "Chỉ Pod của DaemonSet quay về",
-       "Không, chỉ Pod mới mới có thể tới"
-      ],
-      "answer": 3,
-      "why": "Kubernetes không dời Pod đang chạy để cân bằng. Pod của DaemonSet thì chưa từng rời đi."
-     },
-     {
-      "q": "PDB có ALLOWED DISRUPTIONS 0. Cách nào cho drain chạy mà vẫn giữ PDB?",
-      "options": [
-       "Tăng số bản của Deployment trước khi drain",
-       "Thêm cờ --force vào lệnh drain",
-       "Đổi selector của PDB sang nhãn khác",
-       "Cordon node trước rồi mới drain"
-      ],
-      "answer": 0,
-      "why": "Thêm bản thì số Pod sẵn sàng vượt minAvailable, PDB cho phép đuổi. --force không vượt qua PDB."
+      "why": "major.minor.patch: 1.37.3 có minor 37, patch 3."
      }
     ]
    },
-   "md": "# Cordon, drain, PDB: thực hành\n\nCordon `cka-worker`, thử drain và gặp lần lượt ba lỗi, drain cho xong, rồi xem PDB chặn drain.\n\n**Từ đã biết:** cordon, drain, uncordon, PDB, version skew ([bài 18](0018-bao-tri-node.md)). **Từ mới:** `--field-selector spec.nodeName`. **Domain:** Cluster Architecture. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** đã drain trọn một worker có DaemonSet, Pod dùng emptyDir, Pod không controller, và đã thấy PDB chặn nó.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. Pod nào nằm ở worker nào sẽ khác.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 18: ba cờ của drain là gì, mỗi cờ cho loại Pod nào?\n\n### Bước 1 · Chuẩn bị\n\n```\nmkdir -p ~/cka/m6 && cd ~/cka/m6\nkubectl create deployment web --image=nginx:1.27 --replicas=4\nkubectl rollout status deploy/web\nkubectl run le --image=nginx:1.27 --overrides='{\"spec\":{\"nodeName\":\"cka-worker\"}}'\nsleep 4; kubectl get pods -o wide\n```\n\nMong đợi: 4 Pod `web-...` chia trên hai worker, Pod `le` (không controller) trên `cka-worker`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Cordon\n\n```\nkubectl cordon cka-worker\nkubectl get nodes\nkubectl get node cka-worker -o jsonpath='{.spec.taints}{\"\\n\"}'\nkubectl scale deploy web --replicas=6\nsleep 5; kubectl get pods -o wide\n```\n\nMong đợi: `cka-worker Ready,SchedulingDisabled`. Taint: `[{\"effect\":\"NoSchedule\",\"key\":\"node.kubernetes.io/unschedulable\",...}]`. Hai Pod mới đều lên `cka-worker2`; Pod cũ trên `cka-worker` vẫn ở yên.\n\nTôi đã xong bước 2\n\n### Bước 3 · Ba lần drain thất bại\n\n```\nkubectl drain cka-worker\nkubectl drain cka-worker --ignore-daemonsets\nkubectl drain cka-worker --ignore-daemonsets --force\n```\n\nMong đợi: lần 1 liệt kê ba loại Pod chặn: `cannot delete DaemonSet-managed Pods (use --ignore-daemonsets to ignore): kube-system/kindnet-..., kube-system/kube-proxy-...`; `cannot delete Pods with local storage (use --delete-emptydir-data to override): kube-system/metrics-server-...` (nếu metrics-server nằm trên worker này); `cannot delete Pods that declare no controller (use --force to override): default/le`. Lần 2 còn hai loại sau. Lần 3 vẫn `error: unable to drain node \"cka-worker\" ... cannot delete Pods with local storage`: một loại còn chặn là cả lệnh dừng. Nếu metrics-server ở worker kia thì lần 3 thành công luôn.\n\nTôi đã xong bước 3\n\n### Bước 4 · Drain trọn vẹn\n\n```\nkubectl drain cka-worker --ignore-daemonsets --delete-emptydir-data --force\nkubectl get pods -o wide\nkubectl get pods -A -o wide --field-selector spec.nodeName=cka-worker\n```\n\nMong đợi: các dòng `evicting pod ...`, `pod/... evicted`, cuối cùng `node/cka-worker drained`. Mọi Pod `web-...` giờ ở `cka-worker2`; Pod `le` mất hẳn (không ai tạo lại). Trên `cka-worker` chỉ còn `kindnet-...` và `kube-proxy-...` (DaemonSet). metrics-server được tạo lại ở worker kia.\n\nTôi đã xong bước 4\n\n### Bước 5 · Uncordon: Pod không tự quay về\n\n```\nkubectl uncordon cka-worker\nkubectl get nodes\nkubectl get pods -o wide\n```\n\nMong đợi: `node/cka-worker uncordoned`, hết `SchedulingDisabled`. Pod `web-...` vẫn nằm hết ở `cka-worker2`: Kubernetes không tự cân bằng lại. Muốn chia lại thì `kubectl rollout restart deploy/web`.\n\nTôi đã xong bước 5\n\n### Bước 6 · PDB chặn drain\n\n```\nkubectl scale deploy web --replicas=4\nkubectl rollout restart deploy/web; kubectl rollout status deploy/web\nkubectl create pdb web-pdb --selector=app=web --min-available=4\nkubectl get pdb\nkubectl drain cka-worker --ignore-daemonsets --delete-emptydir-data --force --timeout=30s\nkubectl get pods -o wide\nkubectl delete pdb web-pdb\nkubectl drain cka-worker --ignore-daemonsets --delete-emptydir-data --force\nkubectl uncordon cka-worker\nkubectl delete deploy web\n```\n\nMong đợi: PDB `MIN AVAILABLE 4`, `ALLOWED DISRUPTIONS 0`. Drain thử đuổi các Pod `web` trên worker, bị từ chối liên tục (\"Cannot evict pod as it would violate the pod's disruption budget\"), rồi sau 30 giây: `error when evicting pods/\"web-...\" -n \"default\": global timeout reached: 30s`. Các Pod vẫn chạy chỗ cũ. Xoá PDB thì drain xong: `node/cka-worker drained`.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nDrain kẹt mà không báo lỗi gì rõ: `kubectl get pdb -A`. Đề thường không cho xoá PDB; cách đúng là tăng số bản của app (để ALLOWED DISRUPTIONS > 0) rồi drain.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Specifying a Disruption Budget for your Application](https://kubernetes.io/docs/tasks/run-application/configure-pdb/)** (15 phút): `minAvailable` và `maxUnavailable`, chọn giá trị nào.\n\n",
-   "pair": "0018-bao-tri-node"
+   "md": "# Phiên bản Kubernetes\n\nKubernetes đánh số `v1.37.3`: major 1, minor 37, patch 3. Khoảng ba bản minor mỗi năm, mỗi bản được vá trong khoảng 14 tháng. Các thành phần control plane cùng một bản; etcd và CoreDNS có số phiên bản riêng.\n\n**Từ đã biết:** bản v1.37 của đề ([1.3](01-03-course-release-notes.md)). **Từ mới:** major, minor, patch, alpha, beta, GA. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** đọc phiên bản của từng thành phần trên cluster.\n\n## 1. Số phiên bản\n\n- \"Kubernetes releases currently happen approximately three times per year\" ([Release cycle](https://kubernetes.io/releases/release/)).\n- Dự án giữ 3 minor mới nhất (hiện 1.37, 1.36, 1.35); mỗi minor có khoảng 14 tháng vá lỗi, bản vá ra hằng tháng ([Version skew policy](https://kubernetes.io/releases/version-skew-policy/), [Patch releases](https://kubernetes.io/releases/patch-releases/)).\n- Tính năng đi qua alpha (tắt mặc định) → beta → GA (ổn định).\n\n## 2. Xem trên cluster\n\n```\nkubectl version                         # Client và Server\nkubectl get nodes                        # cột VERSION = phiên bản kubelet\nkubectl -n kube-system get pod etcd-cka-control-plane -o jsonpath='{..image}'\n```\n\nTrên cluster `cka`: Server `v1.37.0`, etcd `registry.k8s.io/etcd:3.7.0-0`. etcd và CoreDNS là dự án riêng, số phiên bản không theo Kubernetes.\n\n## Mẹo phòng thi\n\nCột VERSION của `get nodes` là kubelet, không phải control plane. Sau `kubeadm upgrade apply` nó vẫn hiện bản cũ cho tới khi nâng kubelet.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Releases](https://kubernetes.io/releases/)** (5 phút): các bản còn hỗ trợ.\n\n"
   },
-  "0019-nang-cap-cluster-kubeadm": {
-   "id": "0019-nang-cap-cluster-kubeadm",
+  "06-05-kubernetes-releases-and-support-policy": {
+   "id": "06-05-kubernetes-releases-and-support-policy",
    "kind": "lesson",
-   "num": "0019",
-   "title": "19 · Nâng cấp cluster bằng kubeadm",
-   "src": "lessons/0019-nang-cap-cluster-kubeadm.md",
-   "html": "lessons/0019-nang-cap-cluster-kubeadm.html",
+   "num": "06-05",
+   "title": "6.5 · Kubernetes Releases & Support Policy",
+   "src": "lessons/06-05-kubernetes-releases-and-support-policy.md",
+   "html": "lessons/06-05-kubernetes-releases-and-support-policy.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Trên control plane thứ hai, lệnh kubeadm nào nâng các thành phần?",
+      "q": "API server 1.37. kubelet bản nào KHÔNG được phép?",
       "options": [
-       "kubeadm upgrade apply v1.37.x",
-       "kubeadm upgrade plan rồi apply",
+       "1.37",
+       "1.35",
+       "1.34",
+       "1.38"
+      ],
+      "answer": 3,
+      "why": "kubelet không được mới hơn API server; cũ hơn tối đa 3 minor."
+     }
+    ]
+   },
+   "md": "# Version skew: thành phần nào được lệch bao nhiêu\n\nCác thành phần của cluster không cần cùng phiên bản, nhưng có luật lệch cho phép, lấy kube-apiserver làm mốc. Luật này quyết định thứ tự nâng cấp: API server trước, kubelet sau.\n\n**Từ đã biết:** số phiên bản ([6.4](06-04-kubernetes-releases-and-versioning.md)). **Từ mới:** version skew policy. **Domain:** Cluster Architecture. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** bảng lệch phiên bản cho cluster có API server v1.37.\n\n## 1. Lệch cho phép (API server = 1.37)\n\n| Thành phần | Được phép |\n|---|---|\n| kube-apiserver (HA) | Các bản lệch nhau tối đa 1 minor: 1.37, 1.36 |\n| kube-controller-manager, kube-scheduler, cloud-controller-manager | Không mới hơn API server, cũ hơn tối đa 1: 1.37, 1.36 |\n| kubelet, kube-proxy | Không mới hơn API server, cũ hơn tối đa 3: 1.37 → 1.34 |\n| kubectl | ±1: 1.38, 1.37, 1.36 |\n\nNguồn: [Version Skew Policy](https://kubernetes.io/releases/version-skew-policy/).\n\n## 2. Hệ quả cho nâng cấp\n\n- Thứ tự: kube-apiserver → controller-manager, scheduler → kubelet → kube-proxy.\n- Không nhảy minor: 1.35 → 1.37 phải qua 1.36, kể cả cluster một node.\n- kubeadm v1.37 nâng được cluster đang ở 1.36 hoặc 1.37.\n\n## Mẹo phòng thi\n\nĐề \"nâng cluster lên bản kế tiếp\": nâng đúng một minor, control plane trước, rồi từng worker.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Version Skew Policy](https://kubernetes.io/releases/version-skew-policy/)** (10 phút).\n\n"
+  },
+  "06-06-cluster-upgrade-introduction": {
+   "id": "06-06-cluster-upgrade-introduction",
+   "kind": "lesson",
+   "num": "06-06",
+   "title": "6.6 · Cluster Upgrade Introduction",
+   "src": "lessons/06-06-cluster-upgrade-introduction.md",
+   "html": "lessons/06-06-cluster-upgrade-introduction.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Trên worker, lệnh kubeadm nào nâng cấu hình node?",
+      "options": [
+       "kubeadm upgrade apply",
        "kubeadm upgrade node",
-       "kubeadm init --upgrade"
-      ],
-      "answer": 2,
-      "why": "apply chỉ dùng trên control plane đầu tiên; các control plane khác và worker dùng kubeadm upgrade node."
-     },
-     {
-      "q": "Sau upgrade apply thành công, kubectl get nodes vẫn ghi v1.36.x cho control plane. Vì sao?",
-      "options": [
-       "Upgrade thất bại mà không báo lỗi",
-       "Cột VERSION là kubelet, chưa được nâng",
-       "Phải đợi 10 phút để API server cập nhật",
-       "kubectl trên máy đang là bản cũ"
+       "kubeadm join --upgrade",
+       "kubeadm init phase upgrade"
       ],
       "answer": 1,
-      "why": "upgrade apply thay static Pod control plane; kubelet là gói riêng, nâng sau khi drain."
+      "why": "apply chỉ cho control plane đầu tiên; mọi node khác dùng upgrade node."
      },
      {
-      "q": "Cluster đang 1.35. Muốn lên 1.37. Cách đúng?",
+      "q": "Sau upgrade apply, get nodes vẫn ghi v1.36. Vì sao?",
       "options": [
-       "Đổi kho sang v1.37 và chạy upgrade apply",
-       "Nâng worker lên 1.37 trước, control plane sau",
-       "Cài lại cluster mới, không nâng được",
-       "Nâng lên 1.36 trọn vẹn, rồi mới lên 1.37"
+       "Nâng thất bại",
+       "Cột VERSION là kubelet, chưa nâng",
+       "Cần chờ 1 giờ",
+       "kubectl bị cũ"
       ],
-      "answer": 3,
-      "why": "kubeadm và API server không cho nhảy minor; mỗi lần một minor, mỗi lần đủ thứ tự control plane → worker."
+      "answer": 1,
+      "why": "upgrade apply nâng control plane; kubelet phải nâng riêng bằng gói."
      }
     ]
    },
-   "md": "# Nâng cấp cluster bằng kubeadm\n\nNâng một minor, từng node một, control plane trước. Trên mỗi node có hai việc tách rời: nâng các thành phần control plane (bằng `kubeadm upgrade`) và nâng kubelet (bằng trình quản lý gói). Giữa hai việc đó là drain.\n\n**Từ đã biết:** version skew, drain, cordon ([bài 18](0018-bao-tri-node.md)), static Pod control plane ([bài 2](0002-thanh-phan-cluster.md)), `kubeadm-config` ([bài 20](0020-sao-luu-khoi-phuc-etcd.md)). **Từ mới:** pkgs.k8s.io, `apt-mark hold`, `kubeadm upgrade plan/apply/node`. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** danh sách lệnh nâng cấp theo đúng thứ tự cho control plane đầu tiên và cho worker, viết được từ trí nhớ.\n\n## 1. Luật\n\n- Chỉ nâng từng minor: 1.36 → 1.37, không nhảy 1.35 → 1.37 ([Upgrading kubeadm clusters](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/)).\n- Thứ tự: control plane đầu tiên → các control plane khác → worker. Lý do là luật lệch phiên bản của bài 18: kubelet không được mới hơn API server.\n- Nâng minor của kubelet thì bắt buộc drain node trước.\n- Sao lưu etcd trước khi nâng (bài 20).\n\n## 2. Đổi kho gói\n\nKho `pkgs.k8s.io` có một kho riêng cho mỗi minor ([Changing The Kubernetes Package Repository](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/change-package-repository/)). Bước 0 trên mỗi node là đổi `v1.36` thành `v1.37` trong `/etc/apt/sources.list.d/kubernetes.list`:\n\n```\ndeb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /\n```\n\n```\nsudo apt update\nsudo apt-cache madison kubeadm      # xem các bản 1.37.x có trong kho\n```\n\nCác gói bị `apt-mark hold` lúc cài, để `apt upgrade` thường ngày không vô tình nâng chúng; khi nâng phải `unhold` rồi `hold` lại.\n\n## 3. Control plane đầu tiên\n\n```\nsudo apt-mark unhold kubeadm && \\\nsudo apt-get update && sudo apt-get install -y kubeadm='1.37.x-*' && \\\nsudo apt-mark hold kubeadm\nkubeadm version\nsudo kubeadm upgrade plan\nsudo kubeadm upgrade apply v1.37.x\n```\n\n- `upgrade plan` kiểm cluster và in bản có thể nâng tới, kèm bảng thành phần cũ/mới.\n- `upgrade apply` thay manifest static Pod của apiserver, controller-manager, scheduler, etcd; gia hạn mọi chứng chỉ. Xong in `[upgrade/successful] SUCCESS! Your cluster was upgraded to \"v1.37.x\". Enjoy!`\n- Từ v1.28, addon (CoreDNS, kube-proxy) chỉ được nâng sau khi control plane cuối cùng đã nâng.\n\nRồi nâng kubelet trên chính node này:\n\n```\nkubectl drain <node> --ignore-daemonsets\nsudo apt-mark unhold kubelet kubectl && \\\nsudo apt-get update && sudo apt-get install -y kubelet='1.37.x-*' kubectl='1.37.x-*' && \\\nsudo apt-mark hold kubelet kubectl\nsudo systemctl daemon-reload\nsudo systemctl restart kubelet\nkubectl uncordon <node>\n```\n\n## 4. Control plane khác và worker\n\nGiống trên, nhưng thay `upgrade plan` + `upgrade apply` bằng `sudo kubeadm upgrade node`. Trên worker, `upgrade node` chỉ cập nhật cấu hình kubelet ([Upgrading Linux nodes](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/)). Thứ tự trên worker:\n\n1. Trên worker: đổi kho, nâng `kubeadm` (docs v1.37 nâng luôn `kubectl` cùng lúc), `sudo kubeadm upgrade node`.\n2. Từ máy có kubectl admin: `kubectl drain <worker> --ignore-daemonsets`.\n3. Trên worker: nâng `kubelet`, `daemon-reload`, `restart kubelet`.\n4. Từ máy admin: `kubectl uncordon <worker>`.\n\nKiểm: `kubectl get nodes`, cột VERSION là phiên bản kubelet của từng node.\n\n## 5. Hỏng giữa chừng\n\n`kubeadm upgrade` chạy lại được (idempotent). kubeadm sao lưu trước khi đổi: etcd vào `/etc/kubernetes/tmp/kubeadm-backup-etcd-<ngày>-<giờ>`, manifest vào `kubeadm-backup-manifests-<ngày>-<giờ>`.\n\n## Mẹo phòng thi\n\n- `kubectl get nodes` vẫn hiện bản cũ sau `upgrade apply`: đúng, vì cột VERSION là kubelet. Còn bước nâng kubelet.\n- Đề thường chỉ bảo nâng control plane, hoặc chỉ một worker. Làm đúng phạm vi, đừng nâng thêm.\n- `ssh` vào worker để nâng kubelet, nhưng drain và uncordon chạy từ máy có kubeconfig admin (thường là control plane hoặc máy base).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Upgrading kubeadm clusters](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/)** (25 phút): trang mở trong phòng thi; mọi lệnh của lab 19b chép từ đây.\n\n",
-   "pair": "0019b-nang-cap-cluster-kubeadm-thuc-hanh"
+   "md": "# Nâng cấp cluster bằng kubeadm\n\nNâng cấp kubeadm đi ba bước trên mỗi node: nâng gói kubeadm, chạy `kubeadm upgrade`, nâng kubelet và kubectl. Control plane đầu tiên dùng `upgrade apply`; mọi node khác dùng `upgrade node`.\n\n**Từ đã biết:** drain ([6.2](06-02-os-upgrades.md)), version skew ([6.5](06-05-kubernetes-releases-and-support-policy.md)). **Từ mới:** `kubeadm upgrade plan`, `upgrade apply`, `upgrade node`, pkgs.k8s.io, `apt-mark hold`. **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** thứ tự lệnh nâng cấp cho control plane và cho worker.\n\n## 1. Đổi kho gói\n\npkgs.k8s.io có một kho riêng cho mỗi minor ([Changing The Kubernetes Package Repository](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/change-package-repository/)). Trên mỗi node, đổi `v1.36` thành `v1.37` trong `/etc/apt/sources.list.d/kubernetes.list`:\n\n```\ndeb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /\nsudo apt update && sudo apt-cache madison kubeadm\n```\n\n## 2. Control plane đầu tiên\n\n```\nsudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm='1.37.x-*' && sudo apt-mark hold kubeadm\nsudo kubeadm upgrade plan\nsudo kubeadm upgrade apply v1.37.x\nkubectl drain <cp> --ignore-daemonsets\nsudo apt-mark unhold kubelet kubectl && sudo apt-get install -y kubelet='1.37.x-*' kubectl='1.37.x-*' && sudo apt-mark hold kubelet kubectl\nsudo systemctl daemon-reload && sudo systemctl restart kubelet\nkubectl uncordon <cp>\n```\n\n`upgrade apply` thay manifest static Pod của control plane, gia hạn chứng chỉ, in `[upgrade/successful] SUCCESS!`. kubeadm sao lưu trước khi đổi vào `/etc/kubernetes/tmp/`, và chạy lại được nếu hỏng giữa chừng ([Upgrading kubeadm clusters](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/)).\n\n## 3. Worker\n\n1. Trên worker: đổi kho, nâng `kubeadm` (docs v1.37 nâng luôn `kubectl`), `sudo kubeadm upgrade node`.\n2. Từ máy có kubeconfig admin: `kubectl drain <worker> --ignore-daemonsets`.\n3. Trên worker: nâng `kubelet`, `daemon-reload`, `restart kubelet`.\n4. Từ máy admin: `kubectl uncordon <worker>`.\n\nNguồn: [Upgrading Linux nodes](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/).\n\n## Mẹo phòng thi\n\n- Sao lưu etcd trước khi nâng (bài 6.11).\n- drain và uncordon chạy từ máy có kubeconfig admin; nâng gói chạy trên chính node đó qua `ssh`.\n- Làm đúng phạm vi đề: chỉ control plane, hay cả worker.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Upgrading kubeadm clusters](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/)** (20 phút): trang bạn mở trong phòng thi.\n\n"
   },
-  "0019b-nang-cap-cluster-kubeadm-thuc-hanh": {
-   "id": "0019b-nang-cap-cluster-kubeadm-thuc-hanh",
-   "kind": "lab",
-   "num": "0019b",
-   "title": "19b · Nâng cluster từ 1.36 lên 1.37: thực hành",
-   "src": "lessons/0019b-nang-cap-cluster-kubeadm-thuc-hanh.md",
-   "html": "lessons/0019b-nang-cap-cluster-kubeadm-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Sau bước 4, cp1 là v1.37 còn w1 là v1.36. Cluster có hợp lệ không?",
-      "options": [
-       "Không, mọi node phải cùng phiên bản",
-       "Có, kubelet được cũ hơn API server tới 3 minor",
-       "Không, worker phải nâng trước control plane",
-       "Có, nhưng chỉ trong 10 phút"
-      ],
-      "answer": 1,
-      "why": "Version skew policy: kubelet không mới hơn apiserver, cũ hơn tối đa 3 minor."
-     },
-     {
-      "q": "Vì sao phải đổi kho gói trước khi nâng kubeadm?",
-      "options": [
-       "Mỗi kho pkgs.k8s.io chỉ chứa một minor",
-       "Kho cũ đã bị xoá sau khi có bản mới",
-       "apt không cho cài gói đã hold",
-       "Khoá GPG đổi theo từng patch"
-      ],
-      "answer": 0,
-      "why": "Docs: mỗi minor có một repo riêng; kho v1.36 không có gói 1.37."
-     },
-     {
-      "q": "Trên worker, thứ tự nào đúng?",
-      "options": [
-       "Nâng kubelet, rồi kubeadm upgrade node, rồi drain",
-       "Drain, rồi kubeadm upgrade apply, rồi uncordon",
-       "kubeadm upgrade node, drain, nâng kubelet, uncordon",
-       "Uncordon, nâng kubeadm, nâng kubelet, drain"
-      ],
-      "answer": 2,
-      "why": "Docs Upgrading Linux nodes: nâng kubeadm, upgrade node, drain, nâng kubelet và restart, uncordon."
-     }
-    ]
-   },
-   "md": "# Nâng cluster từ 1.36 lên 1.37: thực hành\n\nNâng cluster kubeadm hai node `cp1`, `w1` của bài 37b: đổi kho gói, `upgrade plan`, `upgrade apply` trên cp1, nâng kubelet, rồi làm worker.\n\n**Từ đã biết:** quy trình nâng cấp, `apt-mark`, `upgrade plan/apply/node` ([bài 19](0019-nang-cap-cluster-kubeadm.md)); drain ([bài 18b](0018b-bao-tri-node-thuc-hanh.md)). **Cần có:** cluster 1.36 từ [bài 37b](0037b-dung-cluster-bang-kubeadm-thuc-hanh.md): làm bài đó trước. **Domain:** Cluster Architecture. Thời gian: khoảng 40 phút.\n\n**Sau bài này bạn có:** `kubectl get nodes` in hai node bản v1.37.x, và Pod `web` vẫn chạy suốt quá trình.\n\n**Chưa chạy thử** (cần VM của bài 37b). Lệnh chép từ [Upgrading kubeadm clusters](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/) và [Upgrading Linux nodes](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/). Dán mọi lỗi cho giáo viên.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 19: lệnh kubeadm trên worker là gì? Drain chạy trước hay sau khi nâng kubelet?\n\n### Bước 1 · Bật VM, sao lưu etcd\n\n```\nvirsh start cp1; virsh start w1; sleep 60\nssh cp1 kubectl get nodes\n```\n\nSao lưu etcd theo bài 20 trước khi nâng (dùng `etcdctl` trong Pod etcd như bài 2b nếu node không có công cụ):\n\n```\nssh cp1 \"kubectl -n kube-system exec etcd-cp1 -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key snapshot save /var/lib/etcd/truoc-upgrade.db\"\n```\n\nMong đợi: hai node `Ready`, `v1.36.x`. `Snapshot saved at /var/lib/etcd/truoc-upgrade.db` (thư mục `/var/lib/etcd` được gắn vào Pod etcd nên file nằm trên cp1).\n\nTôi đã xong bước 1\n\n### Bước 2 · cp1: đổi kho, nâng kubeadm, plan\n\n```\nssh cp1\nsudo sed -i 's#/v1.36/#/v1.37/#' /etc/apt/sources.list.d/kubernetes.list\ncat /etc/apt/sources.list.d/kubernetes.list\ncurl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg\nsudo apt update\nsudo apt-cache madison kubeadm | head -3\nV=1.37.x      # điền bản patch mới nhất từ dòng trên\nsudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm=\"$V-*\" && sudo apt-mark hold kubeadm\nkubeadm version -o short\nsudo kubeadm upgrade plan\n```\n\nMong đợi: kho trỏ `.../v1.37/deb/`; `madison` liệt kê các bản `1.37.x-1.1`. `kubeadm version`: `v1.37.x`. `upgrade plan` in bảng COMPONENT / NODE / CURRENT / TARGET cho kubelet, và bảng cho kube-apiserver, kube-controller-manager, kube-scheduler, kube-proxy, CoreDNS, etcd; cuối có dòng gợi ý `kubeadm upgrade apply v1.37.x`.\n\nTôi đã xong bước 2\n\n### Bước 3 · cp1: apply\n\n```\nsudo kubeadm upgrade apply v$V\nkubectl get nodes\nsudo ls /etc/kubernetes/tmp/\nsudo grep image: /etc/kubernetes/manifests/kube-apiserver.yaml\n```\n\nMong đợi: hỏi xác nhận (gõ `y`), nhiều dòng `[upgrade/...]`, cuối: `[upgrade/successful] SUCCESS! Your cluster was upgraded to \"v1.37.x\". Enjoy!`. `get nodes` vẫn `v1.36.x` (cột này là kubelet). `/etc/kubernetes/tmp/` có `kubeadm-backup-etcd-...` và `kubeadm-backup-manifests-...`. Image apiserver giờ là `v1.37.x`.\n\nTôi đã xong bước 3\n\n### Bước 4 · cp1: kubelet và kubectl\n\n```\nkubectl drain cp1 --ignore-daemonsets\nsudo apt-mark unhold kubelet kubectl && sudo apt-get install -y kubelet=\"$V-*\" kubectl=\"$V-*\" && sudo apt-mark hold kubelet kubectl\nsudo systemctl daemon-reload\nsudo systemctl restart kubelet\nkubectl uncordon cp1\nkubectl get nodes\nexit\n```\n\nMong đợi: drain cp1 chủ yếu đuổi CoreDNS và Pod Calico không phải DaemonSet. Sau restart kubelet, `cp1 Ready v1.37.x`, `w1` vẫn `v1.36.x`: kubelet cũ hơn API server 1 minor là hợp lệ.\n\nTôi đã xong bước 4\n\n### Bước 5 · w1\n\n```\nssh w1\nsudo sed -i 's#/v1.36/#/v1.37/#' /etc/apt/sources.list.d/kubernetes.list\ncurl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg\nsudo apt update\nV=1.37.x\nsudo apt-mark unhold kubeadm kubectl && sudo apt-get install -y kubeadm=\"$V-*\" kubectl=\"$V-*\" && sudo apt-mark hold kubeadm kubectl\nsudo kubeadm upgrade node\nexit\nssh cp1 kubectl drain w1 --ignore-daemonsets --delete-emptydir-data\nssh w1 'sudo apt-mark unhold kubelet && sudo apt-get install -y kubelet='\"$V\"'-* && sudo apt-mark hold kubelet && sudo systemctl daemon-reload && sudo systemctl restart kubelet'\nssh cp1 kubectl uncordon w1\nssh cp1 kubectl get nodes -o wide\nssh cp1 kubectl get pods -o wide\n```\n\nMong đợi: `upgrade node` trên worker in vài dòng về cấu hình kubelet, kết thúc `The configuration for this node was successfully updated!`. Drain `w1` làm Pod `web` Pending (control plane có taint, không còn chỗ) cho tới khi uncordon. Cuối cùng hai node `Ready v1.37.x`, Pod `web` Running lại. (Biến `V` ở lệnh `ssh w1 '...'` cuối cần có trong shell WSL: đặt `V=1.37.x` trước khi chạy.)\n\nTôi đã xong bước 5\n\n### Bước 6 · Kiểm và tắt VM\n\n```\nssh cp1 'kubectl version; kubectl -n kube-system get pods -o wide | grep -E \"coredns|kube-proxy\"'\nssh cp1 'kubectl -n kube-system get ds kube-proxy -o jsonpath=\"{.spec.template.spec.containers[0].image}\"; echo'\nvirsh shutdown w1; virsh shutdown cp1\n```\n\nMong đợi: Client và Server `v1.37.x`. kube-proxy chạy image `v1.37.x`: kubeadm chỉ nâng addon sau khi control plane cuối cùng (ở đây chỉ có cp1) đã nâng.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nViết ra giấy nháp: *repo → kubeadm → plan → apply/node → drain → kubelet+kubectl → daemon-reload, restart → uncordon*, và đánh dấu từng bước khi làm. Câu nâng cấp dài; quên một bước là node vẫn ở bản cũ.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Upgrading Linux nodes](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/upgrading-linux-nodes/)** (10 phút): phần worker của bước 5.\n\n",
-   "pair": "0019-nang-cap-cluster-kubeadm"
-  },
-  "0020-sao-luu-khoi-phuc-etcd": {
-   "id": "0020-sao-luu-khoi-phuc-etcd",
+  "06-07-demo-cluster-upgrade": {
+   "id": "06-07-demo-cluster-upgrade",
    "kind": "lesson",
-   "num": "0020",
-   "title": "20 · Sao lưu và khôi phục etcd",
-   "src": "lessons/0020-sao-luu-khoi-phuc-etcd.md",
-   "html": "lessons/0020-sao-luu-khoi-phuc-etcd.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Trên etcd 3.7, lệnh nào khôi phục snapshot?",
-      "options": [
-       "etcdctl snapshot restore /opt/s.db --data-dir ...",
-       "etcdutl snapshot restore /opt/s.db --data-dir ...",
-       "kubeadm etcd restore --file /opt/s.db",
-       "etcd --restore /opt/s.db --data-dir ..."
-      ],
-      "answer": 1,
-      "why": "etcd 3.6 đã xoá etcdctl snapshot restore. Save dùng etcdctl; status và restore dùng etcdutl."
-     },
-     {
-      "q": "Restore vào /var/lib/etcd-from-backup xong. Sửa gì trong etcd.yaml?",
-      "options": [
-       "Cờ --data-dir của etcd thành thư mục mới",
-       "Cờ --listen-client-urls sang một cổng mới",
-       "hostPath.path của volume etcd-data",
-       "Tên Pod etcd để kubelet tạo Pod mới"
-      ],
-      "answer": 2,
-      "why": "Thư mục mới nằm trên node; volume hostPath đưa nó vào container ở /var/lib/etcd, nên --data-dir giữ nguyên."
-     },
-     {
-      "q": "Khôi phục xong, etcd đã chạy lại, nhưng kubectl vẫn thấy object tạo sau lúc sao lưu. Vì sao?",
-      "options": [
-       "Snapshot bị hỏng nên restore không có tác dụng",
-       "etcd ghép dữ liệu cũ và mới với nhau",
-       "kubectl lưu kết quả cũ trong bộ nhớ đệm",
-       "kube-apiserver còn giữ dữ liệu cũ, cần restart"
-      ],
-      "answer": 3,
-      "why": "API server có bộ nhớ đệm từ trước; docs khuyên restart kube-apiserver, controller-manager, scheduler sau restore. Lab 20b: restart xong thì object biến mất."
-     }
-    ]
-   },
-   "md": "# Sao lưu và khôi phục etcd\n\nMọi object của cluster nằm trong etcd. Một file snapshot là toàn bộ trạng thái cluster tại một thời điểm. Từ etcd 3.6 trở đi: chụp bằng `etcdctl`, xem và khôi phục bằng `etcdutl`.\n\n**Từ đã biết:** etcd, etcdctl, chứng chỉ trong `/etc/kubernetes/pki/etcd` ([bài 2b](0002b-soi-thanh-phan-tren-node.md)), sửa static Pod ([bài 11b](0011b-admission-controller-thuc-hanh.md)), `hostPath`. **Từ mới:** snapshot, `etcdutl`, data dir, `kubeadm-config`. **Domain:** Cluster Architecture, Troubleshooting. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** lệnh sao lưu viết được từ trí nhớ (biết lấy bốn tham số ở đâu), và quy trình khôi phục năm bước không bỏ sót bước nào.\n\n## 1. Công cụ theo phiên bản\n\nkubeadm v1.37 chạy etcd `3.7.0`. etcd 3.6 đã xoá `etcdctl snapshot status` và `etcdctl snapshot restore` ([CHANGELOG-3.6](https://github.com/etcd-io/etcd/blob/main/CHANGELOG/CHANGELOG-3.6.md)); docs etcd: \"users can only use `etcdctl` to take the data to a snapshot, but use `etcdutl` to restore data from a snapshot\" ([etcd: Disaster recovery](https://etcd.io/docs/v3.7/op-guide/recovery/)). Trang kubernetes.io vẫn còn tab \"etcdctl (Deprecated)\": với etcd 3.7, lệnh trong tab đó không chạy nữa (lab 20b thấy `etcdctl snapshot status` chỉ in hướng dẫn dùng).\n\n## 2. Sao lưu\n\nBốn tham số lấy từ manifest `/etc/kubernetes/manifests/etcd.yaml` (hoặc `kubectl describe pod etcd-...`) ([Operating etcd clusters for Kubernetes](https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/)):\n\n| Cờ etcdctl | Lấy từ cờ của etcd | Trên kubeadm |\n|---|---|---|\n| `--endpoints` | `--listen-client-urls` | `https://127.0.0.1:2379` |\n| `--cacert` | `--trusted-ca-file` | `/etc/kubernetes/pki/etcd/ca.crt` |\n| `--cert` | `--cert-file` | `/etc/kubernetes/pki/etcd/server.crt` |\n| `--key` | `--key-file` | `/etc/kubernetes/pki/etcd/server.key` |\n\n```\netcdctl --endpoints=https://127.0.0.1:2379 \\\n  --cacert=/etc/kubernetes/pki/etcd/ca.crt \\\n  --cert=/etc/kubernetes/pki/etcd/server.crt \\\n  --key=/etc/kubernetes/pki/etcd/server.key \\\n  snapshot save /opt/snapshot.db\netcdutl snapshot status /opt/snapshot.db -w table\n```\n\nDocs còn ghi `ETCDCTL_API=3` phía trước; với etcdctl 3.7 biến này thừa (lab thấy cảnh báo `unrecognized environment variable`), vô hại. File snapshot chứa cả Secret: giữ nó như giữ mật khẩu.\n\n## 3. Khôi phục: năm bước\n\n1. **Restore vào thư mục mới**: `etcdutl snapshot restore /opt/snapshot.db --data-dir /var/lib/etcd-from-backup`. Thư mục phải chưa tồn tại.\n2. **Trỏ etcd vào thư mục mới**: trong `etcd.yaml`, đổi `hostPath.path` của volume `etcd-data` từ `/var/lib/etcd` sang `/var/lib/etcd-from-backup`. Không cần đổi `--data-dir`: đó là đường dẫn *trong* container, vẫn gắn vào `/var/lib/etcd`.\n3. **Đợi etcd chạy lại** (kubelet tạo lại static Pod khi file đổi).\n4. **Khởi động lại kube-apiserver, kube-controller-manager, kube-scheduler**. Docs khuyên vậy để chúng không dùng dữ liệu cũ; lab 20b thấy rõ: trước khi restart, API server vẫn trả về Deployment đáng lẽ đã mất. Cách restart static Pod: dời manifest ra ngoài, đợi khoảng 20 giây, dời vào.\n5. **Sửa `kubeadm-config`**: đặt `etcd.local.dataDir` thành thư mục mới trong ConfigMap `kubeadm-config` (namespace `kube-system`); nếu không, lần `kubeadm upgrade` sau sẽ ghi lại manifest trỏ về thư mục cũ.\n\nDocs còn nói: lý tưởng là dừng mọi kube-apiserver trước khi restore, và snapshot chỉ restore được cho cùng bản etcd major.minor.\n\n## Mẹo phòng thi\n\n- Trước khi gõ, `ssh` vào đúng node control-plane đề chỉ, rồi `which etcdctl etcdutl`. Thiếu công cụ thì đọc đề: thường có ghi chỗ lấy.\n- Chép bốn đường dẫn bằng `grep -E \"listen-client|trusted-ca|cert-file|key-file\" /etc/kubernetes/manifests/etcd.yaml`, đừng gõ từ trí nhớ: đề có thể dùng đường dẫn khác.\n- Sau khôi phục, kiểm bằng object mà đề nói là có trong bản sao lưu, không chỉ bằng `kubectl get nodes`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Operating etcd clusters for Kubernetes](https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/)** (20 phút): mục \"Backing up an etcd cluster\" và \"Restoring an etcd cluster\". Trang được mở trong phòng thi.\n\n",
-   "pair": "0020b-sao-luu-khoi-phuc-etcd-thuc-hanh"
+   "num": "06-07",
+   "title": "6.7 · Demo: Cluster Upgrade",
+   "src": "lessons/06-07-demo-cluster-upgrade.md",
+   "html": "lessons/06-07-demo-cluster-upgrade.html",
+   "quizzes": {},
+   "md": "# Xem trước một lần nâng cấp\n\nBài này đi qua một lần nâng cấp đầy đủ, và chỉ ra bạn sẽ thấy gì ở mỗi bước. Lab 6.8 làm lại trên cluster máy ảo của bạn.\n\n**Từ đã biết:** các bước nâng cấp ([6.6](06-06-cluster-upgrade-introduction.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** biết ba điểm kiểm sau mỗi bước của một lần nâng cấp.\n\n## Ba điểm kiểm\n\n| Sau bước | Kiểm | Mong đợi |\n|---|---|---|\n| Nâng gói kubeadm | `kubeadm version -o short` | Bản đích, vd `v1.37.x` |\n| `kubeadm upgrade plan` | Bảng COMPONENT / NODE / CURRENT / TARGET | Dòng `kubeadm upgrade apply v1.37.x` được gợi ý; cảnh báo nếu cần nâng kubelet bằng tay |\n| `kubeadm upgrade apply` | `kubectl -n kube-system get pod kube-apiserver-<cp> -o jsonpath='{..image}'` | Image control plane là bản mới; `kubectl get nodes` vẫn bản cũ |\n| Nâng kubelet, uncordon | `kubectl get nodes` | Node đó `Ready`, VERSION bản mới |\n\nNội dung theo [Upgrading kubeadm clusters](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/); chưa chạy trên máy của bạn (cần cluster máy ảo, Phần 11).\n\n## Mẹo phòng thi\n\nGặp `apt-get install` báo gói bị giữ (held): quên `apt-mark unhold`, hoặc dùng `--allow-change-held-packages`.\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Upgrading kubeadm clusters](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/)** (20 phút).\n\n"
   },
-  "0020b-sao-luu-khoi-phuc-etcd-thuc-hanh": {
-   "id": "0020b-sao-luu-khoi-phuc-etcd-thuc-hanh",
+  "06-08-lab-cluster-upgrade": {
+   "id": "06-08-lab-cluster-upgrade",
    "kind": "lab",
-   "num": "0020b",
-   "title": "20b · Sao lưu và khôi phục etcd: thực hành",
-   "src": "lessons/0020b-sao-luu-khoi-phuc-etcd-thuc-hanh.md",
-   "html": "lessons/0020b-sao-luu-khoi-phuc-etcd-thuc-hanh.html",
+   "num": "06-08",
+   "title": "6.8 · Lab: Cluster Upgrade",
+   "src": "lessons/06-08-lab-cluster-upgrade.md",
+   "html": "lessons/06-08-lab-cluster-upgrade.html",
+   "quizzes": {},
+   "md": "# Lab: nâng cluster từ v1.36 lên v1.37\n\nTrên cluster máy ảo hai node dựng bằng kubeadm ở bản v1.36, nâng control plane rồi worker lên v1.37, từng node một.\n\n**Từ đã biết:** nâng cấp kubeadm ([6.6](06-06-cluster-upgrade-introduction.md)), drain ([6.2](06-02-os-upgrades.md)). **Cần có:** cluster máy ảo `cp1` + `w1` của Phần 11, dựng với kho v1.36. **Domain:** Cluster Architecture. Thời gian: khoảng 45 phút.\n\n**Sau bài này bạn có:** `kubectl get nodes` ghi cả hai node v1.37 và Ready.\n\n**Chạy trên:** máy ảo kubeadm (Phần 11), không chạy trên kind hay Docker Desktop.\n\n**Chưa chạy thử**: cần máy ảo và sudo trên máy bạn. Các bước theo docs v1.37; nếu một bước ra khác, dán lỗi cho giáo viên.\n\n## Chuẩn bị\n\nDựng cluster theo lab 11.4, nhưng ở bước thêm kho gói dùng `v1.36` thay cho `v1.37`. Kiểm: `kubectl get nodes` ra hai node v1.36.x. Sao lưu etcd trước (bài 6.11).\n\n### Bước 1 · Control plane `cp1`\n\n```\nssh cp1\nsudo sed -i 's#/v1.36/#/v1.37/#' /etc/apt/sources.list.d/kubernetes.list\nsudo apt-get update && apt-cache madison kubeadm | head -3\nsudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm='1.37.*' && sudo apt-mark hold kubeadm\nsudo kubeadm upgrade plan\nsudo kubeadm upgrade apply v1.37.x       # x là bản patch madison in ra\nkubectl drain cp1 --ignore-daemonsets\nsudo apt-mark unhold kubelet kubectl && sudo apt-get install -y kubelet='1.37.*' kubectl='1.37.*' && sudo apt-mark hold kubelet kubectl\nsudo systemctl daemon-reload && sudo systemctl restart kubelet\nkubectl uncordon cp1\n```\n\nMong đợi: `[upgrade/successful] SUCCESS! Your cluster was upgraded to \"v1.37.x\"`; sau khi nâng kubelet, `kubectl get nodes` ghi `cp1` v1.37.x, `w1` vẫn v1.36.x.\n\nControl plane đã nâng\n\n### Bước 2 · Worker `w1`\n\n```\nssh w1\nsudo sed -i 's#/v1.36/#/v1.37/#' /etc/apt/sources.list.d/kubernetes.list\nsudo apt-get update\nsudo apt-mark unhold kubeadm kubectl && sudo apt-get install -y kubeadm='1.37.*' kubectl='1.37.*' && sudo apt-mark hold kubeadm kubectl\nsudo kubeadm upgrade node\nexit\nkubectl drain w1 --ignore-daemonsets          # trên cp1\nssh w1\nsudo apt-mark unhold kubelet && sudo apt-get install -y kubelet='1.37.*' && sudo apt-mark hold kubelet\nsudo systemctl daemon-reload && sudo systemctl restart kubelet\nexit\nkubectl uncordon w1 && kubectl get nodes\n```\n\nMong đợi: cả hai node `Ready`, VERSION v1.37.x.\n\nWorker đã nâng\n\n"
+  },
+  "06-09-backup-and-restore-methods": {
+   "id": "06-09-backup-and-restore-methods",
+   "kind": "lesson",
+   "num": "06-09",
+   "title": "6.9 · Backup and Restore Methods",
+   "src": "lessons/06-09-backup-and-restore-methods.md",
+   "html": "lessons/06-09-backup-and-restore-methods.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Vì sao bước 4 dùng thư mục mới thay vì restore đè lên /var/lib/etcd?",
+      "q": "Snapshot etcd có chứa dữ liệu trong PersistentVolume không?",
       "options": [
-       "etcdutl không ghi được vào thư mục đã tồn tại",
-       "Thư mục /var/lib/etcd chỉ được đọc, không ghi",
-       "kubelet sẽ xoá mọi thứ trong /var/lib/etcd",
-       "Thư mục mới nhanh hơn khi etcd khởi động"
-      ],
-      "answer": 0,
-      "why": "restore tạo data dir mới; thư mục đã có thì lỗi. Dùng lại thư mục cũ phải dừng etcd và xoá nó trước: rủi ro hơn."
-     },
-     {
-      "q": "Bỏ qua bước sửa kubeadm-config thì hậu quả gì?",
-      "options": [
-       "etcd không khởi động lại sau restore",
-       "kubeadm upgrade sau này trỏ etcd về thư mục cũ",
-       "kube-apiserver không kết nối được etcd",
-       "Snapshot sau này sẽ không đọc được nữa"
+       "Có, đầy đủ",
+       "Không, chỉ object",
+       "Chỉ PV của kube-system",
+       "Chỉ khi dùng etcdutl"
       ],
       "answer": 1,
-      "why": "kubeadm sinh lại manifest từ ClusterConfiguration trong kubeadm-config; dataDir cũ sẽ ghi đè thay đổi của bạn."
-     },
-     {
-      "q": "File /opt/snapshot.db cần được bảo vệ vì sao?",
-      "options": [
-       "Nó chứa khoá riêng của CA cluster",
-       "Nó chứa mật khẩu của tài khoản root",
-       "Nó chứa mọi object, kể cả Secret",
-       "Nó chứa image của các container"
-      ],
-      "answer": 2,
-      "why": "Snapshot là toàn bộ dữ liệu etcd, kể cả Secret (thường không mã hoá, bài 14). CA key nằm trong /etc/kubernetes/pki, không trong etcd."
+      "why": "etcd lưu object (PV, PVC là object), không lưu nội dung ổ đĩa."
      }
     ]
    },
-   "md": "# Sao lưu và khôi phục etcd: thực hành\n\nChụp snapshot etcd của cluster `cka`, tạo thêm một Deployment sau lúc chụp, khôi phục, và kiểm chứng Deployment đó biến mất.\n\n**Từ đã biết:** snapshot, etcdctl, etcdutl, data dir, năm bước khôi phục, `kubeadm-config` ([bài 20](0020-sao-luu-khoi-phuc-etcd.md)). **Từ mới:** `/proc/<pid>/root`. **Domain:** Cluster Architecture, Troubleshooting. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** một lần khôi phục etcd thành công, kiểm chứng bằng object chứ không chỉ bằng \"cluster chạy\".\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. Bài này sửa cluster `cka` thật: làm đúng thứ tự.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 20: bốn cờ của `etcdctl snapshot save` lấy từ cờ nào của etcd? Năm bước khôi phục là gì?\n\n### Bước 1 · Đọc cấu hình etcd\n\n```\ndocker exec cka-control-plane grep -E \"image:|data-dir|listen-client-urls|trusted-ca-file|cert-file|key-file\" /etc/kubernetes/manifests/etcd.yaml\ndocker exec cka-control-plane grep -B1 -A3 \"path: /var/lib/etcd\" /etc/kubernetes/manifests/etcd.yaml\n```\n\nMong đợi: `--cert-file=/etc/kubernetes/pki/etcd/server.crt`, `--data-dir=/var/lib/etcd`, `--key-file=/etc/kubernetes/pki/etcd/server.key`, `--listen-client-urls=https://127.0.0.1:2379,https://172.21.0.x:2379`, `--trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt` (và các cờ `--peer-...` dùng giữa các member), `image: registry.k8s.io/etcd:3.7.0-0`. Volume `hostPath: path: /var/lib/etcd`, `name: etcd-data`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Lấy etcdctl và etcdutl ra node\n\nNode kind không cài công cụ etcd, nhưng image etcd có. Mỗi tiến trình có `/proc/<pid>/root` trỏ vào hệ thống file nó đang thấy, nên từ node đọc được file trong container etcd:\n\n```\ndocker exec cka-control-plane sh -c 'ls /proc/$(pgrep -x etcd)/root/usr/local/bin/'\ndocker exec cka-control-plane sh -c 'cp /proc/$(pgrep -x etcd)/root/usr/local/bin/etcdctl /proc/$(pgrep -x etcd)/root/usr/local/bin/etcdutl /usr/local/bin/'\ndocker exec cka-control-plane sh -c 'etcdctl version; etcdutl version'\n```\n\nMong đợi: `etcd etcdctl etcdutl`; rồi `etcdctl version: 3.7.0`, `etcdutl version: 3.7.0`, `API version: 3.7`. Trong phòng thi bước này không cần: công cụ có sẵn hoặc đề chỉ chỗ.\n\nTôi đã xong bước 2\n\n### Bước 3 · Sao lưu\n\n```\nkubectl create deployment truoc-backup --image=nginx:1.27\ndocker exec -it cka-control-plane bash\n# --- trong node ---\netcdctl --endpoints=https://127.0.0.1:2379 \\\n  --cacert=/etc/kubernetes/pki/etcd/ca.crt \\\n  --cert=/etc/kubernetes/pki/etcd/server.crt \\\n  --key=/etc/kubernetes/pki/etcd/server.key \\\n  snapshot save /opt/snapshot.db\netcdutl snapshot status /opt/snapshot.db -w table\netcdctl snapshot status /opt/snapshot.db\nexit\n# --- lại WSL ---\nkubectl create deployment sau-backup --image=nginx:1.27\nkubectl get deploy\n```\n\nMong đợi: vài dòng log JSON, cuối cùng `Snapshot saved at /opt/snapshot.db` và `Server version 3.7.0`. Bảng status: `HASH`, `REVISION` (vd 27069), `TOTAL KEYS` (vd 532), `TOTAL SIZE 10 MB`, `VERSION 3.7.0`. `etcdctl snapshot status` chỉ in hướng dẫn dùng (`Use \"etcdctl snapshot [command] --help\"...`): lệnh con đã bị xoá. `get deploy`: cả `truoc-backup` và `sau-backup`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Restore và trỏ etcd vào thư mục mới\n\n```\ndocker exec cka-control-plane etcdutl snapshot restore /opt/snapshot.db --data-dir /var/lib/etcd-from-backup\ndocker exec cka-control-plane ls /var/lib/etcd-from-backup\ndocker exec cka-control-plane cp /etc/kubernetes/manifests/etcd.yaml /root/etcd.yaml.orig\ndocker exec cka-control-plane sed -i 's#path: /var/lib/etcd$#path: /var/lib/etcd-from-backup#' /etc/kubernetes/manifests/etcd.yaml\ndocker exec cka-control-plane diff /root/etcd.yaml.orig /etc/kubernetes/manifests/etcd.yaml\nsleep 30; until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done; sleep 10\nkubectl get deploy\n```\n\nMong đợi: log `restored snapshot {\"path\": \"/opt/snapshot.db\", ..., \"data-dir\": \"/var/lib/etcd-from-backup\", ...}`; thư mục mới có `member`. `diff` chỉ một dòng: `path: /var/lib/etcd` thành `path: /var/lib/etcd-from-backup`. API server trả lời lại sau khoảng 50 giây. **Bẫy:** `get deploy` vẫn còn `sau-backup`: kube-apiserver đang phục vụ dữ liệu cũ.\n\nTôi đã xong bước 4\n\n### Bước 5 · Restart control plane, kiểm lại\n\n```\nfor c in kube-apiserver kube-controller-manager kube-scheduler; do docker exec cka-control-plane mv /etc/kubernetes/manifests/$c.yaml /root/$c.yaml.tmp; done\nsleep 20\nfor c in kube-apiserver kube-controller-manager kube-scheduler; do docker exec cka-control-plane mv /root/$c.yaml.tmp /etc/kubernetes/manifests/$c.yaml; done\nsleep 20; until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done; sleep 10\nkubectl get deploy\nkubectl get pods -n kube-system | grep -E \"etcd|apiserver|controller|scheduler\"\n```\n\nMong đợi: `get deploy` chỉ còn `truoc-backup`; `sau-backup` đã mất (nó chỉ có sau lúc chụp). Bốn Pod control plane Running; RESTARTS của controller-manager và scheduler tăng.\n\nTôi đã xong bước 5\n\n### Bước 6 · Sửa kubeadm-config, dọn dẹp\n\n```\nkubectl -n kube-system get cm kubeadm-config -o yaml > kc.yaml\nsed -i 's#dataDir: /var/lib/etcd$#dataDir: /var/lib/etcd-from-backup#' kc.yaml\nkubectl apply -f kc.yaml\nkubectl -n kube-system get cm kubeadm-config -o jsonpath='{.data.ClusterConfiguration}' | grep -A2 \"local:\"\nkubectl delete deploy truoc-backup\n```\n\nMong đợi: `configmap/kubeadm-config configured` (kèm cảnh báo thiếu annotation `last-applied-configuration`); `local:` → `dataDir: /var/lib/etcd-from-backup`. Cluster `cka` giờ chạy etcd từ thư mục mới; giữ nguyên như vậy cho các bài sau.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nGhi ra giấy nháp năm chữ: *restore → hostPath → đợi → restart → kubeadm-config*. Đề thường chấm bằng một object cụ thể có hoặc không có sau khi khôi phục, nên bước restart không được bỏ.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[etcd: Disaster recovery](https://etcd.io/docs/v3.7/op-guide/recovery/)** (15 phút): khôi phục cluster etcd nhiều member, và cờ `--bump-revision`.\n\n",
-   "pair": "0020-sao-luu-khoi-phuc-etcd"
+   "md": "# Sao lưu cluster bằng cách nào\n\nCó hai thứ để sao lưu: file khai báo của ứng dụng (YAML trong Git, hoặc xuất từ cluster), và etcd, nơi chứa toàn bộ trạng thái. Đề CKA hỏi cách thứ hai.\n\n**Từ đã biết:** etcd ([2.6](02-06-etcd-in-kubernetes.md)). **Từ mới:** snapshot etcd, sao lưu theo tài nguyên, Velero. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** biết khi nào dùng snapshot etcd, khi nào dùng YAML.\n\n## So sánh\n\n| Cách | Lấy gì | Khi nào |\n|---|---|---|\n| YAML trong Git (declarative) | Object bạn tự viết | Ứng dụng quản lý theo GitOps; không có object do controller sinh |\n| `kubectl get all -A -o yaml > all.yaml` | Một phần object | Xuất nhanh; thiếu nhiều loại (ConfigMap, Secret, CRD...) |\n| Snapshot etcd | Toàn bộ trạng thái cluster | Bạn quản etcd (cluster kubeadm); cách đề CKA hỏi |\n| Công cụ như Velero | Object và volume | Cluster managed không cho vào etcd |\n\nSnapshot etcd chụp mọi object, nhưng không chụp dữ liệu trong PersistentVolume. Khôi phục snapshot đưa cả cluster về thời điểm chụp ([Operating etcd](https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Operating etcd: Backing up an etcd cluster](https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/#backing-up-an-etcd-cluster)** (10 phút).\n\n"
+  },
+  "06-10-working-with-etcdctl-and-etcdutl": {
+   "id": "06-10-working-with-etcdctl-and-etcdutl",
+   "kind": "lesson",
+   "num": "06-10",
+   "title": "6.10 · Working with ETCDCTL and ETCDUTL",
+   "src": "lessons/06-10-working-with-etcdctl-and-etcdutl.md",
+   "html": "lessons/06-10-working-with-etcdctl-and-etcdutl.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Khôi phục xong, đổi hostPath trong etcd.yaml. Còn sửa gì khác bắt buộc?",
+      "options": [
+       "--data-dir phải đổi cùng",
+       "Không, chỉ hostPath",
+       "Đổi cổng 2379",
+       "Đổi --initial-cluster"
+      ],
+      "answer": 1,
+      "why": "Container vẫn thấy /var/lib/etcd; hostPath quyết định thư mục nào trên node được gắn vào đó."
+     },
+     {
+      "q": "Restore xong nhưng kubectl vẫn thấy object tạo sau lúc chụp. Vì sao?",
+      "options": [
+       "Snapshot hỏng, phải chụp lại",
+       "API server còn dữ liệu đệm cũ",
+       "etcd chưa đọc thư mục mới",
+       "Phải xoá object đó bằng tay"
+      ],
+      "answer": 1,
+      "why": "kube-apiserver giữ cache; khởi động lại control plane để đọc lại từ etcd."
+     }
+    ]
+   },
+   "md": "# Sao lưu và khôi phục etcd\n\n`etcdctl snapshot save` chụp etcd đang chạy (cần bốn cờ kết nối). `etcdutl snapshot restore` dựng một thư mục dữ liệu mới từ file chụp. Rồi trỏ etcd sang thư mục mới bằng cách sửa manifest.\n\n**Từ đã biết:** bốn cờ của etcdctl ([2.7](02-07-etcd-commands.md)), manifest etcd ([2.6](02-06-etcd-in-kubernetes.md)). **Từ mới:** `snapshot save`, `snapshot status`, `snapshot restore`, `--data-dir`, volume `etcd-data`. **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** thuộc quy trình sao lưu, khôi phục trên etcd 3.7, và biết một bẫy sau khi khôi phục.\n\n**Đã chạy thử** trên cluster kind v1.37 với etcd 3.7.0 (2026-11-25): các kết quả là đầu ra thật.\n\n## 1. Sao lưu\n\n```\netcdctl --endpoints=https://127.0.0.1:2379 \\\n  --cacert=/etc/kubernetes/pki/etcd/ca.crt \\\n  --cert=/etc/kubernetes/pki/etcd/server.crt \\\n  --key=/etc/kubernetes/pki/etcd/server.key \\\n  snapshot save /opt/snapshot.db\netcdutl snapshot status /opt/snapshot.db -w table\n```\n\nMong đợi: `Snapshot saved at /opt/snapshot.db`; bảng HASH, REVISION, TOTAL KEYS, TOTAL SIZE, VERSION `3.7.0`. Trên etcd 3.7, `etcdctl snapshot status` chỉ in hướng dẫn dùng: lệnh con này đã chuyển sang etcdutl.\n\n## 2. Khôi phục\n\n```\netcdutl snapshot restore /opt/snapshot.db --data-dir /var/lib/etcd-from-backup\n# trong /etc/kubernetes/manifests/etcd.yaml, đổi hostPath của volume etcd-data:\n#   - hostPath:\n#       path: /var/lib/etcd-from-backup      # trước là /var/lib/etcd\n#     name: etcd-data\n```\n\nChỉ cần đổi `hostPath`: trong container etcd vẫn thấy dữ liệu ở `/var/lib/etcd`, khớp `--data-dir` và `mountPath`. Sửa xong, kubelet tạo lại Pod etcd. \"Starting from etcd v3.6, users can only use etcdctl to take the data to a snapshot, but use etcdutl to restore\" ([etcd recovery](https://etcd.io/docs/v3.7/op-guide/recovery/)).\n\n## 3. Bẫy sau khi khôi phục\n\nKhi chạy thử: etcd đã chạy từ thư mục mới, nhưng `kubectl get deploy` vẫn thấy Deployment tạo *sau* lúc chụp. kube-apiserver còn giữ dữ liệu cũ trong bộ nhớ đệm. Khởi động lại kube-apiserver, controller-manager, scheduler (dời manifest ra rồi vào lại) thì cluster mới đúng trạng thái lúc chụp.\n\n## Mẹo phòng thi\n\n- Đường dẫn chứng chỉ: chép từ `etcd.yaml`, không đoán.\n- Không có etcdctl trên máy: gọi qua `kubectl -n kube-system exec etcd-<node> -- etcdctl ...` cho bước save (file nằm trong container; ghi vào `/var/lib/etcd` để thấy được trên node).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[etcd: Disaster recovery](https://etcd.io/docs/v3.7/op-guide/recovery/)** (10 phút) và [Operating etcd clusters for Kubernetes](https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/).\n\n"
+  },
+  "06-11-lab-backup-and-restore-methods": {
+   "id": "06-11-lab-backup-and-restore-methods",
+   "kind": "lab",
+   "num": "06-11",
+   "title": "6.11 · Lab: Backup and Restore Methods",
+   "src": "lessons/06-11-lab-backup-and-restore-methods.md",
+   "html": "lessons/06-11-lab-backup-and-restore-methods.html",
+   "quizzes": {},
+   "md": "# Lab: sao lưu và khôi phục etcd\n\nNamespace `lab-etcd` có hai Deployment. Bạn sao lưu etcd, script gây sự cố xoá hai Deployment đó, rồi bạn khôi phục etcd từ bản sao lưu để chúng quay lại.\n\n**Từ đã biết:** sao lưu và khôi phục etcd ([6.10](06-10-working-with-etcdctl-and-etcdutl.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`: `blue` và `red` trở lại.\n\n**Chạy trên:** kind (vào node control plane).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6. `don-dep` trả etcd về thư mục gốc và khởi động lại control plane.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/06-11.sh chuan-bi\ndocker exec -it cka-control-plane bash       # \"ssh\" vào control plane; etcdctl, etcdutl đã có\n```\n\nCâu 1–3: ghi vào `~/cka/lab/06-11.txt` (trong WSL).\n\n## Đề\n\n1. etcd đang chạy phiên bản nào?\n2. Địa chỉ client của etcd trên `127.0.0.1` là gì?\n3. File CA dùng cho `--cacert` của etcdctl là file nào?\n4. Sao lưu etcd vào `/opt/snapshot-pre-boot.db` trên `cka-control-plane`.\n5. Chạy `bash scripts/lab/06-11.sh su-co` trong WSL: hai Deployment bị xoá. Khôi phục etcd từ bản sao lưu vào `/var/lib/etcd-restore`, và cho etcd chạy từ thư mục đó.\n6. `blue` và `red` có mặt trở lại trong `lab-etcd`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/06-11.sh kiem-tra\nbash scripts/lab/06-11.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\n# trong node cka-control-plane\ngrep -E 'image:|listen-client-urls|trusted-ca-file|cert-file|key-file' /etc/kubernetes/manifests/etcd.yaml   # 1: 3.7.0  2: https://127.0.0.1:2379  3: /etc/kubernetes/pki/etcd/ca.crt\netcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt \\\n  --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key \\\n  snapshot save /opt/snapshot-pre-boot.db                       # 4\n# WSL: bash scripts/lab/06-11.sh su-co\netcdutl snapshot restore /opt/snapshot-pre-boot.db --data-dir /var/lib/etcd-restore   # 5\nsed -i 's#path: /var/lib/etcd$#path: /var/lib/etcd-restore#' /etc/kubernetes/manifests/etcd.yaml\n# đợi API server lên lại, rồi khởi động lại control plane để bỏ cache cũ:\ncd /etc/kubernetes/manifests; mkdir -p /root/tam\nmv kube-apiserver.yaml kube-controller-manager.yaml kube-scheduler.yaml /root/tam/; sleep 20\nmv /root/tam/*.yaml .\n# WSL: kubectl -n lab-etcd get deploy                               # 6: blue, red\n```\n\nCâu 5: `sed` trên chỉ đúng nếu hostPath đang là `/var/lib/etcd`; kiểm trước bằng `grep -A2 'name: etcd-data' etcd.yaml` ở phần `volumes`.\n\n</details>\n\n"
   },
   "0021-xac-thuc-va-tls": {
    "id": "0021-xac-thuc-va-tls",
@@ -5403,18 +5353,28 @@ window.COURSE = {
   "lessons/05-22-vertical-pod-autoscaler.html": "05-22-vertical-pod-autoscaler",
   "lessons/05-23-lab-vpa.md": "05-23-lab-vpa",
   "lessons/05-23-lab-vpa.html": "05-23-lab-vpa",
-  "lessons/0018-bao-tri-node.md": "0018-bao-tri-node",
-  "lessons/0018-bao-tri-node.html": "0018-bao-tri-node",
-  "lessons/0018b-bao-tri-node-thuc-hanh.md": "0018b-bao-tri-node-thuc-hanh",
-  "lessons/0018b-bao-tri-node-thuc-hanh.html": "0018b-bao-tri-node-thuc-hanh",
-  "lessons/0019-nang-cap-cluster-kubeadm.md": "0019-nang-cap-cluster-kubeadm",
-  "lessons/0019-nang-cap-cluster-kubeadm.html": "0019-nang-cap-cluster-kubeadm",
-  "lessons/0019b-nang-cap-cluster-kubeadm-thuc-hanh.md": "0019b-nang-cap-cluster-kubeadm-thuc-hanh",
-  "lessons/0019b-nang-cap-cluster-kubeadm-thuc-hanh.html": "0019b-nang-cap-cluster-kubeadm-thuc-hanh",
-  "lessons/0020-sao-luu-khoi-phuc-etcd.md": "0020-sao-luu-khoi-phuc-etcd",
-  "lessons/0020-sao-luu-khoi-phuc-etcd.html": "0020-sao-luu-khoi-phuc-etcd",
-  "lessons/0020b-sao-luu-khoi-phuc-etcd-thuc-hanh.md": "0020b-sao-luu-khoi-phuc-etcd-thuc-hanh",
-  "lessons/0020b-sao-luu-khoi-phuc-etcd-thuc-hanh.html": "0020b-sao-luu-khoi-phuc-etcd-thuc-hanh",
+  "lessons/06-01-section-introduction.md": "06-01-section-introduction",
+  "lessons/06-01-section-introduction.html": "06-01-section-introduction",
+  "lessons/06-02-os-upgrades.md": "06-02-os-upgrades",
+  "lessons/06-02-os-upgrades.html": "06-02-os-upgrades",
+  "lessons/06-03-lab-os-upgrades.md": "06-03-lab-os-upgrades",
+  "lessons/06-03-lab-os-upgrades.html": "06-03-lab-os-upgrades",
+  "lessons/06-04-kubernetes-releases-and-versioning.md": "06-04-kubernetes-releases-and-versioning",
+  "lessons/06-04-kubernetes-releases-and-versioning.html": "06-04-kubernetes-releases-and-versioning",
+  "lessons/06-05-kubernetes-releases-and-support-policy.md": "06-05-kubernetes-releases-and-support-policy",
+  "lessons/06-05-kubernetes-releases-and-support-policy.html": "06-05-kubernetes-releases-and-support-policy",
+  "lessons/06-06-cluster-upgrade-introduction.md": "06-06-cluster-upgrade-introduction",
+  "lessons/06-06-cluster-upgrade-introduction.html": "06-06-cluster-upgrade-introduction",
+  "lessons/06-07-demo-cluster-upgrade.md": "06-07-demo-cluster-upgrade",
+  "lessons/06-07-demo-cluster-upgrade.html": "06-07-demo-cluster-upgrade",
+  "lessons/06-08-lab-cluster-upgrade.md": "06-08-lab-cluster-upgrade",
+  "lessons/06-08-lab-cluster-upgrade.html": "06-08-lab-cluster-upgrade",
+  "lessons/06-09-backup-and-restore-methods.md": "06-09-backup-and-restore-methods",
+  "lessons/06-09-backup-and-restore-methods.html": "06-09-backup-and-restore-methods",
+  "lessons/06-10-working-with-etcdctl-and-etcdutl.md": "06-10-working-with-etcdctl-and-etcdutl",
+  "lessons/06-10-working-with-etcdctl-and-etcdutl.html": "06-10-working-with-etcdctl-and-etcdutl",
+  "lessons/06-11-lab-backup-and-restore-methods.md": "06-11-lab-backup-and-restore-methods",
+  "lessons/06-11-lab-backup-and-restore-methods.html": "06-11-lab-backup-and-restore-methods",
   "lessons/0021-xac-thuc-va-tls.md": "0021-xac-thuc-va-tls",
   "lessons/0021-xac-thuc-va-tls.html": "0021-xac-thuc-va-tls",
   "lessons/0021b-xac-thuc-va-tls-thuc-hanh.md": "0021b-xac-thuc-va-tls-thuc-hanh",
