@@ -319,18 +319,30 @@ window.COURSE = {
   {
    "title": "3 · Scheduling",
    "items": [
-    "0006-scheduling-thu-cong-va-label",
-    "0006b-scheduling-thu-cong-va-label-thuc-hanh",
-    "0007-taint-toleration-va-affinity",
-    "0007b-taint-toleration-va-affinity-thuc-hanh",
-    "0008-tai-nguyen-limitrange-quota",
-    "0008b-tai-nguyen-limitrange-quota-thuc-hanh",
-    "0009-daemonset-static-pod-priority",
-    "0009b-daemonset-static-pod-priority-thuc-hanh",
-    "0010-nhieu-scheduler-va-profile",
-    "0010b-scheduler-thu-hai-thuc-hanh",
-    "0011-admission-controller",
-    "0011b-admission-controller-thuc-hanh"
+    "03-01-section-introduction",
+    "03-02-manual-scheduling",
+    "03-03-lab-manual-scheduling",
+    "03-04-labels-and-selectors",
+    "03-05-lab-labels-and-selectors",
+    "03-06-taints-and-tolerations",
+    "03-07-lab-taints-and-tolerations",
+    "03-08-node-selectors",
+    "03-09-node-affinity",
+    "03-10-lab-node-affinity",
+    "03-11-taints-vs-node-affinity",
+    "03-12-resource-requirements-and-limits",
+    "03-13-lab-resource-limits",
+    "03-14-daemonsets",
+    "03-15-lab-daemonsets",
+    "03-16-static-pods",
+    "03-17-lab-static-pods",
+    "03-18-priority-classes",
+    "03-19-multiple-schedulers",
+    "03-20-lab-multiple-schedulers",
+    "03-21-configuring-scheduler-profiles",
+    "03-22-admission-controllers",
+    "03-23-validating-and-mutating-admission-controllers",
+    "03-24-lab-admission-controllers"
    ]
   },
   {
@@ -1481,580 +1493,562 @@ window.COURSE = {
    "quizzes": {},
    "md": "# Lab: lệnh imperative\n\nTám việc, mỗi việc một lệnh. Bấm giờ: mục tiêu là xong cả tám trong dưới 8 phút.\n\n**Từ đã biết:** lệnh imperative ([2.26](02-26-imperative-vs-declarative.md)). **Domain:** mọi domain. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** 8/8 câu đúng khi chạy `kiem-tra`, trong dưới 8 phút.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/8, làm theo đáp án cho 8/8.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/02-28.sh chuan-bi\nkubectl config set-context --current --namespace=lab-imp\n```\n\nMọi object tạo trong namespace `lab-imp`, trừ câu 6–7.\n\n## Đề\n\n1. Pod `nginx-pod` image `nginx:alpine`.\n2. Pod `redis` image `redis:alpine`, label `tier=db`.\n3. Service ClusterIP `redis-service` cổng 6379 trỏ tới Pod `redis`.\n4. Deployment `webapp` image `nginx:1.27`, 3 bản.\n5. Pod `custom-nginx` image `nginx:1.27`, container mở cổng 8080.\n6. Namespace `lab-dev-ns`.\n7. Deployment `redis-deploy` image `redis:7`, 2 bản, trong `lab-dev-ns`.\n8. Pod `httpd` image `httpd:alpine` và Service ClusterIP cùng tên cổng 80 trỏ tới nó, trong một lệnh.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/02-28.sh kiem-tra\nbash scripts/lab/02-28.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl run nginx-pod --image=nginx:alpine                             # 1\nkubectl run redis --image=redis:alpine --labels=tier=db                # 2\nkubectl expose pod redis --name=redis-service --port=6379              # 3\nkubectl create deployment webapp --image=nginx:1.27 --replicas=3      # 4\nkubectl run custom-nginx --image=nginx:1.27 --port=8080                # 5\nkubectl create namespace lab-dev-ns                                    # 6\nkubectl create deployment redis-deploy --image=redis:7 --replicas=2 -n lab-dev-ns   # 7\nkubectl run httpd --image=httpd:alpine --port=80 --expose              # 8\n```\n\nCâu 3: `expose pod` lấy label của Pod làm selector (`tier=db`). Câu 5: `--port` của `kubectl run` chỉ khai `containerPort`, không tạo Service.\n\n</details>\n\n"
   },
-  "0006-scheduling-thu-cong-va-label": {
-   "id": "0006-scheduling-thu-cong-va-label",
+  "03-01-section-introduction": {
+   "id": "03-01-section-introduction",
    "kind": "lesson",
-   "num": "0006",
-   "title": "6 · Scheduling thủ công, label và selector",
-   "src": "lessons/0006-scheduling-thu-cong-va-label.md",
-   "html": "lessons/0006-scheduling-thu-cong-va-label.html",
+   "num": "03-01",
+   "title": "3.1 · Scheduling: Section Introduction",
+   "src": "lessons/03-01-section-introduction.md",
+   "html": "lessons/03-01-section-introduction.html",
+   "quizzes": {},
+   "md": "# Phần 3: Pod chạy ở đâu\n\nPhần này là các luật quyết định Pod chạy trên node nào: gán tay, label, taint, affinity, tài nguyên, rồi các loại Pod đặc biệt (DaemonSet, static Pod), độ ưu tiên, scheduler thứ hai và admission controller.\n\n**Từ đã biết:** kube-scheduler lọc rồi chấm điểm node ([2.10](02-10-kube-scheduler.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** biết thứ tự 24 bài và chín lab của phần.\n\n## Bản đồ phần\n\n| Bài | Nội dung | Lab | Chạy trên |\n|---|---|---|---|\n| 3.2–3.3 | Gán node bằng tay (`nodeName`) | 3.3 | kind |\n| 3.4–3.5 | Label và selector | 3.5 | kind, Docker Desktop |\n| 3.6–3.7 | Taint và toleration | 3.7 | kind (cần nhiều node) |\n| 3.8–3.11 | nodeSelector, node affinity, so sánh với taint | 3.10 | kind |\n| 3.12–3.13 | Request, limit, LimitRange, ResourceQuota | 3.13 | kind, Docker Desktop |\n| 3.14–3.15 | DaemonSet | 3.15 | kind, Docker Desktop |\n| 3.16–3.17 | Static Pod | 3.17 | kind |\n| 3.18 | PriorityClass |  |  |\n| 3.19–3.21 | Nhiều scheduler, scheduler profile | 3.20 | kind, Docker Desktop |\n| 3.22–3.24 | Admission controller, ValidatingAdmissionPolicy | 3.24 | kind |\n\n## Mẹo phòng thi\n\nPod Pending: `kubectl describe pod`, đọc câu `0/3 nodes are available: ...`. Mỗi vế trong câu đó trỏ về một bài của phần này.\n\n"
+  },
+  "03-02-manual-scheduling": {
+   "id": "03-02-manual-scheduling",
+   "kind": "lesson",
+   "num": "03-02",
+   "title": "3.2 · Manual Scheduling",
+   "src": "lessons/03-02-manual-scheduling.md",
+   "html": "lessons/03-02-manual-scheduling.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Scheduler đang hỏng. Cách nào vẫn chạy được Pod trên cka-worker ngay?",
+      "q": "Pod có nodeName: cka-worker, node đó có taint NoSchedule. Chuyện gì xảy ra?",
       "options": [
-       "Thêm nodeSelector với kubernetes.io/hostname",
-       "Ghi spec.nodeName: cka-worker vào Pod mới",
-       "Gắn nhãn cho cka-worker rồi tạo Pod lại",
-       "Tạo Pod rồi kubectl edit thêm tên node vào"
+       "Pod bị từ chối ngay",
+       "Pod vẫn chạy trên node đó",
+       "Scheduler chọn node khác",
+       "Pod Pending không event"
       ],
       "answer": 1,
-      "why": "nodeName bỏ qua scheduler; kubelet nhận Pod luôn. nodeSelector vẫn cần scheduler. nodeName không sửa được sau khi Pod đã tạo."
+      "why": "nodeName bỏ qua scheduler; taint NoSchedule chỉ scheduler xét tới."
      },
      {
-      "q": "Selector nào chọn các node KHÔNG có key disk?",
+      "q": "Thêm nodeName vào Pod đang Pending. Lệnh nào?",
       "options": [
-       "-l 'disk notin (ssd)'",
-       "-l disk!=ssd,disk!=hdd",
-       "-l 'disk in ()'",
-       "-l '!disk'"
-      ],
-      "answer": 3,
-      "why": "Set-based: -l '!disk' là không có key. notin và != khớp cả node không có key, nhưng cũng khớp node có giá trị khác."
-     },
-     {
-      "q": "Event: 0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 node(s) didn't match Pod's node affinity/selector. Sửa thế nào?",
-      "options": [
-       "Gắn đúng nhãn mà nodeSelector đòi lên một worker",
-       "Tăng requests CPU của Pod để được ưu tiên hơn",
-       "Xoá taint của mọi worker trong cluster đi",
-       "Đổi restartPolicy của Pod thành Always"
-      ],
-      "answer": 0,
-      "why": "Hai worker không có taint, chỉ thiếu nhãn khớp selector. Gắn nhãn (hoặc sửa selector) là đủ; taint thuộc control-plane."
-     }
-    ]
-   },
-   "md": "# Scheduling thủ công, label và selector\n\nScheduler làm một việc: chọn node cho Pod chưa có node. Bài này cho bạn hai cách can thiệp đơn giản nhất: tự ghi tên node, hoặc dán nhãn lên node rồi bảo Pod chỉ chọn node có nhãn đó.\n\n**Từ đã biết:** kube-scheduler, kubelet ([bài 2](0002-thanh-phan-cluster.md)), label, selector ([bài 3](0003-pod-replicaset-deployment.md)). **Từ mới:** `nodeName`, `nodeSelector`, equality-based / set-based selector, `FailedScheduling`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** đặt một Pod lên đúng node bằng hai cách, và đọc được câu `0/3 nodes are available: ...` để biết vì sao Pod không lên node nào.\n\n## 1. `nodeName`: bỏ qua scheduler\n\nPod có `spec.nodeName` khác rỗng thì scheduler bỏ qua nó; kubelet của node đó nhận và chạy Pod luôn. `nodeName` thắng cả `nodeSelector` và affinity ([Assigning Pods to Nodes](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/)).\n\n```\napiVersion: v1\nkind: Pod\nmetadata:\n  name: manual\nspec:\n  nodeName: cka-worker2\n  containers:\n  - name: nginx\n    image: nginx:1.27\n```\n\nBa hệ quả, docs đều ghi rõ:\n\n- Không có event `Scheduled`: không ai lập lịch. Event đầu tiên là của kubelet.\n- Node không tồn tại: Pod nằm `Pending` mãi, không có lỗi rõ ràng.\n- `nodeName` bỏ qua cả taint `NoSchedule` (bài 7) và không kiểm tài nguyên trước; node thiếu tài nguyên thì kubelet từ chối Pod.\n\nĐề thi hay dùng `nodeName` cho câu \"scheduler đang hỏng, hãy chạy Pod này trên node X\". `nodeName` không sửa được trên Pod đã tạo: phải xoá rồi tạo lại.\n\n## 2. Label và selector, kỹ hơn\n\nHai kiểu selector ([Labels and Selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)):\n\n| Kiểu | Ví dụ với `-l` |\n|---|---|\n| Equality-based | `-l disk=ssd`, `-l disk!=ssd`, `-l app=web,tier=fe` (dấu phẩy là AND) |\n| Set-based | `-l 'disk in (ssd,hdd)'`, `-l 'disk notin (hdd)'`, `-l disk` (có key), `-l '!disk'` (không có key) |\n\nLệnh hay dùng:\n\n```\nkubectl label node cka-worker disk=ssd          # gắn\nkubectl label node cka-worker disk=nvme --overwrite\nkubectl label node cka-worker disk-             # gỡ: dấu trừ sau key\nkubectl get nodes -L disk                       # thêm cột DISK\nkubectl get pods --show-labels\n```\n\n## 3. `nodeSelector`: chỉ chọn node có nhãn\n\n`nodeSelector` là cách đơn giản nhất để giới hạn node: Pod chỉ được xếp lên node có *đủ* các nhãn liệt kê.\n\n```\nspec:\n  nodeSelector:\n    disk: ssd\n```\n\nKhông node nào khớp: Pod `Pending`, kèm event `FailedScheduling`. Câu trong event đếm node theo từng lý do, đọc nó như một bảng:\n\n```\n0/3 nodes are available: 1 node(s) had untolerated taint(s),\n2 node(s) didn't match Pod's node affinity/selector.\n```\n\nỞ đây: 1 node (control-plane) có taint, 2 worker không có nhãn đúng. Bài 7 giải thích phần taint.\n\n## Mẹo phòng thi\n\n- `kubectl run` không có cờ `--node-selector`; sinh YAML bằng `$do` rồi thêm 2 dòng `nodeSelector`.\n- Đọc `kubectl describe pod` phần Events trước khi đoán. Câu `0/N nodes are available` nói thẳng lý do.\n- Gỡ nhãn là `key-`, gỡ taint là `...:Effect-`: cùng một quy ước dấu trừ.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Assigning Pods to Nodes](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/)** (15 phút): đọc mục `nodeSelector` và `nodeName`; mục affinity để dành cho bài 7.\n\n",
-   "pair": "0006b-scheduling-thu-cong-va-label-thuc-hanh"
-  },
-  "0006b-scheduling-thu-cong-va-label-thuc-hanh": {
-   "id": "0006b-scheduling-thu-cong-va-label-thuc-hanh",
-   "kind": "lab",
-   "num": "0006b",
-   "title": "6b · nodeName, label, nodeSelector: thực hành",
-   "src": "lessons/0006b-scheduling-thu-cong-va-label-thuc-hanh.md",
-   "html": "lessons/0006b-scheduling-thu-cong-va-label-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Pod Pending, cột NODE có ghi tên node, không có event nào. Nghĩ đến gì?",
-      "options": [
-       "Scheduler đã chết trên control plane",
-       "Node đó thiếu CPU để chạy thêm Pod",
-       "nodeName trỏ tới một node không tồn tại",
-       "Image của container đang được tải về"
+       "kubectl edit pod",
+       "kubectl patch pod",
+       "kubectl replace --force -f",
+       "kubectl scale pod"
       ],
       "answer": 2,
-      "why": "Bước 3: nodeName=node-khong-co thì Pod Pending có tên node, không ai nhận và không ai báo gì."
-     },
-     {
-      "q": "Vì sao các Pod bình thường không lên cka-control-plane?",
-      "options": [
-       "Node đó có taint control-plane NoSchedule",
-       "kind không cài kubelet trên control-plane",
-       "Control-plane không có nhãn kubernetes.io/os",
-       "Scheduler chỉ biết tới các node worker"
-      ],
-      "answer": 0,
-      "why": "Bước 1: taint node-role.kubernetes.io/control-plane:NoSchedule. Pod không có toleration tương ứng thì không được xếp lên đó (bài 7)."
-     },
-     {
-      "q": "Bạn gắn nhãn đúng cho một node sau khi Pod đã Pending vì nodeSelector. Pod ra sao?",
-      "options": [
-       "Vẫn Pending, phải xoá Pod và tạo lại",
-       "Được xếp lên node đó khi scheduler thử lại",
-       "Bị xoá vì đã quá thời gian chờ lập lịch",
-       "Chạy trên control-plane vì là node cuối"
-      ],
-      "answer": 1,
-      "why": "Pod Pending nằm trong hàng đợi của scheduler; khi node thay đổi, scheduler xét lại và xếp Pod."
+      "why": "nodeName không sửa được trên Pod có sẵn; phải xoá và tạo lại."
      }
     ]
    },
-   "md": "# nodeName, label, nodeSelector: thực hành\n\nĐặt Pod lên node bằng tay, đặt nhầm tên node, gắn nhãn cho worker, rồi để Pod tự tìm node theo nhãn.\n\n**Từ đã biết:** `nodeName`, label, selector, `nodeSelector`, `FailedScheduling` ([bài 6](0006-scheduling-thu-cong-va-label.md)). **Từ mới:** `--overrides` của `kubectl run`, `-o custom-columns`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** một Pod chạy đúng node bạn chọn mà không qua scheduler, và một Pod chỉ chạy trên node có `disk=ssd`.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật (tên node đổi sang `cka-...`).\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 6: Pod có `nodeName` thì có event `Scheduled` không? Gỡ nhãn `disk` khỏi node bằng lệnh nào?\n\n### Bước 1 · Nhãn và taint có sẵn của node\n\n```\nkubectl config use-context kind-cka\nmkdir -p ~/cka/m3 && cd ~/cka/m3\nkubectl get nodes --show-labels\nkubectl get nodes -o custom-columns=NAME:.metadata.name,TAINTS:.spec.taints\n```\n\nMong đợi: mỗi node có sẵn các nhãn như `kubernetes.io/arch=amd64`, `kubernetes.io/os=linux`, `kubernetes.io/hostname=<tên node>`. Cột TAINTS: `cka-control-plane` có `[map[effect:NoSchedule key:node-role.kubernetes.io/control-plane]]`, hai worker là `<none>`. Taint này là lý do Pod thường không lên control-plane.\n\nTôi đã xong bước 1\n\n### Bước 2 · `nodeName`\n\n```\ncat > manual.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: manual\nspec:\n  nodeName: cka-worker2\n  containers:\n  - name: nginx\n    image: nginx:1.27\nEOF\nkubectl apply -f manual.yaml\nkubectl get pod manual -o wide\nkubectl describe pod manual | sed -n '/^Events:/,$p'\n```\n\nMong đợi: `manual` Running trên `cka-worker2`. Events chỉ có `Pulled`, `Created`, `Started` từ `kubelet`: không có dòng `Scheduled` từ `default-scheduler`.\n\nTôi đã xong bước 2\n\n### Bước 3 · `nodeName` sai\n\n```\nsed 's/cka-worker2/node-khong-co/; s/name: manual/name: manual2/' manual.yaml | kubectl apply -f -\nsleep 5\nkubectl get pod manual2 -o wide\n```\n\nMong đợi: `manual2` ở `Pending`, cột NODE ghi `node-khong-co`. Không node nào nhận nó, và không có event nào giải thích. Đây là bẫy đề thi: Pending có tên node nghĩa là tên node sai, không phải lỗi scheduler.\n\nTôi đã xong bước 3\n\n### Bước 4 · Gắn nhãn, lọc bằng selector\n\n```\nkubectl label node cka-worker disk=ssd\nkubectl label node cka-worker2 disk=hdd\nkubectl get nodes -L disk\nkubectl get nodes -l disk=ssd\nkubectl get nodes -l 'disk in (ssd,hdd)' -o name\nkubectl get nodes -l '!disk' -o name\n```\n\nMong đợi: cột DISK: control-plane trống, `cka-worker` `ssd`, `cka-worker2` `hdd`. `-l disk=ssd` chỉ ra `cka-worker`. Set-based `in` ra hai worker. `'!disk'` ra `node/cka-control-plane`.\n\nTôi đã xong bước 4\n\n### Bước 5 · `nodeSelector` khớp và không khớp\n\n`--overrides` ghép một đoạn JSON vào Pod mà `kubectl run` sinh ra: tiện cho lab, trong phòng thi thì dùng YAML.\n\n```\nkubectl run ns1 --image=nginx:1.27 --overrides='{\"spec\":{\"nodeSelector\":{\"disk\":\"ssd\"}}}'\nkubectl run ns2 --image=nginx:1.27 --overrides='{\"spec\":{\"nodeSelector\":{\"disk\":\"nvme\"}}}'\nsleep 5\nkubectl get pod ns1 ns2 -o wide\nkubectl describe pod ns2 | grep FailedScheduling\n```\n\nMong đợi: `ns1` Running trên `cka-worker`. `ns2` Pending, event: `0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 node(s) didn't match Pod's node affinity/selector. preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.` Đọc: 1 node có taint, 2 node sai nhãn; đuổi Pod khác (preemption) cũng không giúp gì.\n\nTôi đã xong bước 5\n\n### Bước 6 · Sửa `ns2` mà không động vào Pod, rồi dọn dẹp\n\n```\nkubectl label node cka-worker2 disk=nvme --overwrite\nsleep 5; kubectl get pod ns2 -o wide\nkubectl delete pod manual manual2 ns1 ns2\nkubectl label node cka-worker2 disk=hdd --overwrite\n```\n\nMong đợi: khi có node mang `disk=nvme`, scheduler thử lại và vài giây sau `ns2` Running trên `cka-worker2`, không cần đụng tới Pod. Giữ nhãn `disk` cho bài 7b.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nHai cách sửa Pod Pending vì selector: sửa Pod (xoá, sửa YAML, tạo lại) hoặc sửa node (gắn nhãn). Đọc kỹ đề yêu cầu cái nào; \"không được sửa Pod\" là câu hay gặp.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Assign Pods to Nodes](https://kubernetes.io/docs/tasks/configure-pod-container/assign-pods-nodes/)** (10 phút): bài task chính thức, đúng các bước 4 và 5.\n\n",
-   "pair": "0006-scheduling-thu-cong-va-label"
+   "md": "# Gán node bằng tay\n\nScheduler chỉ làm một việc: ghi tên node vào trường `spec.nodeName`. Bạn tự ghi trường đó thì không cần scheduler, Pod đi thẳng tới kubelet của node đó.\n\n**Từ đã biết:** scheduler, `spec.nodeName` ([2.10](02-10-kube-scheduler.md)). **Từ mới:** `nodeName`, Binding, `replace --force`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** biết vì sao không sửa được `nodeName` của Pod đang có, và cách làm thay.\n\n## 1. nodeName\n\n```\napiVersion: v1\nkind: Pod\nmetadata:\n  name: nginx\nspec:\n  nodeName: cka-worker       # bỏ qua scheduler\n  containers:\n  - name: nginx\n    image: nginx:1.27\n```\n\nDocs: `nodeName` \"bypasses the scheduler\"; kubelet của node đó chạy Pod. Tên node sai hoặc node không đủ tài nguyên thì Pod không chạy được, và không có scheduler nào thử node khác ([nodeName](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodename)). Taint `NoSchedule` cũng không chặn, vì chỉ scheduler đọc taint đó.\n\n## 2. Pod đã có thì sao\n\n`nodeName` chỉ đặt được lúc tạo Pod. Pod đang Pending muốn gán node:\n\n```\nkubectl get pod nginx -o yaml > nginx.yaml   # thêm nodeName dưới spec\nkubectl replace --force -f nginx.yaml       # xoá rồi tạo lại\n```\n\nCách khác mà scheduler dùng là tạo object Binding cho Pod qua API; trong phòng thi `replace --force` nhanh hơn.\n\n## Mẹo phòng thi\n\nGán tay xong, kiểm `kubectl get pod -o wide` cột NODE. Pod nằm `Pending` mãi dù đã có nodeName: sai tên node (`kubectl get nodes`).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Assigning Pods to Nodes: nodeName](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodename)** (5 phút).\n\n"
   },
-  "0007-taint-toleration-va-affinity": {
-   "id": "0007-taint-toleration-va-affinity",
+  "03-03-lab-manual-scheduling": {
+   "id": "03-03-lab-manual-scheduling",
+   "kind": "lab",
+   "num": "03-03",
+   "title": "3.3 · Lab: Manual Scheduling",
+   "src": "lessons/03-03-lab-manual-scheduling.md",
+   "html": "lessons/03-03-lab-manual-scheduling.html",
+   "quizzes": {},
+   "md": "# Lab: gán node bằng tay\n\nScript tắt scheduler rồi tạo Pod `nginx`. Bạn cho nó chạy trên một worker, rồi chuyển sang control plane, mà không bật lại scheduler.\n\n**Từ đã biết:** nodeName ([3.2](03-02-manual-scheduling.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (script vào node control plane để tắt scheduler).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/4, làm theo đáp án cho 4/4. `don-dep` bật lại scheduler.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-03.sh chuan-bi\nkubectl config set-context --current --namespace=lab-ms\n```\n\nCâu 1: ghi vào `~/cka/lab/03-03.txt`. File Pod ở `~/cka/lab/03-03/nginx.yaml`.\n\n## Đề\n\n1. Pod `nginx` đang ở trạng thái gì?\n2. Cho Pod `nginx` chạy trên `cka-worker`.\n3. Chuyển Pod `nginx` sang chạy trên `cka-control-plane`.\n4. Làm câu 2–3 mà không bật lại scheduler.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-03.sh kiem-tra\nbash scripts/lab/03-03.sh don-dep          # bật lại scheduler\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get pod nginx                      # 1: Pending, describe không có event\nkubectl -n kube-system get pod | grep scheduler    # không có scheduler\n# 2: thêm \"  nodeName: cka-worker\" ngay dưới \"spec:\" trong nginx.yaml\nkubectl replace --force -f ~/cka/lab/03-03/nginx.yaml\nkubectl get pod nginx -o wide\n# 3: đổi thành nodeName: cka-control-plane, replace --force lại\n```\n\nCâu 3 chạy được dù control plane có taint `NoSchedule`: taint đó chỉ scheduler xét, còn `nodeName` bỏ qua scheduler.\n\n</details>\n\n"
+  },
+  "03-04-labels-and-selectors": {
+   "id": "03-04-labels-and-selectors",
    "kind": "lesson",
-   "num": "0007",
-   "title": "7 · Taint, toleration và node affinity",
-   "src": "lessons/0007-taint-toleration-va-affinity.md",
-   "html": "lessons/0007-taint-toleration-va-affinity.html",
+   "num": "03-04",
+   "title": "3.4 · Labels and Selectors",
+   "src": "lessons/03-04-labels-and-selectors.md",
+   "html": "lessons/03-04-labels-and-selectors.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Node có taint gpu=true:NoSchedule. Pod có toleration đúng cho taint đó. Pod chắc chắn chạy ở đâu?",
+      "q": "kubectl get pods -l env=prod,tier=frontend lấy Pod nào?",
       "options": [
-       "Luôn trên node có taint gpu đó",
-       "Không chắc: node gpu hoặc node thường",
-       "Luôn trên node không có taint nào",
-       "Không node nào, vì taint chặn mọi Pod"
+       "Có env=prod hoặc tier=frontend",
+       "Có cả env=prod và tier=frontend",
+       "Có env=prod, không có tier",
+       "Có tier=frontend, env khác prod"
       ],
       "answer": 1,
-      "why": "Toleration chỉ cho phép, không bắt buộc. Muốn bắt Pod lên node gpu thì thêm node affinity hoặc nodeSelector."
+      "why": "Dấu phẩy trong selector là AND."
      },
      {
-      "q": "Effect nào đuổi cả Pod đang chạy trên node?",
+      "q": "Đếm Pod có env=dev. Lệnh nào cho đúng con số?",
       "options": [
-       "PreferNoSchedule",
+       "kubectl get pods -l env=dev | wc -l",
+       "kubectl get pods -l env=dev --no-headers | wc -l",
+       "kubectl count pods -l env=dev",
+       "kubectl get pods env=dev --count"
+      ],
+      "answer": 1,
+      "why": "Không có --no-headers thì dòng tiêu đề bị đếm thêm."
+     }
+    ]
+   },
+   "md": "# Label và selector\n\nLabel là cặp khoá–giá trị gắn lên object. Selector là điều kiện lọc theo label. ReplicaSet, Service, NetworkPolicy, node affinity đều tìm object bằng selector.\n\n**Từ đã biết:** selector của ReplicaSet, Service ([2.16](02-16-replicasets.md), [2.20](02-20-services.md)). **Từ mới:** equality-based, set-based selector, annotation, `-l`, `--show-labels`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 7 phút.\n\n**Sau bài này bạn có:** lọc được Pod theo nhiều label cùng lúc và đếm nhanh kết quả.\n\n## 1. Hai kiểu selector\n\n| Kiểu | Viết | Nghĩa |\n|---|---|---|\n| Equality-based | `env=prod`, `tier!=db` | Bằng, khác |\n| Set-based | `env in (prod,qa)`, `!bu` | Thuộc tập, không có khoá |\n\nNhiều điều kiện cách nhau dấu phẩy là AND ([Labels](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)). Trong YAML, `matchLabels` là equality, `matchExpressions` là set-based.\n\n## 2. Lệnh\n\n```\nkubectl get pods --show-labels\nkubectl get pods -l env=prod,tier=frontend\nkubectl get pods -l 'env in (prod,qa)'\nkubectl get pods -l env=dev --no-headers | wc -l     # đếm\nkubectl get all -l env=prod                           # nhiều loại object\nkubectl label pod web tier=frontend                   # thêm\nkubectl label pod web tier-                           # xoá\n```\n\n`get all` chỉ gồm vài loại thường dùng (Pod, Service, Deployment, ReplicaSet, DaemonSet, StatefulSet, Job, CronJob), không gồm ConfigMap, Secret.\n\n## 3. Annotation\n\nAnnotation cũng là cặp khoá–giá trị, nhưng không dùng để chọn object; nó chứa thông tin cho công cụ (vd `kubectl.kubernetes.io/last-applied-configuration`, bài 2.27).\n\n## Mẹo phòng thi\n\nĐếm nhanh: `--no-headers | wc -l`. Quên `--no-headers` là thừa một dòng tiêu đề.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Labels and Selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)** (10 phút).\n\n"
+  },
+  "03-05-lab-labels-and-selectors": {
+   "id": "03-05-lab-labels-and-selectors",
+   "kind": "lab",
+   "num": "03-05",
+   "title": "3.5 · Lab: Labels and Selectors",
+   "src": "lessons/03-05-lab-labels-and-selectors.md",
+   "html": "lessons/03-05-lab-labels-and-selectors.html",
+   "quizzes": {},
+   "md": "# Lab: label và selector\n\nNamespace `lab-label` có 11 Pod, một ReplicaSet và một Service với nhiều tổ hợp label. Bạn đếm, lọc, và sửa một ReplicaSet có selector sai.\n\n**Từ đã biết:** label, selector ([3.4](03-04-labels-and-selectors.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-05.sh chuan-bi\nkubectl config set-context --current --namespace=lab-label\n```\n\nCâu 1–4: ghi vào `~/cka/lab/03-05.txt`.\n\n## Đề\n\n1. Bao nhiêu Pod có label `env=dev`?\n2. Bao nhiêu Pod có label `bu=finance`?\n3. Bao nhiêu object (mọi loại mà `get all` liệt kê) có label `env=prod`?\n4. Pod nào có cả `env=prod`, `bu=finance`, `tier=frontend`? Ghi tên.\n5. `~/cka/lab/03-05/replicaset-definition-1.yaml` apply bị lỗi. Sửa cho tạo được `replicaset-1`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-05.sh kiem-tra\nbash scripts/lab/03-05.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get pods -l env=dev --no-headers | wc -l          # 1: 7\nkubectl get pods -l bu=finance --no-headers | wc -l       # 2: 9\nkubectl get all -l env=prod --no-headers | wc -l          # 3: 6 (4 Pod, 1 Service, 1 ReplicaSet)\nkubectl get pods -l env=prod,bu=finance,tier=frontend     # 4: app-1-zz\n# 5: selector tier: front-end khác label template tier: nginx → sửa template thành tier: front-end\nkubectl apply -f ~/cka/lab/03-05/replicaset-definition-1.yaml\n```\n\nCâu 3: Pod của ReplicaSet `db-2` cũng có `env=prod` vì nó lấy label từ template; nên đếm cả Pod đó.\n\n</details>\n\n"
+  },
+  "03-06-taints-and-tolerations": {
+   "id": "03-06-taints-and-tolerations",
+   "kind": "lesson",
+   "num": "03-06",
+   "title": "3.6 · Taints and Tolerations",
+   "src": "lessons/03-06-taints-and-tolerations.md",
+   "html": "lessons/03-06-taints-and-tolerations.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Effect nào đuổi cả Pod đang chạy không tolerate?",
+      "options": [
        "NoSchedule",
+       "PreferNoSchedule",
        "NoExecute",
        "NoAdmit"
       ],
       "answer": 2,
-      "why": "NoExecute đuổi Pod không có toleration ngay; Pod có toleration kèm tolerationSeconds thì ở lại đúng chừng đó giây."
+      "why": "NoExecute chặn Pod mới và đuổi Pod đang có; NoSchedule chỉ chặn Pod mới."
      },
      {
-      "q": "Affinity có hai nodeSelectorTerms, mỗi term một matchExpression. Node cần thoả gì?",
+      "q": "Pod có toleration cho taint của cka-worker. Pod sẽ chạy ở đâu?",
       "options": [
-       "Thoả cả hai term cùng một lúc",
-       "Thoả term có weight cao hơn",
-       "Thoả term được viết trước tiên",
-       "Thoả ít nhất một trong hai term"
+       "Luôn trên cka-worker",
+       "Trên bất kỳ node nào hợp",
+       "Chỉ trên control plane",
+       "Không chạy cho tới khi gỡ taint"
       ],
-      "answer": 3,
-      "why": "Các nodeSelectorTerms là OR. Trong một term, các matchExpressions là AND."
-     },
-     {
-      "q": "Bạn đổi nhãn của node sau khi Pod có required node affinity đã chạy trên đó. Pod ra sao?",
-      "options": [
-       "Ở lại, vì IgnoredDuringExecution",
-       "Bị đuổi ngay để xếp lại chỗ khác",
-       "Bị khởi động lại container ngay",
-       "Chuyển sang trạng thái Pending"
-      ],
-      "answer": 0,
-      "why": "Tên field nói rõ: Required/Preferred DuringScheduling, IgnoredDuringExecution. Chỉ xét lúc lập lịch."
+      "answer": 1,
+      "why": "Toleration chỉ cho phép; không kéo Pod về node bị taint."
      }
     ]
    },
-   "md": "# Taint, toleration và node affinity\n\nHai cơ chế đi ngược chiều nhau. Taint là node đẩy Pod ra: \"đừng đến đây trừ khi chịu được\". Affinity là Pod kéo về node: \"chỉ đến chỗ có nhãn này\". Muốn một nhóm node dành riêng cho một nhóm Pod thì cần cả hai.\n\n**Từ đã biết:** label, `nodeSelector`, `FailedScheduling`, taint của control-plane ([bài 6b](0006b-scheduling-thu-cong-va-label-thuc-hanh.md)). **Từ mới:** taint, effect (`NoSchedule`, `PreferNoSchedule`, `NoExecute`), toleration, `tolerationSeconds`, node affinity (`required...`, `preferred...`), operator. **Domain:** Workloads & Scheduling. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** viết đúng toleration cho một taint cho trước, chọn đúng giữa nodeSelector và affinity, và biết vì sao toleration một mình không giữ Pod trên node riêng.\n\n## 1. Taint: node từ chối Pod\n\nLệnh theo [Taints and Tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/):\n\n```\nkubectl taint nodes node1 key1=value1:NoSchedule     # thêm\nkubectl taint nodes node1 key1=value1:NoSchedule-    # gỡ: dấu trừ ở cuối\n```\n\n| Effect | Pod mới | Pod đang chạy |\n|---|---|---|\n| `NoSchedule` | Không được xếp lên (trừ khi có toleration) | Ở lại |\n| `PreferNoSchedule` | Scheduler cố tránh, hết chỗ thì vẫn xếp | Ở lại |\n| `NoExecute` | Không được xếp lên | **Bị đuổi**, trừ khi có toleration; `tolerationSeconds` cho ở lại một lúc rồi mới đuổi |\n\n## 2. Toleration: Pod chịu được taint\n\n```\ntolerations:\n- key: \"gpu\"\n  operator: \"Equal\"      # mặc định; so cả value\n  value: \"true\"\n  effect: \"NoSchedule\"\n- key: \"maint\"\n  operator: \"Exists\"     # chỉ cần có key, không ghi value\n  effect: \"NoExecute\"\n  tolerationSeconds: 60\n```\n\nToleration với `key` rỗng và `operator: Exists` chịu được mọi taint. Đây là cách kube-proxy (một DaemonSet) chạy được trên cả control-plane.\n\n**Điểm hay nhầm:** toleration chỉ *cho phép* Pod lên node có taint; nó không *bắt* Pod lên đó. Pod có toleration vẫn có thể bị xếp lên node thường.\n\n## 3. Node affinity: Pod chọn node, mạnh hơn nodeSelector\n\nHai loại ([Node affinity](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#node-affinity)):\n\n- `requiredDuringSchedulingIgnoredDuringExecution`: bắt buộc, giống nodeSelector nhưng có toán tử.\n- `preferredDuringSchedulingIgnoredDuringExecution`: ưu tiên, có `weight` 1–100; không có node khớp thì vẫn xếp chỗ khác.\n\n\"IgnoredDuringExecution\" nghĩa là: đổi nhãn node sau khi Pod đã chạy thì Pod không bị đuổi.\n\n```\naffinity:\n  nodeAffinity:\n    requiredDuringSchedulingIgnoredDuringExecution:\n      nodeSelectorTerms:\n      - matchExpressions:\n        - key: disk\n          operator: In\n          values: [\"ssd\", \"nvme\"]\n```\n\nToán tử: `In`, `NotIn`, `Exists`, `DoesNotExist`, `Gt`, `Lt`. Nhiều `nodeSelectorTerms` là OR; nhiều `matchExpressions` trong một term là AND. `NotIn` khớp cả node không có key đó.\n\n## 4. Ghép hai cơ chế: node dành riêng\n\n| Chỉ dùng | Kết quả |\n|---|---|\n| Taint + toleration | Pod lạ không lên node GPU, nhưng Pod GPU vẫn có thể lên node thường. |\n| Affinity | Pod GPU chỉ lên node GPU, nhưng Pod lạ vẫn lên node GPU được. |\n| **Cả hai** | Node GPU chỉ có Pod GPU, Pod GPU chỉ ở node GPU. |\n\n## Mẹo phòng thi\n\n- Không nhớ YAML affinity: `kubectl explain pod.spec.affinity.nodeAffinity --recursive`, hoặc Ctrl+F \"requiredDuringScheduling\" trên trang Assigning Pods to Nodes.\n- Đọc taint của node bằng `kubectl describe node X | grep Taints` rồi chép nguyên key, value, effect vào toleration: sai một chữ là không khớp.\n- Taint `NoExecute` trên một node đang chạy app thật sẽ đuổi Pod ngay. Đọc kỹ đề có cho làm vậy không.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Taints and Tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/)** (15 phút): đọc kỹ ví dụ về node dành riêng và các taint tự động như `node.kubernetes.io/not-ready`.\n\n",
-   "pair": "0007b-taint-toleration-va-affinity-thuc-hanh"
+   "md": "# Taint và toleration\n\nTaint gắn lên node để đẩy Pod ra xa. Toleration gắn lên Pod để chịu được taint đó. Toleration không kéo Pod về node; nó chỉ cho phép Pod được đặt ở đó.\n\n**Từ đã biết:** scheduler lọc node ([2.10](02-10-kube-scheduler.md)). **Từ mới:** taint, toleration, effect `NoSchedule`/`PreferNoSchedule`/`NoExecute`, `operator: Exists`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** đặt và gỡ taint bằng một lệnh, và viết toleration khớp đúng.\n\n## 1. Taint trên node\n\n```\nkubectl taint nodes cka-worker spray=mortein:NoSchedule     # đặt\nkubectl taint nodes cka-worker spray=mortein:NoSchedule-    # gỡ (dấu - cuối)\nkubectl describe node cka-worker | grep Taints\n```\n\n| Effect | Nghĩa |\n|---|---|\n| `NoSchedule` | Pod không tolerate thì không được xếp vào node |\n| `PreferNoSchedule` | Scheduler cố tránh, nhưng không cấm |\n| `NoExecute` | Như NoSchedule, và đuổi cả Pod đang chạy không tolerate |\n\nNguồn: [Taints and Tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/). Node control plane của kubeadm có sẵn `node-role.kubernetes.io/control-plane:NoSchedule`.\n\n## 2. Toleration trên Pod\n\n```\nspec:\n  tolerations:\n  - key: spray\n    operator: Equal          # Equal: so cả value; Exists: chỉ cần có key\n    value: mortein\n    effect: NoSchedule\n```\n\nVới `NoExecute`, thêm `tolerationSeconds` để Pod ở lại một lúc rồi mới bị đuổi. Node mất liên lạc bị gắn `node.kubernetes.io/unreachable:NoExecute`; mọi Pod được tự thêm toleration 300 giây cho taint này.\n\n## 3. Toleration không kéo Pod về\n\nPod `bee` tolerate `spray=mortein` vẫn có thể chạy trên một node không có taint nào. Muốn Pod chỉ chạy trên node đó, cần thêm node affinity (bài 3.11).\n\n## Mẹo phòng thi\n\nViết toleration không nhớ field: `kubectl explain pod.spec.tolerations`. Gỡ taint quên dấu `-` là lệnh báo lỗi taint đã tồn tại.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Taints and Tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/)** (12 phút).\n\n"
   },
-  "0007b-taint-toleration-va-affinity-thuc-hanh": {
-   "id": "0007b-taint-toleration-va-affinity-thuc-hanh",
+  "03-07-lab-taints-and-tolerations": {
+   "id": "03-07-lab-taints-and-tolerations",
    "kind": "lab",
-   "num": "0007b",
-   "title": "7b · Taint, toleration, affinity: thực hành",
-   "src": "lessons/0007b-taint-toleration-va-affinity-thuc-hanh.md",
-   "html": "lessons/0007b-taint-toleration-va-affinity-thuc-hanh.html",
+   "num": "03-07",
+   "title": "3.7 · Lab: Taints and Tolerations",
+   "src": "lessons/03-07-lab-taints-and-tolerations.md",
+   "html": "lessons/03-07-lab-taints-and-tolerations.html",
+   "quizzes": {},
+   "md": "# Lab: taint và toleration\n\nScript khoá `cka-worker2` bằng một taint để cluster giống cluster một worker. Bạn taint `cka-worker`, thấy Pod không có toleration nằm chờ, viết toleration, rồi gỡ taint control plane.\n\n**Từ đã biết:** taint, toleration ([3.6](03-06-taints-and-tolerations.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 7/7 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (cần nhiều node).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/7, làm theo đáp án cho 7/7. `don-dep` trả lại taint của control plane và gỡ hai taint của lab.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-07.sh chuan-bi\nkubectl config set-context --current --namespace=lab-taint\n```\n\nCâu 1, 2, 6: ghi vào `~/cka/lab/03-07.txt`.\n\n## Đề\n\n1. Cluster có bao nhiêu node?\n2. `cka-worker` có bao nhiêu taint?\n3. Đặt taint `spray=mortein:NoSchedule` lên `cka-worker`.\n4. Tạo Pod `mosquito` image `nginx:1.27`, không toleration. Nó ở trạng thái gì, vì sao?\n5. Tạo Pod `bee` image `nginx:1.27` có toleration cho taint ở câu 3. Nó chạy trên node nào?\n6. Node `cka-control-plane` có taint gì? Ghi dạng `key:effect`.\n7. Gỡ taint đó. Pod `mosquito` giờ chạy ở đâu?\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-07.sh kiem-tra\nbash scripts/lab/03-07.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get nodes                                        # 1: 3\nkubectl describe node cka-worker | grep Taints           # 2: <none> → 0\nkubectl taint nodes cka-worker spray=mortein:NoSchedule  # 3\nkubectl run mosquito --image=nginx:1.27                  # 4: Pending\nkubectl describe pod mosquito | tail -3                  #    0/3 nodes are available: ... untolerated taint(s)\nkubectl run bee --image=nginx:1.27 --dry-run=client -o yaml > bee.yaml\n# thêm dưới spec:\n#   tolerations:\n#   - {key: spray, operator: Equal, value: mortein, effect: NoSchedule}\nkubectl apply -f bee.yaml; kubectl get pod bee -o wide   # 5: cka-worker\nkubectl describe node cka-control-plane | grep Taints    # 6: node-role.kubernetes.io/control-plane:NoSchedule\nkubectl taint nodes cka-control-plane node-role.kubernetes.io/control-plane:NoSchedule-   # 7\nkubectl get pod mosquito -o wide                          #    cka-control-plane\n```\n\n</details>\n\n"
+  },
+  "03-08-node-selectors": {
+   "id": "03-08-node-selectors",
+   "kind": "lesson",
+   "num": "03-08",
+   "title": "3.8 · Node Selectors",
+   "src": "lessons/03-08-node-selectors.md",
+   "html": "lessons/03-08-node-selectors.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Ở bước 3, vì sao Pod mới của spread nằm Pending thay vì chạy lại?",
+      "q": "Cần Pod chạy trên node size=large hoặc size=medium. Dùng gì?",
       "options": [
-       "ReplicaSet đã ngừng tạo Pod thay thế",
-       "Ba node đều có taint mà Pod không chịu được",
-       "Image nginx bị xoá khi Pod bị đuổi đi",
-       "Deployment bị tạm dừng sau lần đuổi Pod"
-      ],
-      "answer": 1,
-      "why": "Control-plane (NoSchedule), worker2 (gpu NoSchedule), worker (maint NoExecute): không node nào nhận Pod không có toleration."
-     },
-     {
-      "q": "Toleration nào khớp taint maint=now:NoExecute?",
-      "options": [
-       "key: maint, operator: Exists, effect: NoExecute",
-       "key: maint, operator: Equal, value: later, effect: NoExecute",
-       "key: maint, operator: Exists, effect: NoSchedule",
-       "key: now, operator: Equal, value: maint, effect: NoExecute"
-      ],
-      "answer": 0,
-      "why": "Exists không so value, chỉ cần key và effect khớp. Equal thì value phải đúng \"now\"; effect phải đúng NoExecute."
-     },
-     {
-      "q": "Đổi operator In thành NotIn rồi apply. Vì sao Pod chuyển node?",
-      "options": [
-       "Scheduler dời Pod cũ sang node khác ngay",
-       "kubelet tự kiểm lại affinity mỗi phút",
-       "Template đổi nên Deployment tạo Pod mới",
-       "NotIn kích hoạt NoExecute lên worker cũ"
+       "nodeSelector hai dòng",
+       "nodeName",
+       "node affinity với In",
+       "toleration"
       ],
       "answer": 2,
-      "why": "Affinity là IgnoredDuringExecution. Pod chuyển vì template đổi: Deployment tạo ReplicaSet mới, Pod mới được lập lịch theo luật mới."
+      "why": "nodeSelector chỉ so bằng và là AND; \"hoặc\" cần matchExpressions với operator In."
      }
     ]
    },
-   "md": "# Taint, toleration, affinity: thực hành\n\nBiến `cka-worker2` thành node GPU dành riêng, thả một taint NoExecute để thấy Pod bị đuổi, rồi chuyển một Deployment giữa hai worker bằng affinity.\n\n**Từ đã biết:** taint, effect, toleration, node affinity, operator ([bài 7](0007-taint-toleration-va-affinity.md)); nhãn `disk=ssd`/`disk=hdd` trên hai worker ([bài 6b](0006b-scheduling-thu-cong-va-label-thuc-hanh.md)). **Từ mới:** không. **Domain:** Workloads & Scheduling. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** một Pod GPU chỉ chạy trên node GPU, và đã tự thấy toleration một mình không đủ.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 7: lệnh gỡ taint `gpu=true:NoSchedule` khỏi `cka-worker2`? `NotIn` có khớp node không có key không?\n\n### Bước 1 · Taint worker2, xem Pod tránh nó\n\n```\ncd ~/cka/m3\nkubectl get nodes -L disk\nkubectl taint nodes cka-worker2 gpu=true:NoSchedule\nkubectl create deployment spread --image=nginx:1.27 --replicas=4\nkubectl rollout status deploy/spread\nkubectl get pods -l app=spread -o wide\n```\n\nMong đợi: `cka-worker` `ssd`, `cka-worker2` `hdd` (từ bài 6b; nếu thiếu thì gắn lại). `node/cka-worker2 tainted`. Cả 4 Pod `spread-...` chạy trên `cka-worker`: control-plane và worker2 đều có taint.\n\nTôi đã xong bước 1\n\n### Bước 2 · Pod GPU: toleration + nodeSelector\n\n```\ncat > tol.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: gpu-job\nspec:\n  nodeSelector:\n    disk: hdd\n  tolerations:\n  - key: \"gpu\"\n    operator: \"Equal\"\n    value: \"true\"\n    effect: \"NoSchedule\"\n  containers:\n  - name: nginx\n    image: nginx:1.27\nEOF\nkubectl apply -f tol.yaml\nsed 's/name: gpu-job/name: no-tol/' tol.yaml | sed '/tolerations:/,/effect/d' | kubectl apply -f -\nsleep 5\nkubectl get pod gpu-job no-tol -o wide\nkubectl describe pod no-tol | grep FailedScheduling\n```\n\nMong đợi: `gpu-job` Running trên `cka-worker2`. `no-tol` (cùng nodeSelector, không có toleration) Pending: `0/3 nodes are available: 1 node(s) didn't match Pod's node affinity/selector, 2 node(s) had untolerated taint(s).` Đọc: worker sai nhãn; control-plane và worker2 có taint mà Pod không chịu được.\n\nTôi đã xong bước 2\n\n### Bước 3 · Taint NoExecute đuổi Pod đang chạy\n\n```\nkubectl taint nodes cka-worker maint=now:NoExecute\nsleep 8\nkubectl get pods -o wide\n```\n\nMong đợi: 4 Pod `spread-...` cũ bị đuổi khỏi `cka-worker`; ReplicaSet tạo 4 Pod mới nhưng chúng nằm `Pending`, NODE `<none>`: cả ba node đều có taint. `gpu-job` vẫn Running trên worker2 (taint NoExecute đặt ở worker). Giờ cluster không còn chỗ nào cho Pod thường.\n\nTôi đã xong bước 3\n\n### Bước 4 · Gỡ taint, cluster tự hồi phục\n\n```\nkubectl taint nodes cka-worker maint=now:NoExecute-\nkubectl taint nodes cka-worker2 gpu=true:NoSchedule-\nkubectl rollout status deploy/spread\nkubectl get pods -o wide\nkubectl delete deploy spread\nkubectl delete pod gpu-job no-tol\n```\n\nMong đợi: `node/cka-worker untainted`, `node/cka-worker2 untainted`. Các Pod Pending được xếp ngay, `no-tol` cũng lên `cka-worker2` vì không còn taint.\n\nTôi đã xong bước 4\n\n### Bước 5 · Node affinity: In rồi NotIn\n\n```\ncat > aff.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: aff\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: aff\n  template:\n    metadata:\n      labels:\n        app: aff\n    spec:\n      affinity:\n        nodeAffinity:\n          requiredDuringSchedulingIgnoredDuringExecution:\n            nodeSelectorTerms:\n            - matchExpressions:\n              - key: disk\n                operator: In\n                values:\n                - ssd\n                - nvme\n      containers:\n      - name: nginx\n        image: nginx:1.27\nEOF\nkubectl apply -f aff.yaml\nkubectl rollout status deploy/aff\nkubectl get pods -l app=aff -o wide\nsed -i 's/operator: In/operator: NotIn/' aff.yaml\nkubectl apply -f aff.yaml\nkubectl rollout status deploy/aff\nkubectl get pods -l app=aff -o wide\nkubectl delete deploy aff\n```\n\nMong đợi: với `In`, 3 Pod đều trên `cka-worker` (`ssd`). Đổi sang `NotIn`, Deployment tạo ReplicaSet mới (hash khác) và 3 Pod mới chạy trên `cka-worker2` (`hdd`); Pod cũ chuyển `Completed` rồi biến mất. `NotIn` cũng khớp control-plane (không có nhãn `disk`), nhưng taint của nó chặn lại.\n\nTôi đã xong bước 5\n\n### Bước 6 · Tự làm: node dành riêng (tự chấm)\n\nKhông xem lại bước trên: làm cho `cka-worker2` chỉ chạy Pod có nhãn `team=data`, và Pod `team=data` chỉ chạy trên `cka-worker2`. Dùng taint `team=data:NoSchedule` và nhãn node `team=data`.\n\nTự kiểm: một Deployment `data` 3 bản (có toleration + affinity hoặc nodeSelector) nằm hết trên worker2; một Deployment `other` 3 bản không có gì đặc biệt nằm hết trên worker. Dọn: xoá hai Deployment, `kubectl taint nodes cka-worker2 team=data:NoSchedule-`, `kubectl label node cka-worker2 team-`.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nTrước khi taint một node trong đề, chạy `kubectl get pods -A -o wide --field-selector spec.nodeName=<node>` để biết Pod nào đang ở đó. NoExecute đuổi chúng ngay.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Assign Pods to Nodes using Node Affinity](https://kubernetes.io/docs/tasks/configure-pod-container/assign-pods-nodes-using-node-affinity/)** (10 phút): bài task chính thức với cả `required` lẫn `preferred`.\n\n",
-   "pair": "0007-taint-toleration-va-affinity"
+   "md": "# nodeSelector: chọn node theo label\n\nCách đơn giản nhất để kéo Pod về một nhóm node: gắn label cho node, rồi ghi label đó trong `spec.nodeSelector` của Pod. Chỉ so bằng, không có \"hoặc\", không có \"không phải\".\n\n**Từ đã biết:** label ([3.4](03-04-labels-and-selectors.md)). **Từ mới:** `nodeSelector`, label có sẵn của node (`kubernetes.io/hostname`...). **Domain:** Workloads & Scheduling. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** gắn label cho node và đặt Pod lên đúng nhóm node đó.\n\n## 1. Hai bước\n\n```\nkubectl label nodes cka-worker size=large\nkubectl get nodes --show-labels | grep size\n```\n\n```\nspec:\n  nodeSelector:\n    size: large\n  containers:\n  - name: app\n    image: nginx:1.27\n```\n\nPod chỉ được xếp vào node có đủ mọi label trong `nodeSelector` ([nodeSelector](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector)). Không node nào khớp: Pod Pending, event ghi `didn't match Pod's node affinity/selector`.\n\n## 2. Label có sẵn\n\nMọi node có label `kubernetes.io/hostname`, `kubernetes.io/os`, `kubernetes.io/arch` ([Well-Known Labels](https://kubernetes.io/docs/reference/labels-annotations-taints/)). Chọn đúng một node: `kubernetes.io/hostname: cka-worker`.\n\n## 3. Giới hạn\n\nnodeSelector không viết được \"size là large *hoặc* medium\" hay \"size *không phải* small\". Cần thế thì dùng node affinity (bài 3.9).\n\n## Mẹo phòng thi\n\n`kubectl run` không có cờ nodeSelector: sinh YAML bằng `--dry-run=client -o yaml` rồi thêm, hoặc dùng `--overrides='{\"spec\":{\"nodeSelector\":{\"size\":\"large\"}}}'`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Assigning Pods to Nodes: nodeSelector](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector)** (5 phút).\n\n"
   },
-  "0008-tai-nguyen-limitrange-quota": {
-   "id": "0008-tai-nguyen-limitrange-quota",
+  "03-09-node-affinity": {
+   "id": "03-09-node-affinity",
    "kind": "lesson",
-   "num": "0008",
-   "title": "8 · Requests, limits, LimitRange, ResourceQuota",
-   "src": "lessons/0008-tai-nguyen-limitrange-quota.md",
-   "html": "lessons/0008-tai-nguyen-limitrange-quota.html",
+   "num": "03-09",
+   "title": "3.9 · Node Affinity",
+   "src": "lessons/03-09-node-affinity.md",
+   "html": "lessons/03-09-node-affinity.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Container dùng vượt limit memory của nó. Chuyện gì xảy ra?",
+      "q": "Label node đổi sau khi Pod đã chạy với affinity required. Pod thì sao?",
       "options": [
-       "Bị bóp chậm lại cho tới khi dùng ít đi",
-       "Pod được chuyển sang node còn nhiều RAM",
-       "Không sao nếu node vẫn còn RAM trống",
-       "Container bị giết với lý do OOMKilled"
-      ],
-      "answer": 3,
-      "why": "Memory không bóp được như CPU; vượt limit thì kernel giết tiến trình (OOM). Vượt limit CPU mới bị throttle."
-     },
-     {
-      "q": "Namespace có ResourceQuota requests.cpu=1. Bạn tạo Pod không ghi resources. Kết quả?",
-      "options": [
-       "Pod chạy với request mặc định bằng 0",
-       "Pod bị từ chối: phải khai requests.cpu",
-       "Pod Pending cho tới khi quota được nới",
-       "Pod chạy, quota chỉ đếm Pod có request"
+       "Bị đuổi ngay",
+       "Vẫn chạy tiếp",
+       "Restart tại chỗ",
+       "Chuyển sang Pending"
       ],
       "answer": 1,
-      "why": "Lúc chạy thử: \"failed quota: q1: must specify ... requests.cpu\". Thêm LimitRange có defaultRequest để Pod được điền tự động."
+      "why": "IgnoredDuringExecution: luật chỉ xét lúc xếp lịch."
      },
      {
-      "q": "Pod có 1 container: requests cpu 200m, memory 128Mi; limits cpu 200m, memory 128Mi. QoS class?",
+      "q": "Chỉ cần node có khoá gpu, giá trị gì cũng được. Toán tử nào?",
       "options": [
-       "Guaranteed",
-       "Burstable",
+       "In",
+       "Exists",
+       "Gt",
+       "Equal"
+      ],
+      "answer": 1,
+      "why": "Exists kiểm có khoá; không ghi values."
+     }
+    ]
+   },
+   "md": "# Node affinity\n\nNode affinity là nodeSelector có thêm toán tử (`In`, `NotIn`, `Exists`...) và hai mức: bắt buộc hoặc ưu tiên. Cái tên dài của nó nói rõ luật áp dụng khi nào.\n\n**Từ đã biết:** nodeSelector ([3.8](03-08-node-selectors.md)). **Từ mới:** `requiredDuringSchedulingIgnoredDuringExecution`, `preferredDuringSchedulingIgnoredDuringExecution`, `matchExpressions`, toán tử. **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** viết node affinity bắt buộc với `In` và `Exists` mà không chép sai thụt lề.\n\n## 1. Mẫu\n\n```\nspec:\n  affinity:\n    nodeAffinity:\n      requiredDuringSchedulingIgnoredDuringExecution:\n        nodeSelectorTerms:\n        - matchExpressions:\n          - key: color\n            operator: In\n            values: [blue]\n      preferredDuringSchedulingIgnoredDuringExecution:\n      - weight: 1\n        preference:\n          matchExpressions:\n          - key: disk\n            operator: In\n            values: [ssd]\n```\n\n## 2. Đọc cái tên\n\n| Phần tên | Nghĩa |\n|---|---|\n| required...DuringScheduling | Bắt buộc lúc xếp lịch: không node nào khớp thì Pod Pending |\n| preferred...DuringScheduling | Ưu tiên: có node khớp thì chọn, không có thì vẫn xếp chỗ khác |\n| IgnoredDuringExecution | Pod đang chạy không bị đuổi nếu label của node đổi sau đó |\n\nToán tử: `In`, `NotIn`, `Exists`, `DoesNotExist`, `Gt`, `Lt`. Nhiều `nodeSelectorTerms` là OR; nhiều `matchExpressions` trong một term là AND ([Node affinity](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#node-affinity)).\n\n## 3. Exists\n\n`operator: Exists` chỉ cần node có khoá, không quan tâm giá trị, và không ghi `values`. Ví dụ chạy trên control plane: `key: node-role.kubernetes.io/control-plane, operator: Exists` (kèm toleration cho taint của nó).\n\n## Mẹo phòng thi\n\nKhông gõ tay cái tên dài: `kubectl explain pod.spec.affinity.nodeAffinity`, hoặc chép mẫu từ trang docs ở mục \"Đọc kỹ hơn\".\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Assigning Pods to Nodes: Node affinity](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#node-affinity)** (10 phút): có YAML mẫu để chép trong phòng thi.\n\n"
+  },
+  "03-10-lab-node-affinity": {
+   "id": "03-10-lab-node-affinity",
+   "kind": "lab",
+   "num": "03-10",
+   "title": "3.10 · Lab: Node Affinity",
+   "src": "lessons/03-10-lab-node-affinity.md",
+   "html": "lessons/03-10-lab-node-affinity.html",
+   "quizzes": {},
+   "md": "# Lab: node affinity\n\nGắn label cho một worker, đặt một Deployment lên đúng node đó bằng affinity, rồi đặt một Deployment khác lên control plane bằng `Exists`.\n\n**Từ đã biết:** node affinity, toleration ([3.9](03-09-node-affinity.md), [3.6](03-06-taints-and-tolerations.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (cần nhiều node).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-10.sh chuan-bi\nkubectl config set-context --current --namespace=lab-aff\n```\n\nCâu 1: ghi vào `~/cka/lab/03-10.txt`.\n\n## Đề\n\n1. Label `kubernetes.io/os` của `cka-worker` có giá trị gì?\n2. Gắn label `color=blue` cho `cka-worker`.\n3. Tạo Deployment `blue` image `nginx:1.27`, 3 bản.\n4. Sửa `blue` để mọi Pod chỉ chạy trên node có `color=blue` (node affinity bắt buộc).\n5. Tạo Deployment `red` image `nginx:1.27`, 2 bản, chỉ chạy trên control plane, dùng affinity `Exists` trên khoá `node-role.kubernetes.io/control-plane`. Không gỡ taint của control plane.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-10.sh kiem-tra\nbash scripts/lab/03-10.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get node cka-worker --show-labels | tr ',' '\\n' | grep os=     # 1: linux\nkubectl label nodes cka-worker color=blue                                 # 2\nkubectl create deployment blue --image=nginx:1.27 --replicas=3            # 3\nkubectl edit deploy blue                                                  # 4: thêm dưới template.spec:\n#   affinity:\n#     nodeAffinity:\n#       requiredDuringSchedulingIgnoredDuringExecution:\n#         nodeSelectorTerms:\n#         - matchExpressions:\n#           - {key: color, operator: In, values: [blue]}\nkubectl get pods -o wide                                                  # mọi Pod blue trên cka-worker\nkubectl create deployment red --image=nginx:1.27 --replicas=2 --dry-run=client -o yaml > red.yaml\n# 5: thêm dưới template.spec:\n#   affinity: ... matchExpressions: - {key: node-role.kubernetes.io/control-plane, operator: Exists}\n#   tolerations:\n#   - {key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}\nkubectl apply -f red.yaml\n```\n\nCâu 5: affinity kéo Pod về control plane, toleration cho phép Pod vượt taint của nó. Thiếu toleration thì Pod Pending.\n\n</details>\n\n"
+  },
+  "03-11-taints-vs-node-affinity": {
+   "id": "03-11-taints-vs-node-affinity",
+   "kind": "lesson",
+   "num": "03-11",
+   "title": "3.11 · Taints/Tolerations vs Node Affinity",
+   "src": "lessons/03-11-taints-vs-node-affinity.md",
+   "html": "lessons/03-11-taints-vs-node-affinity.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Đề: \"chỉ Pod của đội A được chạy trên node gpu-1\". Tối thiểu cần gì?",
+      "options": [
+       "Node affinity cho Pod đội A",
+       "Taint gpu-1, toleration cho Pod đội A",
+       "nodeName trên Pod đội A",
+       "Label gpu-1, nodeSelector"
+      ],
+      "answer": 1,
+      "why": "Chặn Pod khác là việc của taint; Pod đội A cần toleration để được vào."
+     }
+    ]
+   },
+   "md": "# Taint hay affinity, hay cả hai\n\nTaint giữ Pod lạ tránh xa node. Affinity kéo Pod của bạn về node. Muốn một nhóm node chỉ chạy đúng Pod của bạn, và Pod của bạn chỉ chạy ở đó, phải dùng cả hai.\n\n**Từ đã biết:** taint, toleration, node affinity ([3.6](03-06-taints-and-tolerations.md), [3.9](03-09-node-affinity.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** chọn đúng công cụ cho ba tình huống dành node.\n\n## So sánh\n\n| Muốn | Dùng | Còn hở |\n|---|---|---|\n| Pod khác không chạy trên node của tôi | Taint node + toleration cho Pod của tôi | Pod của tôi vẫn có thể chạy trên node khác |\n| Pod của tôi chỉ chạy trên node của tôi | Label node + node affinity | Pod khác vẫn có thể chạy trên node của tôi |\n| Cả hai | Taint + toleration **và** label + affinity | Không |\n\nDocs gọi đây là \"dedicated nodes\": taint để chặn, và label để Pod của nhóm đó được kéo về ([use cases](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/#example-use-cases)). Lab 3.10 câu 5 làm đúng mẫu này với control plane.\n\n## Mẹo phòng thi\n\nĐọc kỹ chữ \"chỉ\" trong đề. \"Chỉ chạy trên node X\" là affinity; \"chỉ Pod Y được chạy trên node X\" là taint.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Taints and Tolerations: Example use cases](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/#example-use-cases)** (5 phút): dedicated nodes.\n\n"
+  },
+  "03-12-resource-requirements-and-limits": {
+   "id": "03-12-resource-requirements-and-limits",
+   "kind": "lesson",
+   "num": "03-12",
+   "title": "3.12 · Resource Requirements & Limits",
+   "src": "lessons/03-12-resource-requirements-and-limits.md",
+   "html": "lessons/03-12-resource-requirements-and-limits.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Container dùng memory vượt limit. Chuyện gì xảy ra?",
+      "options": [
+       "Bị bóp chậm lại",
+       "Bị giết, OOMKilled",
+       "Pod chuyển node",
+       "Không có gì xảy ra"
+      ],
+      "answer": 1,
+      "why": "Vượt memory limit thì kernel giết tiến trình; CPU vượt limit chỉ bị throttle."
+     },
+     {
+      "q": "Pod Pending, event Insufficient memory. Sửa gì?",
+      "options": [
+       "Tăng limits.memory",
+       "Giảm requests.memory",
+       "Thêm toleration",
+       "Đổi QoS class"
+      ],
+      "answer": 1,
+      "why": "Scheduler xét request; không node nào còn đủ phần memory chưa bị request."
+     },
+     {
+      "q": "Pod có request = limit cho CPU và memory ở mọi container. QoS class?",
+      "options": [
        "BestEffort",
+       "Burstable",
+       "Guaranteed",
        "Critical"
       ],
-      "answer": 0,
-      "why": "Mọi container có request bằng limit cho cả CPU và memory thì là Guaranteed."
-     }
-    ]
-   },
-   "md": "# Requests, limits, LimitRange, ResourceQuota\n\nRequest là chỗ Pod đặt trước trên node, scheduler dựa vào nó. Limit là trần, kubelet ép nó lúc chạy. LimitRange và ResourceQuota là luật của namespace: điền giá trị mặc định, và chặn khi vượt.\n\n**Từ đã biết:** scheduler, kubelet, `FailedScheduling` ([bài 6](0006-scheduling-thu-cong-va-label.md)), namespace. **Từ mới:** request, limit, `m` (millicore), `Mi`/`Gi`, Allocatable, QoS class, OOMKilled, LimitRange, ResourceQuota, admission. **Domain:** Workloads & Scheduling. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** đoán đúng Pod nào sẽ Pending, Pod nào bị từ chối, Pod nào bị giết, chỉ từ YAML của Pod và luật của namespace.\n\n## 1. Request và limit\n\n```\nresources:\n  requests:\n    cpu: 250m        # 0,25 nhân\n    memory: 64Mi\n  limits:\n    cpu: 500m\n    memory: 128Mi\n```\n\n|  | Request | Limit |\n|---|---|---|\n| Ai dùng | Scheduler: chỉ xếp Pod lên node còn đủ chỗ theo tổng request | kubelet và runtime, lúc container chạy |\n| Vượt CPU | Được dùng thêm nếu node rảnh | Bị bóp (throttle), không bị giết |\n| Vượt memory | Được dùng thêm nếu node rảnh | Kernel giết container: `OOMKilled` |\n\nNguồn: [Resource Management for Pods and Containers](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/). Chỉ ghi limit mà không ghi request thì request bằng limit.\n\nScheduler so tổng request với **Allocatable** của node (xem bằng `kubectl describe node`, mục `Allocatable` và `Allocated resources`), không so với mức dùng thật. Một Pod xin `cpu: 100` trên node 8 nhân sẽ Pending với `Insufficient cpu`, dù node đang rảnh.\n\n## 2. QoS class\n\nTừ request và limit, Kubernetes gán cho Pod một QoS class, quyết định ai bị đuổi trước khi node thiếu tài nguyên ([Pod Quality of Service Classes](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/)):\n\n| Class | Điều kiện |\n|---|---|\n| `Guaranteed` | Mọi container có request = limit cho cả CPU và memory |\n| `Burstable` | Có ít nhất một request hoặc limit, nhưng không đủ điều kiện Guaranteed |\n| `BestEffort` | Không container nào có request hay limit; bị đuổi đầu tiên |\n\nXem: `kubectl get pod P -o jsonpath='{.status.qosClass}'`.\n\n## 3. LimitRange: mặc định và giới hạn mỗi container\n\nLimitRange là một object trong namespace. Admission controller `LimitRanger` dùng nó khi Pod được tạo: điền `default`/`defaultRequest` cho container chưa khai báo, rồi kiểm `min`/`max`; vi phạm thì trả lỗi `403 Forbidden` ([Limit Ranges](https://kubernetes.io/docs/concepts/policy/limit-range/)). Nó chỉ xét lúc tạo: sửa LimitRange không đụng tới Pod đang chạy.\n\n```\napiVersion: v1\nkind: LimitRange\nmetadata:\n  name: mem-cpu\nspec:\n  limits:\n  - type: Container\n    default:          # thành limits\n      cpu: 500m\n      memory: 256Mi\n    defaultRequest:   # thành requests\n      cpu: 100m\n      memory: 128Mi\n    max:\n      memory: 512Mi\n```\n\n## 4. ResourceQuota: tổng của cả namespace\n\nResourceQuota giới hạn *tổng* trong namespace: tổng request, tổng limit, số object ([Resource Quotas](https://kubernetes.io/docs/concepts/policy/resource-quotas/)).\n\n```\nkubectl create quota q1 -n team --hard=pods=10,requests.cpu=2,limits.memory=4Gi\nkubectl create quota q2 -n team --hard=count/deployments.apps=2\nkubectl describe quota -n team\n```\n\nHai điều docs nhấn mạnh:\n\n- Quota có `requests.cpu` hay `limits.memory` thì mọi Pod mới **phải** khai báo field đó, không thì bị từ chối. Thường đi kèm một LimitRange để điền mặc định.\n- Quota từ chối ở lúc tạo. Với Deployment, chính Deployment được tạo, còn Pod bị ReplicaSet tạo không thành: lỗi nằm trong event của ReplicaSet, không hiện ở lệnh của bạn.\n\n## Mẹo phòng thi\n\n- Đề hỏi \"Pod nào dùng nhiều CPU nhất\": `kubectl top pod --sort-by=cpu` (cần metrics-server, bài 12). Đề hỏi \"Pod nào xin nhiều nhất\": đọc `requests`.\n- Deployment `0/3` trong namespace có quota: `kubectl describe rs` hoặc `kubectl get events -n X`, tìm `FailedCreate ... exceeded quota`.\n- `kubectl set resources deploy web --requests=cpu=100m,memory=64Mi --limits=memory=128Mi` sửa nhanh không cần mở YAML.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Resource Management for Pods and Containers](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/)** (20 phút): đọc mục \"How Pods with resource requests are scheduled\" và \"How Kubernetes applies resource requests and limits\".\n\n",
-   "pair": "0008b-tai-nguyen-limitrange-quota-thuc-hanh"
-  },
-  "0008b-tai-nguyen-limitrange-quota-thuc-hanh": {
-   "id": "0008b-tai-nguyen-limitrange-quota-thuc-hanh",
-   "kind": "lab",
-   "num": "0008b",
-   "title": "8b · Tài nguyên, LimitRange, ResourceQuota: thực hành",
-   "src": "lessons/0008b-tai-nguyen-limitrange-quota-thuc-hanh.md",
-   "html": "lessons/0008b-tai-nguyen-limitrange-quota-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Namespace có LimitRange max memory 512Mi. Pod xin limit 1Gi. Kết quả?",
-      "options": [
-       "Pod chạy, limit bị hạ xuống 512Mi",
-       "Pod Pending cho tới khi có node đủ RAM",
-       "Pod bị từ chối ngay lúc tạo, lỗi Forbidden",
-       "Pod chạy, nhưng bị OOMKilled ở 512Mi"
-      ],
       "answer": 2,
-      "why": "LimitRanger kiểm max lúc admission và từ chối: \"maximum memory usage per Container is 512Mi, but limit is 1Gi\"."
-     },
-     {
-      "q": "kubectl create deploy chạy không lỗi, nhưng Deployment READY 0/1 trong namespace có quota. Tìm lý do ở đâu?",
-      "options": [
-       "Trong kubectl logs của Deployment",
-       "Trong event FailedCreate của ReplicaSet",
-       "Trong describe node của các worker",
-       "Trong log của kube-scheduler trên node"
-      ],
-      "answer": 1,
-      "why": "Deployment được tạo; ReplicaSet tạo Pod và bị quota từ chối. Lỗi là event FailedCreate của ReplicaSet."
-     },
-     {
-      "q": "Node 8 nhân đang gần như rảnh. Pod xin requests cpu 100 bị Pending. Vì sao?",
-      "options": [
-       "Scheduler so request với Allocatable, không so với mức dùng",
-       "kubelet giữ lại một nửa số nhân cho control plane",
-       "Pod cần thêm limit thì scheduler mới tính được",
-       "Node rảnh nên scheduler đợi metrics-server báo lại"
-      ],
-      "answer": 0,
-      "why": "Scheduler cộng request của các Pod và so với Allocatable (8 nhân), không nhìn CPU đang dùng thật."
+      "why": "Guaranteed đòi request = limit cho cả CPU và memory ở mọi container."
      }
     ]
    },
-   "md": "# Tài nguyên, LimitRange, ResourceQuota: thực hành\n\nĐọc sức chứa của node, xin quá sức để Pod Pending, để LimitRange điền mặc định và chặn Pod quá cỡ, rồi để ResourceQuota từ chối Pod và Deployment.\n\n**Từ đã biết:** request, limit, Allocatable, QoS, LimitRange, ResourceQuota ([bài 8](0008-tai-nguyen-limitrange-quota.md)). **Từ mới:** không. **Domain:** Workloads & Scheduling. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** một namespace `lr` tự điền request/limit, một namespace `q` có quota, và bộ sưu tập thông báo lỗi thật của từng trường hợp.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 8: scheduler so request với cái gì của node? Quota có `requests.cpu` thì Pod không ghi resources bị gì?\n\n### Bước 1 · Sức chứa của một worker\n\n```\nkubectl describe node cka-worker | sed -n '/^Capacity:/,/^System Info/p'\nkubectl describe node cka-worker | sed -n '/Allocated resources/,/Events/p'\n```\n\nMong đợi: `cpu: 8`, `memory: 8019568Ki`, `pods: 110` ở cả Capacity và Allocatable. Mỗi node kind thấy toàn bộ CPU và RAM của WSL, vì chúng là container trên cùng một máy: đừng tin con số này như một máy thật. Allocated: `cpu 100m (1%)`, `memory 50Mi (0%)` (của kindnet và kube-proxy).\n\nTôi đã xong bước 1\n\n### Bước 2 · Xin quá sức: Pending\n\n```\nkubectl run big --image=nginx:1.27 --overrides='{\"spec\":{\"containers\":[{\"name\":\"big\",\"image\":\"nginx:1.27\",\"resources\":{\"requests\":{\"cpu\":\"100\"}}}]}}'\nsleep 4\nkubectl get pod big\nkubectl describe pod big | grep FailedScheduling\nkubectl delete pod big\n```\n\nMong đợi: `big` Pending, event `0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 Insufficient cpu.` Node đang rảnh nhưng 100 nhân lớn hơn Allocatable 8.\n\nTôi đã xong bước 2\n\n### Bước 3 · LimitRange điền mặc định và chặn quá cỡ\n\n```\nkubectl create ns lr\ncat > lr.yaml <<'EOF'\napiVersion: v1\nkind: LimitRange\nmetadata:\n  name: mem-cpu\n  namespace: lr\nspec:\n  limits:\n  - type: Container\n    default:\n      cpu: 500m\n      memory: 256Mi\n    defaultRequest:\n      cpu: 100m\n      memory: 128Mi\n    max:\n      memory: 512Mi\nEOF\nkubectl apply -f lr.yaml\nkubectl -n lr run p --image=nginx:1.27\nkubectl -n lr get pod p -o jsonpath='{.spec.containers[0].resources}{\"\\n\"}'\nkubectl -n lr run p2 --image=nginx:1.27 --overrides='{\"spec\":{\"containers\":[{\"name\":\"p2\",\"image\":\"nginx:1.27\",\"resources\":{\"limits\":{\"memory\":\"1Gi\"}}}]}}'\nkubectl describe limitrange -n lr\n```\n\nMong đợi: Pod `p` không khai gì nhưng nhận `{\"limits\":{\"cpu\":\"500m\",\"memory\":\"256Mi\"},\"requests\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}`. `p2` bị từ chối: `Error from server (Forbidden): pods \"p2\" is forbidden: maximum memory usage per Container is 512Mi, but limit is 1Gi`. Describe in bảng: `Container memory - 512Mi 128Mi 256Mi`.\n\nTôi đã xong bước 3\n\n### Bước 4 · ResourceQuota\n\n```\nkubectl create ns q\nkubectl create quota q1 -n q --hard=pods=2,requests.cpu=1,limits.memory=1Gi\nkubectl -n q run a --image=nginx:1.27\nkubectl -n q run b --image=nginx:1.27 --overrides='{\"spec\":{\"containers\":[{\"name\":\"b\",\"image\":\"nginx:1.27\",\"resources\":{\"requests\":{\"cpu\":\"600m\"},\"limits\":{\"memory\":\"256Mi\"}}}]}}'\nkubectl -n q run c --image=nginx:1.27 --overrides='{\"spec\":{\"containers\":[{\"name\":\"c\",\"image\":\"nginx:1.27\",\"resources\":{\"requests\":{\"cpu\":\"600m\"},\"limits\":{\"memory\":\"256Mi\"}}}]}}'\nkubectl describe quota -n q\nkubectl create quota q2 -n q --hard=count/deployments.apps=1\nkubectl -n q create deploy d1 --image=nginx:1.27\nkubectl -n q create deploy d2 --image=nginx:1.27\n```\n\nMong đợi:\n\n- `a`: `pods \"a\" is forbidden: failed quota: q1: must specify limits.memory for: a; requests.cpu for: a`.\n- `b`: `pod/b created`.\n- `c`: `exceeded quota: q1, requested: requests.cpu=600m, used: requests.cpu=600m, limited: requests.cpu=1`.\n- Describe: `limits.memory 256Mi 1Gi`, `pods 1 2`, `requests.cpu 600m 1` (cột Used, Hard).\n- `d2`: `deployments.apps \"d2\" is forbidden: exceeded quota: q2, requested: count/deployments.apps=1, used: count/deployments.apps=1, limited: count/deployments.apps=1`.\n\nTôi đã xong bước 4\n\n### Bước 5 · Lỗi quota ẩn trong ReplicaSet\n\n```\nkubectl -n q get deploy d1\nkubectl -n q get events --sort-by=.lastTimestamp | grep -i quota | tail -2\nkubectl -n lr get pod p -o jsonpath='{.status.qosClass}{\"\\n\"}'\n```\n\nMong đợi: `d1` được tạo nhưng READY `0/1`, UP-TO-DATE `0`: Pod của nó không khai resources, nên quota `q1` từ chối; lệnh `create deploy` không báo lỗi gì. Lỗi nằm trong event của ReplicaSet: `FailedCreate replicaset/d1-... Error creating: pods \"d1-...\" is forbidden: failed quota: q1: must specify limits.memory for: nginx; requests.cpu for: nginx`. Pod `p` có QoS `Burstable` (request khác limit).\n\nTôi đã xong bước 5\n\n### Bước 6 · Dọn dẹp\n\n```\nkubectl delete ns lr q\n```\n\nMong đợi: hai namespace bị xoá cùng mọi thứ bên trong, kể cả LimitRange và ResourceQuota.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nĐề hay cho namespace có sẵn quota và bảo \"tạo Deployment chạy được\". Đọc `kubectl describe quota -n X` trước, rồi đặt resources cho vừa phần Hard còn lại.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure Default Memory Requests and Limits for a Namespace](https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-default-namespace/)** (10 phút): đúng bước 3, có thêm các trường hợp chỉ khai limit hoặc chỉ khai request.\n\n",
-   "pair": "0008-tai-nguyen-limitrange-quota"
+   "md": "# Request, limit, LimitRange, ResourceQuota\n\nRequest là phần tài nguyên scheduler giữ chỗ cho container. Limit là trần khi chạy: vượt CPU thì bị bóp, vượt memory thì bị giết (OOMKilled). LimitRange đặt giá trị mặc định trong namespace; ResourceQuota đặt tổng trần cho namespace.\n\n**Từ đã biết:** scheduler lọc node ([2.10](02-10-kube-scheduler.md)), namespace ([2.24](02-24-namespaces.md)). **Từ mới:** requests, limits, đơn vị `m`, `Mi`, OOMKilled, QoS class, LimitRange, ResourceQuota. **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** đọc đúng đơn vị tài nguyên và biết lỗi nào do request, lỗi nào do limit.\n\n## 1. Request và limit\n\n```\nresources:\n  requests:\n    cpu: 250m          # 0.25 CPU; 1 = một lõi\n    memory: 64Mi       # Mi = 2^20 byte; M = 10^6 byte\n  limits:\n    cpu: 500m\n    memory: 128Mi\n```\n\n|  | Request | Limit |\n|---|---|---|\n| Ai dùng | Scheduler: chỉ xếp vào node còn đủ phần chưa ai request | Runtime: cgroup của container |\n| Vượt CPU | Bị bóp (throttle), không bị giết |  |\n| Vượt memory | Bị giết: Last State `OOMKilled`, Exit Code 137 |  |\n\nNguồn: [Resource Management](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/). Request quá lớn so với mọi node: Pod Pending với `Insufficient cpu` hoặc `Insufficient memory`.\n\n## 2. QoS class\n\nKubernetes xếp mỗi Pod vào một lớp, dùng để chọn Pod bị đuổi trước khi node thiếu memory ([Pod QoS](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/)):\n\n| Class | Điều kiện |\n|---|---|\n| Guaranteed | Mọi container có request = limit cho cả CPU và memory |\n| Burstable | Có ít nhất một request hoặc limit, nhưng không đủ điều kiện Guaranteed |\n| BestEffort | Không container nào có request hay limit |\n\n## 3. LimitRange và ResourceQuota\n\n```\napiVersion: v1\nkind: LimitRange\nmetadata:\n  name: mem-default\nspec:\n  limits:\n  - type: Container\n    default:            # limit mặc định\n      memory: 256Mi\n    defaultRequest:     # request mặc định\n      memory: 128Mi\n```\n\n```\nkubectl create quota pod-quota --hard=pods=5,requests.cpu=2,limits.memory=4Gi -n dev\n```\n\nLimitRange áp lúc tạo Pod, không sửa Pod đã có ([Limit Ranges](https://kubernetes.io/docs/concepts/policy/limit-range/)). Có quota về CPU/memory thì mọi Pod mới phải khai request/limit tương ứng, nếu không bị từ chối ([Resource Quotas](https://kubernetes.io/docs/concepts/policy/resource-quotas/)).\n\n## Mẹo phòng thi\n\n- Sửa request/limit của Pod đang chạy: thường phải `replace --force`; resize tại chỗ học ở Phần 5.\n- `kubectl describe node`, mục `Allocated resources`, cho biết node đã bị request bao nhiêu.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Resource Management for Pods and Containers](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/)** (15 phút).\n\n"
   },
-  "0009-daemonset-static-pod-priority": {
-   "id": "0009-daemonset-static-pod-priority",
+  "03-13-lab-resource-limits": {
+   "id": "03-13-lab-resource-limits",
+   "kind": "lab",
+   "num": "03-13",
+   "title": "3.13 · Lab: Resource Limits",
+   "src": "lessons/03-13-lab-resource-limits.md",
+   "html": "lessons/03-13-lab-resource-limits.html",
+   "quizzes": {},
+   "md": "# Lab: request và limit\n\nNamespace `lab-res` có Pod `rabbit` khai CPU và Pod `elephant` bị giết liên tục. Bạn đọc tài nguyên, tìm lý do, sửa limit, rồi đặt giá trị mặc định và trần cho namespace.\n\n**Từ đã biết:** request, limit, LimitRange, ResourceQuota ([3.12](03-12-resource-requirements-and-limits.md)). **Domain:** Workloads & Scheduling, Troubleshooting. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6. Pod `elephant` lúc đầu có STATUS `OOMKilled` rồi `CrashLoopBackOff`.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-13.sh chuan-bi\nkubectl config set-context --current --namespace=lab-res\n```\n\nCâu 1, 3: ghi vào `~/cka/lab/03-13.txt`.\n\n## Đề\n\n1. Pod `rabbit` request bao nhiêu CPU?\n2. Xoá Pod `rabbit`.\n3. Pod `elephant` restart liên tục. Lý do (Reason) container bị kết thúc là gì?\n4. Sửa `elephant`: limit memory `20Mi`, Pod chạy ổn. File gốc: `~/cka/lab/03-13/elephant.yaml`.\n5. Tạo LimitRange `mem-default` trong namespace: container không khai limit memory thì nhận `256Mi`.\n6. Tạo ResourceQuota `pod-quota`: namespace tối đa 5 Pod.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-13.sh kiem-tra\nbash scripts/lab/03-13.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl describe pod rabbit | grep -A3 Requests      # 1: cpu 500m\nkubectl delete pod rabbit                            # 2\nkubectl describe pod elephant | grep -A3 'Last State'   # 3: Reason OOMKilled, Exit Code 137\nsed -i 's/memory: 10Mi/memory: 20Mi/' ~/cka/lab/03-13/elephant.yaml\nkubectl replace --force -f ~/cka/lab/03-13/elephant.yaml   # 4\ncat <<'EOF' | kubectl apply -f -                     # 5\napiVersion: v1\nkind: LimitRange\nmetadata:\n  name: mem-default\nspec:\n  limits:\n  - type: Container\n    default:\n      memory: 256Mi\nEOF\nkubectl create quota pod-quota --hard=pods=5         # 6\n```\n\nCâu 3: `elephant` cố dùng 15M memory với limit 10Mi. App không lỗi; kernel giết nó vì vượt limit.\n\n</details>\n\n"
+  },
+  "03-14-daemonsets": {
+   "id": "03-14-daemonsets",
    "kind": "lesson",
-   "num": "0009",
-   "title": "9 · DaemonSet, static Pod, PriorityClass",
-   "src": "lessons/0009-daemonset-static-pod-priority.md",
-   "html": "lessons/0009-daemonset-static-pod-priority.html",
+   "num": "03-14",
+   "title": "3.14 · DaemonSets",
+   "src": "lessons/03-14-daemonsets.md",
+   "html": "lessons/03-14-daemonsets.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Bạn kubectl delete pod static-web-cka-worker. Vài giây sau?",
+      "q": "DaemonSet bạn tạo trên cluster 1 control plane + 2 worker có mấy Pod?",
       "options": [
-       "Pod biến mất hẳn khỏi node cka-worker",
-       "Pod chuyển sang chạy trên node khác",
-       "Pod chuyển trạng thái Terminating mãi",
-       "Pod xuất hiện lại vì file vẫn còn trên node"
-      ],
-      "answer": 3,
-      "why": "Đó là mirror Pod. Static Pod do kubelet chạy từ file; file còn thì kubelet tạo lại mirror Pod. Xoá file mới xoá được."
-     },
-     {
-      "q": "DaemonSet mới tạo chỉ có Pod trên 2 worker, không có trên control-plane. Vì sao?",
-      "options": [
-       "DaemonSet không bao giờ chạy trên control-plane",
-       "Thiếu toleration cho taint control-plane NoSchedule",
-       "Control-plane không có nhãn kubernetes.io/os",
-       "Phải đặt replicas: 3 thì mới đủ ba node"
+       "1 Pod",
+       "2 Pod",
+       "3 Pod",
+       "Tuỳ replicas"
       ],
       "answer": 1,
-      "why": "DaemonSet tự thêm toleration cho các taint not-ready, pressure..., nhưng không cho taint control-plane. kube-proxy chạy được vì có toleration operator: Exists."
+      "why": "Không có toleration cho taint control plane, nên chỉ chạy trên hai worker."
      },
      {
-      "q": "Pod ưu tiên cao không có chỗ. Scheduler làm gì nếu preemptionPolicy mặc định?",
+      "q": "Cách nhanh nhất có YAML DaemonSet?",
       "options": [
-       "Đuổi Pod ưu tiên thấp hơn trên một node để lấy chỗ",
-       "Tạo thêm một node mới để chạy Pod ưu tiên cao",
-       "Giảm request của Pod ưu tiên cao cho vừa node",
-       "Đợi cho tới khi người dùng tự xoá bớt Pod khác"
+       "kubectl create daemonset",
+       "Sinh YAML Deployment, đổi kind, bỏ replicas",
+       "kubectl run --daemonset",
+       "kubectl expose deployment --ds"
       ],
-      "answer": 0,
-      "why": "preemptionPolicy mặc định PreemptLowerPriority: scheduler chọn Pod thấp hơn để đuổi. Lab 9b: Pod vip làm t2 biến mất."
+      "answer": 1,
+      "why": "kubectl không có lệnh create daemonset; khung Deployment gần giống nhất."
      }
     ]
    },
-   "md": "# DaemonSet, static Pod, PriorityClass\n\nBa cách đặt Pod ngoài lối thường. DaemonSet: mỗi node đúng một bản. Static Pod: kubelet tự chạy, không cần API server. PriorityClass: Pod quan trọng được đuổi Pod kém quan trọng để lấy chỗ.\n\n**Từ đã biết:** static Pod, `staticPodPath` ([bài 2b](0002b-soi-thanh-phan-tren-node.md)), taint, toleration, node affinity ([bài 7](0007-taint-toleration-va-affinity.md)), request ([bài 8](0008-tai-nguyen-limitrange-quota.md)). **Từ mới:** DaemonSet, mirror Pod, PriorityClass, priority, preemption, `preemptionPolicy`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** tạo được DaemonSet từ YAML của Deployment, tạo và xoá static Pod trên một node, và giải thích vì sao một Pod bỗng biến mất khi Pod khác được tạo.\n\n## 1. DaemonSet: một Pod trên mỗi node\n\nDaemonSet đảm bảo mỗi node (hoặc mỗi node khớp điều kiện) chạy một bản Pod; node mới vào cluster tự có Pod ([DaemonSet](https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/)). Dùng cho agent chạy trên mọi node: CNI (kindnet), kube-proxy, agent log, agent giám sát.\n\n- YAML giống Deployment, bỏ `replicas` và `strategy`. Không có `kubectl create daemonset`: sinh YAML của Deployment rồi đổi `kind`.\n- DaemonSet controller gắn cho mỗi Pod một node affinity theo `metadata.name` của node đích, rồi scheduler mặc định bind Pod.\n- Nó tự thêm toleration cho các taint như `node.kubernetes.io/not-ready`, `unreachable`, `disk-pressure`, `memory-pressure`. Nhưng không thêm toleration cho taint control-plane: muốn chạy cả trên control-plane thì tự thêm (kube-proxy dùng `operator: Exists`).\n\n## 2. Static Pod\n\nStatic Pod do kubelet quản trực tiếp từ một thư mục ([Create static Pods](https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/)):\n\n- Thư mục là `staticPodPath` trong `/var/lib/kubelet/config.yaml`; kubeadm đặt `/etc/kubernetes/manifests`. Đặt file vào là kubelet chạy, xoá file là kubelet dừng.\n- kubelet tạo một **mirror Pod** trên API server để bạn thấy nó bằng kubectl. Tên mirror Pod có đuôi tên node: `static-web-cka-worker`. Chủ (`ownerReferences`) là `Node/<tên node>`.\n- `kubectl delete pod` mirror Pod không xoá static Pod: kubelet tạo lại ngay. Chỉ xoá file mới xoá được.\n- kubelet đọc mọi file không bắt đầu bằng dấu chấm, bất kể đuôi: đừng để bản sao lưu trong thư mục.\n- Static Pod không được tham chiếu ConfigMap, Secret, ServiceAccount (chúng là object của API server).\n\nCâu hỏi \"Pod nào là static\": tên có đuôi tên node, và `ownerReferences` là `Node`. Còn câu \"tìm thư mục static Pod trên node X\": `ssh X`, rồi `grep staticPodPath /var/lib/kubelet/config.yaml`.\n\n## 3. PriorityClass và preemption\n\nPriorityClass (`scheduling.k8s.io/v1`) gán một số nguyên cho Pod; số càng lớn càng quan trọng ([Pod Priority and Preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)).\n\n```\napiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata:\n  name: cao\nvalue: 1000000\nglobalDefault: false\ndescription: \"Cho workload quan trong\"\n```\n\n- Pod dùng nó bằng `spec.priorityClassName: cao`; admission controller `Priority` điền `spec.priority`.\n- Không có class nào `globalDefault: true` thì Pod không ghi class có priority 0.\n- Có sẵn hai class hệ thống: `system-cluster-critical` (2000000000) và `system-node-critical` (2000001000). Class do người dùng tạo tối đa 1000000000.\n- **Preemption:** Pod ưu tiên cao không có chỗ thì scheduler đuổi Pod ưu tiên thấp hơn trên một node để lấy chỗ. `preemptionPolicy: Never` thì Pod vẫn được xếp trước trong hàng đợi nhưng không đuổi ai.\n\n## Mẹo phòng thi\n\n- DaemonSet nhanh: `k create deploy ds --image=X $do > ds.yaml`, đổi `kind: DaemonSet`, xoá `replicas`, `strategy`, `status`.\n- Static Pod nhanh: `k run web --image=nginx $do > /etc/kubernetes/manifests/web.yaml` (chạy trên đúng node, bằng root).\n- Pod biến mất không lý do khi một Pod khác được tạo: `kubectl get events | grep -i preempt`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Create static Pods](https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/)** (10 phút): cách tìm thư mục, tạo, xoá static Pod; đúng thao tác trong đề.\n\n",
-   "pair": "0009b-daemonset-static-pod-priority-thuc-hanh"
+   "md": "# DaemonSet: một Pod trên mỗi node\n\nDaemonSet bảo đảm mỗi node (hoặc mỗi node khớp điều kiện) chạy đúng một bản Pod; node mới vào cluster tự có Pod. kube-proxy và plugin mạng chạy theo cách này.\n\n**Từ đã biết:** Deployment ([2.18](02-18-deployments.md)), taint ([3.6](03-06-taints-and-tolerations.md)). **Từ mới:** DaemonSet, `desiredNumberScheduled`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 7 phút.\n\n**Sau bài này bạn có:** tạo DaemonSet trong một phút từ khung YAML của Deployment.\n\n## 1. Dùng cho gì\n\nAgent cần chạy trên mọi node: plugin mạng (`kindnet` trên kind), `kube-proxy`, agent thu log, agent giám sát ([DaemonSet](https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/)).\n\n## 2. Tạo từ khung Deployment\n\n```\nkubectl create deployment elasticsearch --image=busybox:1.37 -n lab-ds \\\n  --dry-run=client -o yaml -- sleep 36000 > ds.yaml\n# trong ds.yaml: kind: DaemonSet; xoá replicas, strategy, status\nkubectl apply -f ds.yaml\nkubectl get ds -n lab-ds\n```\n\n## 3. Pod của DaemonSet chạy ở node nào\n\n- DaemonSet controller gắn cho mỗi Pod một node affinity theo tên node đích; scheduler mặc định bind Pod.\n- Nó tự thêm toleration cho các taint như `node.kubernetes.io/not-ready`, `unreachable`, `disk-pressure`; nhưng không thêm cho taint control plane. Trên cluster `cka`, DaemonSet bạn tạo có 2 Pod (hai worker); kube-proxy có 3 vì nó tự khai toleration `operator: Exists`.\n- Muốn chỉ chạy trên một số node: thêm `nodeSelector` hoặc affinity vào template.\n\n## Mẹo phòng thi\n\nKiểm DaemonSet xong: cột DESIRED, READY của `kubectl get ds` phải bằng nhau, và bằng số node phù hợp.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[DaemonSet](https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/)** (10 phút).\n\n"
   },
-  "0009b-daemonset-static-pod-priority-thuc-hanh": {
-   "id": "0009b-daemonset-static-pod-priority-thuc-hanh",
+  "03-15-lab-daemonsets": {
+   "id": "03-15-lab-daemonsets",
    "kind": "lab",
-   "num": "0009b",
-   "title": "9b · DaemonSet, static Pod, preemption: thực hành",
-   "src": "lessons/0009b-daemonset-static-pod-priority-thuc-hanh.md",
-   "html": "lessons/0009b-daemonset-static-pod-priority-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Cách nhanh nhất có YAML DaemonSet trong phòng thi?",
-      "options": [
-       "kubectl create daemonset agent --image=busybox",
-       "kubectl run agent --kind=DaemonSet --image=busybox",
-       "Sinh YAML Deployment rồi đổi kind, bỏ replicas",
-       "Chép DaemonSet kube-proxy rồi đổi image"
-      ],
-      "answer": 2,
-      "why": "Không có kubectl create daemonset. YAML hai loại gần như giống nhau; đổi kind, xoá replicas/strategy/status."
-     },
-     {
-      "q": "Vì sao bước 5 chọn t2 chứ không phải vip bị đẩy ra?",
-      "options": [
-       "t2 được tạo sau t1 nên luôn bị đuổi trước",
-       "vip có priority cao hơn t2, scheduler đuổi Pod thấp hơn",
-       "t2 xin nhiều CPU hơn vip nên bị đuổi trước",
-       "vip có nodeSelector nên được ưu tiên hơn"
-      ],
-      "answer": 1,
-      "why": "Preemption chỉ đuổi Pod có priority thấp hơn Pod đang chờ. vip (1000000) > t2 (1000)."
-     },
-     {
-      "q": "Trên worker, bạn sửa static-web.yaml và để lại bản static-web.yaml.bak cùng thư mục. Chuyện gì xảy ra?",
-      "options": [
-       "kubelet bỏ qua file .bak vì đuôi không phải yaml",
-       "kubelet chỉ đọc file mới sửa gần nhất",
-       "API server báo lỗi trùng tên Pod ngay",
-       "kubelet đọc cả hai file, có thể chạy cả bản cũ"
-      ],
-      "answer": 3,
-      "why": "Docs: kubelet đọc mọi file không bắt đầu bằng dấu chấm trong staticPodPath. Để bản sao lưu ở ngoài thư mục."
-     }
-    ]
-   },
-   "md": "# DaemonSet, static Pod, preemption: thực hành\n\nBiến YAML Deployment thành DaemonSet, đặt một static Pod lên worker, rồi dồn một node đầy Pod ưu tiên thấp để xem Pod ưu tiên cao chen vào.\n\n**Từ đã biết:** DaemonSet, static Pod, mirror Pod, PriorityClass, preemption ([bài 9](0009-daemonset-static-pod-priority.md)). **Từ mới:** không. **Domain:** Workloads & Scheduling. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** đã tạo và xoá được static Pod, đã thấy một Pod bị đuổi để nhường chỗ.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 9: mirror Pod có chủ là gì? Class người dùng tạo có priority tối đa bao nhiêu?\n\n### Bước 1 · DaemonSet từ YAML của Deployment\n\n```\ncd ~/cka/m3\nkubectl create deployment agent --image=busybox:1.37 --dry-run=client -o yaml -- sleep 3600 > ds.yaml\nsed -i 's/kind: Deployment/kind: DaemonSet/; /replicas:/d; /strategy:/d; /status:/d' ds.yaml\ncat ds.yaml\nkubectl apply -f ds.yaml\nsleep 8\nkubectl get ds agent\nkubectl get pods -l app=agent -o wide\nkubectl get pod -l app=agent -o jsonpath='{.items[0].spec.affinity}{\"\\n\"}'\nkubectl get ds kube-proxy -n kube-system -o jsonpath='{.spec.template.spec.tolerations}{\"\\n\"}'\n```\n\nMong đợi: `ds.yaml` có `kind: DaemonSet`, `selector`, `template` với `command: [sleep, \"3600\"]`, không còn `replicas`. `agent` DESIRED `2`: một Pod trên mỗi worker, không có trên control-plane. Affinity của Pod: `{\"nodeAffinity\":{\"requiredDuringSchedulingIgnoredDuringExecution\":{\"nodeSelectorTerms\":[{\"matchFields\":[{\"key\":\"metadata.name\",\"operator\":\"In\",\"values\":[\"cka-worker\"]}]}]}}}`: controller ghim từng Pod vào một node. Toleration của kube-proxy: `[{\"operator\":\"Exists\"}]`: chịu mọi taint, nên nó chạy cả trên control-plane.\n\nTôi đã xong bước 1\n\n### Bước 2 · Cho DaemonSet chạy cả trên control-plane\n\nThêm vào `ds.yaml`, ngang hàng `containers:` (dưới `template.spec`):\n\n```\n      tolerations:\n      - key: node-role.kubernetes.io/control-plane\n        operator: Exists\n        effect: NoSchedule\n```\n\n```\nkubectl apply -f ds.yaml\nsleep 10; kubectl get ds agent\nkubectl delete ds agent\n```\n\nMong đợi: DESIRED, CURRENT, READY đều thành `3`: có thêm một Pod trên `cka-control-plane`.\n\nTôi đã xong bước 2\n\n### Bước 3 · Static Pod trên worker\n\nTrong phòng thi bước này là `ssh` vào node rồi `sudo -i`; ở đây là `docker exec`.\n\n```\ndocker exec cka-worker grep staticPodPath /var/lib/kubelet/config.yaml\ndocker exec cka-worker ls -la /etc/kubernetes/manifests\nkubectl run static-web --image=nginx:1.27 --labels=role=myrole --dry-run=client -o yaml \\\n  | docker exec -i cka-worker tee /etc/kubernetes/manifests/static-web.yaml >/dev/null\nsleep 10\nkubectl get pods -o wide | grep static\nkubectl get pod static-web-cka-worker -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}{\"\\n\"}'\n```\n\nMong đợi: `staticPodPath: /etc/kubernetes/manifests`; thư mục trên worker trống (chỉ control-plane có 4 file). Sau vài giây: `static-web-cka-worker` Running trên `cka-worker`, chủ là `Node/cka-worker`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Xoá mirror Pod, rồi xoá thật\n\n```\nkubectl delete pod static-web-cka-worker\nsleep 6; kubectl get pods | grep static\ndocker exec cka-worker rm /etc/kubernetes/manifests/static-web.yaml\nsleep 10; kubectl get pods | grep static || echo \"static-web da het\"\n```\n\nMong đợi: sau `delete`, `static-web-cka-worker` xuất hiện lại ngay (lúc chạy thử thấy `Pending` sau 6 giây, rồi Running). Sau khi xoá file: `static-web da het`.\n\nTôi đã xong bước 4\n\n### Bước 5 · Preemption\n\n```\nkubectl get priorityclass\ncat > pc.yaml <<'EOF'\napiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata:\n  name: cao\nvalue: 1000000\nglobalDefault: false\ndescription: \"Cho workload quan trong\"\n---\napiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata:\n  name: thap\nvalue: 1000\nglobalDefault: false\nEOF\nkubectl apply -f pc.yaml\nkubectl label node cka-worker2 pool=thu\nfor n in t1 t2; do\n  kubectl run $n --image=nginx:1.27 --overrides='{\"spec\":{\"priorityClassName\":\"thap\",\"nodeSelector\":{\"pool\":\"thu\"},\"containers\":[{\"name\":\"c\",\"image\":\"nginx:1.27\",\"resources\":{\"requests\":{\"cpu\":\"3\"}}}]}}'\ndone\nsleep 5; kubectl get pods -o wide | grep -E \"^t[12]\"\nkubectl run vip --image=nginx:1.27 --overrides='{\"spec\":{\"priorityClassName\":\"cao\",\"nodeSelector\":{\"pool\":\"thu\"},\"containers\":[{\"name\":\"c\",\"image\":\"nginx:1.27\",\"resources\":{\"requests\":{\"cpu\":\"3\"}}}]}}'\nsleep 12; kubectl get pods -o wide | grep -E \"^(t[12]|vip)\"\nkubectl get pod vip -o jsonpath='{.spec.priority} {.spec.priorityClassName}{\"\\n\"}'\n```\n\nMong đợi: hai class hệ thống `system-cluster-critical 2000000000` và `system-node-critical 2000001000`. `t1`, `t2` Running trên `cka-worker2` (3 + 3 = 6 trong 8 nhân). `vip` xin 3 nhân nữa thì không vừa; scheduler đuổi một Pod `thap`: sau 12 giây chỉ còn `t1` và `vip` Running, `t2` biến mất (Pod tạo bằng `run` không có ai tạo lại). `vip` có priority `1000000 cao`.\n\nTôi đã xong bước 5\n\n### Bước 6 · Dọn dẹp\n\n```\nkubectl delete pod t1 vip\nkubectl delete -f pc.yaml\nkubectl label node cka-worker2 pool-\n```\n\nMong đợi: các Pod và hai PriorityClass bị xoá, nhãn `pool` được gỡ.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nGhi static Pod bằng một lệnh: sinh YAML bằng `--dry-run=client -o yaml` rồi chuyển hướng thẳng vào `/etc/kubernetes/manifests/<tên>.yaml` trên node. Kiểm lại bằng kubectl từ máy chính: tên phải có đuôi tên node.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Pod Priority and Preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)** (20 phút): đọc mục \"Preemption\" và \"Limitations of preemption\".\n\n",
-   "pair": "0009-daemonset-static-pod-priority"
+   "num": "03-15",
+   "title": "3.15 · Lab: DaemonSets",
+   "src": "lessons/03-15-lab-daemonsets.md",
+   "html": "lessons/03-15-lab-daemonsets.html",
+   "quizzes": {},
+   "md": "# Lab: DaemonSet\n\nTìm hiểu các DaemonSet có sẵn của cluster, rồi tạo một DaemonSet mới từ khung YAML của Deployment.\n\n**Từ đã biết:** DaemonSet ([3.14](03-14-daemonsets.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl; câu 2 có đáp án `kindnet` trên kind).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-15.sh chuan-bi\n```\n\nCâu 1–4: ghi vào `~/cka/lab/03-15.txt`.\n\n## Đề\n\n1. Cluster có bao nhiêu DaemonSet, tính mọi namespace?\n2. DaemonSet nào trong `kube-system` là plugin mạng?\n3. DaemonSet `kube-proxy` dùng image gì?\n4. Bao nhiêu Pod của `kube-proxy` đang sẵn sàng?\n5. Tạo DaemonSet `elasticsearch` trong namespace `lab-ds`, image `busybox:1.37`, lệnh `sleep 36000`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-15.sh kiem-tra\nbash scripts/lab/03-15.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get ds -A                                   # 1: 2 trên cluster cka (kindnet, kube-proxy)\n                                                    # 2: kindnet\nkubectl -n kube-system describe ds kube-proxy | grep Image   # 3: registry.k8s.io/kube-proxy:v1.37.0\nkubectl -n kube-system get ds kube-proxy            # 4: READY 3\nkubectl -n lab-ds create deployment elasticsearch --image=busybox:1.37 \\\n  --dry-run=client -o yaml -- sleep 36000 > ds.yaml\n# sửa ds.yaml: kind: DaemonSet; xoá dòng replicas, strategy: {}, status: {}\nkubectl apply -f ds.yaml                            # 5\nkubectl -n lab-ds get ds                            # DESIRED 2, READY 2\n```\n\n</details>\n\n"
   },
-  "0010-nhieu-scheduler-va-profile": {
-   "id": "0010-nhieu-scheduler-va-profile",
+  "03-16-static-pods": {
+   "id": "03-16-static-pods",
    "kind": "lesson",
-   "num": "0010",
-   "title": "10 · Nhiều scheduler và scheduler profile",
-   "src": "lessons/0010-nhieu-scheduler-va-profile.md",
-   "html": "lessons/0010-nhieu-scheduler-va-profile.html",
+   "num": "03-16",
+   "title": "3.16 · Static Pods",
+   "src": "lessons/03-16-static-pods.md",
+   "html": "lessons/03-16-static-pods.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Pod ghi schedulerName: my-scheduler, nhưng chưa có scheduler nào tên đó. Pod ra sao?",
+      "q": "kubectl delete pod static-web-cka-worker. Kết quả?",
       "options": [
-       "default-scheduler xếp nó thay sau một lúc",
-       "API server từ chối tạo Pod ngay từ đầu",
-       "Pending, không có event FailedScheduling",
-       "Chạy trên control-plane theo mặc định"
-      ],
-      "answer": 2,
-      "why": "Mỗi scheduler chỉ nhận Pod mang đúng tên của nó. Không ai nhận thì Pod đứng Pending, không có event (lab 10b, Pod p-sai)."
-     },
-     {
-      "q": "apiVersion nào đúng cho KubeSchedulerConfiguration trên v1.37?",
-      "options": [
-       "kubescheduler.config.k8s.io/v1",
-       "kubescheduler.config.k8s.io/v1beta3",
-       "scheduling.k8s.io/v1",
-       "kubescheduler.k8s.io/v1alpha1"
-      ],
-      "answer": 0,
-      "why": "v1 là bản duy nhất còn lại; v1beta3 bị bỏ từ v1.29. scheduling.k8s.io/v1 là nhóm API của PriorityClass."
-     },
-     {
-      "q": "Một tiến trình kube-scheduler có hai profiles. Pod chọn profile thế nào?",
-      "options": [
-       "Theo nhãn scheduler=<tên> trên Pod",
-       "Theo annotation của namespace chứa Pod",
-       "Theo thứ tự profile trong file cấu hình",
-       "Theo spec.schedulerName bằng tên profile"
-      ],
-      "answer": 3,
-      "why": "Mỗi profile có schedulerName riêng; Pod ghi spec.schedulerName trùng tên profile nào thì profile đó xếp nó."
-     }
-    ]
-   },
-   "md": "# Nhiều scheduler và scheduler profile\n\nMột cluster có thể có nhiều scheduler. Pod chọn scheduler bằng một field duy nhất, `schedulerName`. Còn profile cho phép một scheduler đóng nhiều vai, mỗi vai một tên.\n\n**Từ đã biết:** kube-scheduler, static Pod ([bài 2](0002-thanh-phan-cluster.md)), Deployment, ConfigMap (gặp trước, học ở bài 14), ServiceAccount (gặp trước, học ở bài 24). **Từ mới:** `schedulerName`, `KubeSchedulerConfiguration`, profile, plugin, extension point, leader election. **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** đọc được một file cấu hình scheduler, biết Pod nào sẽ do scheduler nào xếp, và biết vì sao Pod chọn sai tên scheduler thì Pending mà không có event.\n\n## 1. `schedulerName`\n\nMỗi Pod có `spec.schedulerName`; bỏ trống thì là `default-scheduler`. Một scheduler chỉ xếp các Pod mang đúng tên của nó ([Configure Multiple Schedulers](https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/)).\n\n```\nspec:\n  schedulerName: my-scheduler\n  containers:\n  - name: nginx\n    image: nginx\n```\n\nTên sai, hoặc scheduler đó không chạy: Pod `Pending`, không có event nào (giống lúc tắt scheduler ở bài 2b). Event `Scheduled` ghi tên scheduler đã xếp Pod trong cột `From`.\n\n## 2. File cấu hình `KubeSchedulerConfiguration`\n\nkube-scheduler đọc cấu hình bằng cờ `--config`. Bản API hiện tại là `kubescheduler.config.k8s.io/v1`; `v1beta3` đã bị bỏ từ v1.29 ([Scheduler Configuration](https://kubernetes.io/docs/reference/scheduling/config/)).\n\n```\napiVersion: kubescheduler.config.k8s.io/v1\nkind: KubeSchedulerConfiguration\nprofiles:\n  - schedulerName: default-scheduler\n  - schedulerName: no-scoring-scheduler\n    plugins:\n      preScore:\n        disabled:\n        - name: '*'\n      score:\n        disabled:\n        - name: '*'\nleaderElection:\n  leaderElect: false\n```\n\n- **Profile**: một bộ cấu hình có tên. Một tiến trình scheduler chạy nhiều profile; Pod chọn profile bằng `schedulerName`.\n- **Plugin** gắn vào các **extension point** theo thứ tự xếp lịch: `queueSort` → `preFilter` → `filter` (loại node không hợp) → `postFilter` (không node nào hợp: thử preemption, bài 9) → `preScore` → `score` (chấm điểm node còn lại) → `reserve` → `permit` → `preBind` → `bind`. Ví dụ trên tắt mọi plugin chấm điểm cho profile thứ hai.\n- **Leader election**: khi chạy nhiều bản cùng một scheduler (HA), chỉ một bản làm việc. Một bản duy nhất thì đặt `leaderElect: false`.\n\n## 3. Hai cách có scheduler thứ hai\n\n| Cách | Làm gì |\n|---|---|\n| Thêm profile vào scheduler có sẵn | Sửa file cấu hình mà static Pod `kube-scheduler` đọc. Ít thành phần nhất, nhưng sửa sai là scheduler chính chết. |\n| Chạy tiến trình scheduler riêng | Một Deployment chạy image `registry.k8s.io/kube-scheduler` với `--config` lấy từ ConfigMap, chạy bằng một ServiceAccount có quyền như `system:kube-scheduler`. Docs có YAML mẫu đầy đủ. |\n\nLab 10b làm cách thứ hai theo đúng mẫu trong docs.\n\n## Mẹo phòng thi\n\n- Trang [Configure Multiple Schedulers](https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/) có YAML mẫu; chép rồi sửa tên, đừng gõ lại.\n- Kiểm Pod đã do scheduler nào xếp: `kubectl get events --field-selector involvedObject.name=<pod>`, xem cột `From`. Hoặc `kubectl get pod P -o jsonpath='{.spec.schedulerName}'`.\n- `schedulerName` không đổi được trên Pod đã tạo; xoá rồi tạo lại.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Scheduler Configuration](https://kubernetes.io/docs/reference/scheduling/config/)** (15 phút): đọc mục \"Profiles\" và danh sách extension point.\n\n",
-   "pair": "0010b-scheduler-thu-hai-thuc-hanh"
-  },
-  "0010b-scheduler-thu-hai-thuc-hanh": {
-   "id": "0010b-scheduler-thu-hai-thuc-hanh",
-   "kind": "lab",
-   "num": "0010b",
-   "title": "10b · Chạy scheduler thứ hai: thực hành",
-   "src": "lessons/0010b-scheduler-thu-hai-thuc-hanh.md",
-   "html": "lessons/0010b-scheduler-thu-hai-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Vì sao scheduler thứ hai cần ServiceAccount và ClusterRoleBinding?",
-      "options": [
-       "Để kubelet chịu chạy Pod do nó xếp lịch",
-       "Để đọc Pod, node và ghi binding qua API server",
-       "Để được dùng cổng 10259 trên node control-plane",
-       "Để kube-proxy chuyển lưu lượng cho nó"
+       "Pod mất hẳn",
+       "kubelet tạo lại ngay",
+       "Pod chuyển node khác",
+       "Bị API từ chối"
       ],
       "answer": 1,
-      "why": "Scheduler chỉ là client của API server: phải có quyền đọc Pod/node và tạo binding. ClusterRole system:kube-scheduler có sẵn các quyền đó."
+      "why": "Đó là mirror Pod; file manifest còn thì kubelet tạo lại."
      },
      {
-      "q": "Cấu hình scheduler được đưa vào container bằng cách nào trong lab này?",
+      "q": "Tìm thư mục static Pod của node01. Xem ở đâu?",
       "options": [
-       "Biến môi trường SCHEDULER_CONFIG",
-       "Cờ --profile trên dòng lệnh của container",
-       "ConfigMap gắn thành file, đọc bằng --config",
-       "Annotation trên Deployment my-scheduler"
+       "/etc/kubernetes/admin.conf",
+       "staticPodPath trong config kubelet của node01",
+       "ConfigMap kubelet-config trong kube-system",
+       "Cờ của kube-apiserver"
       ],
-      "answer": 2,
-      "why": "ConfigMap my-scheduler-config được mount vào /etc/kubernetes/my-scheduler; kube-scheduler đọc nó qua --config."
-     },
-     {
-      "q": "Xoá Deployment my-scheduler khi còn Pod dùng schedulerName: my-scheduler đang Pending. Các Pod đó?",
-      "options": [
-       "Nằm Pending mãi cho tới khi có scheduler tên đó",
-       "Được default-scheduler tiếp nhận và xếp lịch",
-       "Bị xoá cùng lúc với Deployment my-scheduler",
-       "Tự đổi schedulerName về default-scheduler"
-      ],
-      "answer": 0,
-      "why": "Không scheduler nào nhận Pod mang tên khác tên của mình; schedulerName cũng không tự đổi."
+      "answer": 1,
+      "why": "Mỗi node có thể đặt thư mục khác; đọc /var/lib/kubelet/config.yaml trên chính node đó."
      }
     ]
    },
-   "md": "# Chạy scheduler thứ hai: thực hành\n\nTriển khai `my-scheduler` theo mẫu trong docs, cho một Pod dùng nó, và một Pod ghi sai tên scheduler.\n\n**Từ đã biết:** `schedulerName`, `KubeSchedulerConfiguration`, profile, leader election ([bài 10](0010-nhieu-scheduler-va-profile.md)). **Từ mới:** ClusterRoleBinding, RoleBinding (gặp trước, học ở bài 23). **Domain:** Workloads & Scheduling. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** một Pod có event `Scheduled` ghi rõ do scheduler của bạn xếp.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 10: field nào của Pod chọn scheduler? Chỉ chạy một bản scheduler thì đặt `leaderElect` là gì?\n\n### Bước 1 · Viết manifest\n\nTheo mẫu `my-scheduler.yaml` trong [Configure Multiple Schedulers](https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/), rút gọn: dùng image có sẵn thay vì tự build, tắt leader election. Sáu object: ServiceAccount, hai ClusterRoleBinding (quyền của `system:kube-scheduler` và `system:volume-scheduler`), một RoleBinding để đọc cấu hình xác thực trong `kube-system`, ConfigMap chứa cấu hình, Deployment.\n\n```\nmkdir -p ~/cka/m3 && cd ~/cka/m3\ncat > my-scheduler.yaml <<'EOF'\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: my-scheduler\n  namespace: kube-system\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: my-scheduler-as-kube-scheduler\nsubjects:\n- kind: ServiceAccount\n  name: my-scheduler\n  namespace: kube-system\nroleRef:\n  kind: ClusterRole\n  name: system:kube-scheduler\n  apiGroup: rbac.authorization.k8s.io\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: my-scheduler-as-volume-scheduler\nsubjects:\n- kind: ServiceAccount\n  name: my-scheduler\n  namespace: kube-system\nroleRef:\n  kind: ClusterRole\n  name: system:volume-scheduler\n  apiGroup: rbac.authorization.k8s.io\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: my-scheduler-extension-apiserver-authentication-reader\n  namespace: kube-system\nroleRef:\n  kind: Role\n  name: extension-apiserver-authentication-reader\n  apiGroup: rbac.authorization.k8s.io\nsubjects:\n- kind: ServiceAccount\n  name: my-scheduler\n  namespace: kube-system\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: my-scheduler-config\n  namespace: kube-system\ndata:\n  my-scheduler-config.yaml: |\n    apiVersion: kubescheduler.config.k8s.io/v1\n    kind: KubeSchedulerConfiguration\n    profiles:\n      - schedulerName: my-scheduler\n    leaderElection:\n      leaderElect: false\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: my-scheduler\n  namespace: kube-system\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: my-scheduler\n  template:\n    metadata:\n      labels:\n        app: my-scheduler\n    spec:\n      serviceAccountName: my-scheduler\n      containers:\n      - name: kube-second-scheduler\n        image: registry.k8s.io/kube-scheduler:v1.37.0\n        command:\n        - /usr/local/bin/kube-scheduler\n        - --config=/etc/kubernetes/my-scheduler/my-scheduler-config.yaml\n        volumeMounts:\n        - name: config-volume\n          mountPath: /etc/kubernetes/my-scheduler\n      volumes:\n      - name: config-volume\n        configMap:\n          name: my-scheduler-config\nEOF\n```\n\nMong đợi: file `my-scheduler.yaml` có 6 tài liệu YAML ngăn bởi `---`. Image `kube-scheduler:v1.37.0` cùng bản với scheduler chính (bài 2b).\n\nTôi đã xong bước 1\n\n### Bước 2 · Triển khai\n\n```\nkubectl apply -f my-scheduler.yaml\nkubectl -n kube-system rollout status deploy/my-scheduler\nkubectl -n kube-system get pods -l app=my-scheduler -o wide\nkubectl -n kube-system logs deploy/my-scheduler --tail 5\n```\n\nMong đợi: 6 dòng `created`; `deployment \"my-scheduler\" successfully rolled out`; một Pod Running trên một worker. Log có `Serving securely on [::]:10259` và mấy dòng `\"Caches are synced\"`: scheduler đã đọc xong danh sách node và Pod từ API server.\n\nTôi đã xong bước 2\n\n### Bước 3 · Pod dùng scheduler mới, Pod ghi sai tên\n\n```\nkubectl run p-custom --image=nginx:1.27 --overrides='{\"spec\":{\"schedulerName\":\"my-scheduler\"}}'\nkubectl run p-sai --image=nginx:1.27 --overrides='{\"spec\":{\"schedulerName\":\"khong-ton-tai\"}}'\nsleep 8\nkubectl get pods p-custom p-sai -o wide\nkubectl get events --field-selector involvedObject.name=p-custom | grep Scheduled\n```\n\nMong đợi: `p-custom` Running trên một worker; event `Normal Scheduled pod/p-custom Successfully assigned default/p-custom to cka-worker`. `p-sai` Pending, NODE `<none>`, không có event.\n\nTôi đã xong bước 3\n\n### Bước 4 · Ai đã xếp Pod\n\n```\nkubectl get events --field-selector involvedObject.name=p-custom -o custom-columns=REASON:.reason,FROM:.source.component,REPORTER:.reportingComponent\nkubectl get pod p-custom -o jsonpath='{.spec.schedulerName}{\"\\n\"}'\n```\n\nMong đợi: dòng `Scheduled` có FROM `<none>` và REPORTER `my-scheduler` (tên profile); các dòng `Pulled`, `Created`, `Started` có REPORTER `kubelet`. Scheduler mới ghi tên mình vào `reportingComponent`, không vào `source.component`. Lệnh thứ hai in `my-scheduler`.\n\nTôi đã xong bước 4\n\n### Bước 5 · Dọn dẹp\n\n```\nkubectl delete pod p-custom p-sai\nkubectl delete -f my-scheduler.yaml\n```\n\nMong đợi: 6 object bị xoá. Scheduler chính không bị ảnh hưởng.\n\nTôi đã xong bước 5\n\n## Mẹo phòng thi\n\nScheduler thứ hai không lên: `kubectl -n kube-system logs deploy/my-scheduler`. Lỗi hay gặp là sai đường dẫn `--config` so với `mountPath`, hoặc thiếu quyền (`forbidden` trong log).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure Multiple Schedulers](https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/)** (15 phút): bản đầy đủ, có cả phần leader election và sửa ClusterRole.\n\n",
-   "pair": "0010-nhieu-scheduler-va-profile"
+   "md": "# Static Pod\n\nStatic Pod do kubelet chạy thẳng từ một thư mục trên node, không qua API server hay scheduler. Control plane của kubeadm chạy theo cách này. Đặt file vào là chạy, xoá file là dừng.\n\n**Từ đã biết:** kubelet, `staticPodPath` ([2.11](02-11-kubelet.md)). **Từ mới:** static Pod, mirror Pod, `ownerReferences` kiểu Node. **Domain:** Cluster Architecture, Troubleshooting. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** nhận ra Pod nào là static, và tìm thư mục static Pod của bất kỳ node nào.\n\n## 1. Cách làm việc\n\n- Thư mục là `staticPodPath` trong `/var/lib/kubelet/config.yaml`; kubeadm đặt `/etc/kubernetes/manifests`. Node khác có thể đặt thư mục khác: luôn đọc config của chính node đó.\n- kubelet tạo một **mirror Pod** trên API server để bạn thấy nó bằng kubectl. Tên có đuôi tên node (`static-busybox-cka-control-plane`), `ownerReferences` là `Node`.\n- `kubectl delete pod` mirror Pod không xoá static Pod: kubelet tạo lại. Chỉ xoá file mới xoá được.\n- kubelet đọc mọi file trong thư mục (trừ file bắt đầu bằng dấu chấm): đừng để bản sao lưu ở đó.\n- Static Pod không tham chiếu được ConfigMap, Secret, ServiceAccount.\n\nNguồn: [Create static Pods](https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/).\n\n## 2. Tạo một static Pod\n\n```\nkubectl run static-busybox --image=busybox:1.37 --dry-run=client -o yaml \\\n  --command -- sleep 1000 > static-busybox.yaml\n# chép file vào thư mục staticPodPath của node đích (phòng thi: scp hoặc dán qua ssh)\ndocker cp static-busybox.yaml cka-control-plane:/etc/kubernetes/manifests/\n```\n\n## 3. Static Pod khác DaemonSet\n\n|  | Static Pod | DaemonSet |\n|---|---|---|\n| Ai tạo | kubelet, từ file | DaemonSet controller, qua API server |\n| Cần API server | Không | Có |\n| Dùng cho | Control plane | Agent trên mọi node |\n\n## Mẹo phòng thi\n\nTìm static Pod: `kubectl get pods -A -o wide`, tên có đuôi tên node. Tìm thư mục: `ssh <node>`, `grep staticPodPath /var/lib/kubelet/config.yaml`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Create static Pods](https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/)** (10 phút).\n\n"
   },
-  "0011-admission-controller": {
-   "id": "0011-admission-controller",
+  "03-17-lab-static-pods": {
+   "id": "03-17-lab-static-pods",
+   "kind": "lab",
+   "num": "03-17",
+   "title": "3.17 · Lab: Static Pods",
+   "src": "lessons/03-17-lab-static-pods.md",
+   "html": "lessons/03-17-lab-static-pods.html",
+   "quizzes": {},
+   "md": "# Lab: static Pod\n\nĐếm static Pod, tạo một static Pod trên control plane, đổi image của nó, rồi xoá hẳn một static Pod nằm ở thư mục lạ trên `cka-worker`.\n\n**Từ đã biết:** static Pod ([3.16](03-16-static-pods.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (vào node bằng `docker exec`).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6. Script đổi `staticPodPath` của `cka-worker`; `don-dep` trả lại cấu hình gốc.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-17.sh chuan-bi\n```\n\nCâu 1–3: ghi vào `~/cka/lab/03-17.txt`. Vào node: `docker exec -it cka-control-plane bash` (node không có vi; dùng `cat > file <<EOF` hoặc `sed`).\n\n## Đề\n\n1. Cluster có bao nhiêu static Pod?\n2. `staticPodPath` của kubelet trên `cka-control-plane` là gì?\n3. kube-apiserver dùng image gì?\n4. Tạo static Pod `static-busybox` trên `cka-control-plane`, image `busybox:1.37`, lệnh `sleep 1000`.\n5. Đổi image của `static-busybox` thành `busybox:1.36`.\n6. Có một static Pod tên `static-greenbox` trên `cka-worker`. Xoá hẳn nó: không còn Pod, kể cả sau khi kubelet khởi động lại.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-17.sh kiem-tra\nbash scripts/lab/03-17.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get pods -A | grep -E -- '-cka-(control-plane|worker2?) '   # 1: 5 (4 control plane + greenbox)\ndocker exec cka-control-plane grep staticPodPath /var/lib/kubelet/config.yaml   # 2: /etc/kubernetes/manifests\nkubectl -n kube-system get pod kube-apiserver-cka-control-plane \\\n  -o jsonpath='{.spec.containers[0].image}'                                    # 3\nkubectl run static-busybox --image=busybox:1.37 --dry-run=client -o yaml --command -- sleep 1000 \\\n  | docker exec -i cka-control-plane sh -c 'cat > /etc/kubernetes/manifests/static-busybox.yaml'   # 4\ndocker exec cka-control-plane sed -i 's/busybox:1.37/busybox:1.36/' /etc/kubernetes/manifests/static-busybox.yaml   # 5\ndocker exec cka-worker grep staticPodPath /var/lib/kubelet/config.yaml          # 6: /etc/just-to-mess-with-you\ndocker exec cka-worker sh -c 'ls /etc/just-to-mess-with-you; rm /etc/just-to-mess-with-you/greenbox.yaml'\n```\n\nCâu 6: `kubectl delete pod static-greenbox-cka-worker` chỉ xoá mirror Pod; kubelet tạo lại ngay. Thư mục trên worker này không phải `/etc/kubernetes/manifests`: phải đọc config của chính node đó.\n\n</details>\n\n"
+  },
+  "03-18-priority-classes": {
+   "id": "03-18-priority-classes",
    "kind": "lesson",
-   "num": "0011",
-   "title": "11 · Admission controller",
-   "src": "lessons/0011-admission-controller.md",
-   "html": "lessons/0011-admission-controller.html",
+   "num": "03-18",
+   "title": "3.18 · Priority Classes",
+   "src": "lessons/03-18-priority-classes.md",
+   "html": "lessons/03-18-priority-classes.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Thứ tự đúng một request tạo Pod đi qua API server?",
+      "q": "Không có class nào globalDefault, Pod không ghi class. Priority của nó?",
       "options": [
-       "Admission, rồi authentication, rồi authorization",
-       "Authorization, rồi admission, rồi authentication",
-       "Authentication, rồi admission, rồi authorization",
-       "Authentication, rồi authorization, rồi admission"
-      ],
-      "answer": 3,
-      "why": "Xác thực (ai), phân quyền (được không), rồi admission (mutating rồi validating), cuối cùng ghi vào etcd."
-     },
-     {
-      "q": "Trên cluster kubeadm, bật plugin NamespaceAutoProvision bằng cách nào?",
-      "options": [
-       "kubectl apply một AdmissionConfiguration object",
-       "Thêm tên vào --enable-admission-plugins trong manifest",
-       "Gắn nhãn admission=on lên namespace kube-system",
-       "Sửa /var/lib/kubelet/config.yaml rồi khởi động lại"
+       "1000",
+       "0",
+       "1000000",
+       "Bị từ chối"
       ],
       "answer": 1,
-      "why": "Plugin bật bằng cờ --enable-admission-plugins của kube-apiserver; trên kubeadm cờ nằm trong /etc/kubernetes/manifests/kube-apiserver.yaml."
+      "why": "Không có class mặc định thì Pod nhận priority 0."
+     }
+    ]
+   },
+   "md": "# PriorityClass và preemption\n\nPriorityClass gán một số nguyên cho Pod; số càng lớn càng quan trọng. Hết chỗ, scheduler có thể đuổi Pod ưu tiên thấp để lấy chỗ cho Pod ưu tiên cao.\n\n**Từ đã biết:** request ([3.12](03-12-resource-requirements-and-limits.md)). **Từ mới:** PriorityClass, `priorityClassName`, preemption, `globalDefault`, `preemptionPolicy`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 7 phút.\n\n**Sau bài này bạn có:** tạo PriorityClass bằng một lệnh và gán cho Pod.\n\n## 1. PriorityClass\n\n```\nkubectl create priorityclass high-priority --value=1000000 --description=\"workload quan trong\"\nkubectl get priorityclass\n```\n\n```\nspec:\n  priorityClassName: high-priority\n  containers: [...]\n```\n\n- Không ghi class: Pod nhận class có `globalDefault: true`; không có class nào như thế thì priority là 0.\n- Có sẵn `system-cluster-critical` (2000000000) và `system-node-critical` (2000001000). Class do người dùng tạo tối đa 1000000000.\n- Admission controller `Priority` điền `spec.priority` từ tên class.\n\nNguồn: [Pod Priority and Preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/).\n\n## 2. Preemption\n\nPod ưu tiên cao không vừa node nào: scheduler (bước postFilter) chọn một node, đuổi các Pod ưu tiên thấp hơn trên đó để đủ chỗ. `preemptionPolicy: Never`: Pod vẫn được xếp trước trong hàng đợi nhưng không đuổi ai.\n\n## Thử trên cluster\n\n```\nkubectl create priorityclass high-priority --value=1000000\nkubectl run vip --image=nginx:1.27 --overrides='{\"spec\":{\"priorityClassName\":\"high-priority\"}}'\nkubectl get pod vip -o jsonpath='{.spec.priority}'; echo\nkubectl delete pod vip; kubectl delete priorityclass high-priority\n```\n\nMong đợi: `1000000`.\n\n## Mẹo phòng thi\n\nPriorityClass không thuộc namespace. Pod Pending dù đã có class cao: preemption không đuổi được Pod ưu tiên bằng hoặc cao hơn, và không vượt được affinity hay taint.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Pod Priority and Preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)** (12 phút).\n\n"
+  },
+  "03-19-multiple-schedulers": {
+   "id": "03-19-multiple-schedulers",
+   "kind": "lesson",
+   "num": "03-19",
+   "title": "3.19 · Multiple Schedulers",
+   "src": "lessons/03-19-multiple-schedulers.md",
+   "html": "lessons/03-19-multiple-schedulers.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Pod ghi schedulerName: my-sched nhưng không có scheduler đó. Pod thế nào?",
+      "options": [
+       "default-scheduler xếp thay",
+       "Pending, không có event",
+       "Bị API từ chối",
+       "Chạy trên control plane"
+      ],
+      "answer": 1,
+      "why": "Mỗi scheduler chỉ xếp Pod mang đúng tên của nó; không ai nhận Pod này."
+     }
+    ]
+   },
+   "md": "# Chạy thêm scheduler\n\nCluster có thể chạy nhiều scheduler cùng lúc. Mỗi Pod chọn scheduler bằng `spec.schedulerName`; bỏ trống là `default-scheduler`. Một scheduler chỉ xếp Pod mang đúng tên của nó.\n\n**Từ đã biết:** kube-scheduler, leader election ([2.10](02-10-kube-scheduler.md), [2.9](02-09-kube-controller-manager.md)). **Từ mới:** `schedulerName`, KubeSchedulerConfiguration, `--config`. **Domain:** Workloads & Scheduling. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** biết các object cần để chạy scheduler thứ hai, và cách xác nhận ai đã xếp một Pod.\n\n## 1. Pod chọn scheduler\n\n```\nspec:\n  schedulerName: my-scheduler\n  containers:\n  - name: nginx\n    image: nginx:1.27\n```\n\nTên sai hoặc scheduler đó không chạy: Pod Pending, không có event ([Configure Multiple Schedulers](https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/)).\n\n## 2. Scheduler thứ hai gồm gì\n\n| Object | Vì sao |\n|---|---|\n| ServiceAccount + ClusterRoleBinding tới `system:kube-scheduler`, `system:volume-scheduler` | Quyền đọc Pod, node và ghi binding |\n| ConfigMap chứa KubeSchedulerConfiguration | `profiles: - schedulerName: my-scheduler`, `leaderElection.leaderElect: false` khi chỉ có một bản |\n| Pod hoặc Deployment chạy image `registry.k8s.io/kube-scheduler` | Lệnh `kube-scheduler --config=<file trong ConfigMap>` |\n\nCấu hình hiện tại dùng `apiVersion: kubescheduler.config.k8s.io/v1` ([Scheduler Configuration](https://kubernetes.io/docs/reference/scheduling/config/)).\n\n## 3. Ai đã xếp Pod\n\n```\nkubectl get events --field-selector involvedObject.name=nginx \\\n  -o custom-columns=REASON:.reason,REPORTER:.reportingComponent\n```\n\nDòng `Scheduled` có REPORTER là tên scheduler (vd `my-scheduler`); đã kiểm trên v1.37.\n\n## Mẹo phòng thi\n\nDùng cùng image và phiên bản với scheduler đang chạy: `kubectl -n kube-system get pod -l component=kube-scheduler -o jsonpath='{..image}'`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure Multiple Schedulers](https://kubernetes.io/docs/tasks/extend-kubernetes/configure-multiple-schedulers/)** (15 phút): YAML mẫu đầy đủ.\n\n"
+  },
+  "03-20-lab-multiple-schedulers": {
+   "id": "03-20-lab-multiple-schedulers",
+   "kind": "lab",
+   "num": "03-20",
+   "title": "3.20 · Lab: Multiple Schedulers",
+   "src": "lessons/03-20-lab-multiple-schedulers.md",
+   "html": "lessons/03-20-lab-multiple-schedulers.html",
+   "quizzes": {},
+   "md": "# Lab: scheduler thứ hai\n\nScript đã tạo ServiceAccount và quyền cho `my-scheduler`, và để sẵn ba file chưa hoàn chỉnh. Bạn tạo ConfigMap, điền image, chạy scheduler, rồi cho một Pod dùng nó.\n\n**Từ đã biết:** nhiều scheduler ([3.19](03-19-multiple-schedulers.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-20.sh chuan-bi\nls ~/cka/lab/03-20/\n```\n\nBa file: `my-scheduler-config.yaml`, `my-scheduler.yaml` (có chỗ `<IMAGE>`), `nginx-pod.yaml`. Câu 1: ghi vào `~/cka/lab/03-20.txt`.\n\n## Đề\n\n1. Scheduler mặc định dùng image gì?\n2. Tạo ConfigMap `my-scheduler-config` trong `kube-system` từ file `my-scheduler-config.yaml`.\n3. Điền image ở câu 1 vào `my-scheduler.yaml` rồi tạo Pod `my-scheduler`. Nó phải Running.\n4. Sửa `nginx-pod.yaml` để Pod `nginx` (namespace `lab-sched`) dùng `my-scheduler`, rồi tạo nó.\n5. Xác nhận trong Events rằng `my-scheduler` đã xếp Pod `nginx`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-20.sh kiem-tra\nbash scripts/lab/03-20.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl -n kube-system get pod -l component=kube-scheduler -o jsonpath='{..image}'; echo   # 1\ncd ~/cka/lab/03-20\nkubectl -n kube-system create configmap my-scheduler-config --from-file=my-scheduler-config.yaml   # 2\nsed -i 's#<IMAGE>#registry.k8s.io/kube-scheduler:v1.37.0#' my-scheduler.yaml\nkubectl apply -f my-scheduler.yaml                                   # 3\nkubectl -n kube-system get pod my-scheduler\n# 4: thêm \"  schedulerName: my-scheduler\" dưới \"spec:\" của nginx-pod.yaml\nkubectl apply -f nginx-pod.yaml\nkubectl -n lab-sched get events --field-selector involvedObject.name=nginx \\\n  -o custom-columns=REASON:.reason,REPORTER:.reportingComponent      # 5: Scheduled  my-scheduler\n```\n\nCâu 2: `--from-file` lấy tên file làm khoá; Pod scheduler gắn ConfigMap vào `/etc/kubernetes/my-scheduler`, nên file cấu hình nằm ở `/etc/kubernetes/my-scheduler/my-scheduler-config.yaml`, đúng đường trong cờ `--config`.\n\n</details>\n\n"
+  },
+  "03-21-configuring-scheduler-profiles": {
+   "id": "03-21-configuring-scheduler-profiles",
+   "kind": "lesson",
+   "num": "03-21",
+   "title": "3.21 · Configuring Scheduler Profiles",
+   "src": "lessons/03-21-configuring-scheduler-profiles.md",
+   "html": "lessons/03-21-configuring-scheduler-profiles.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Plugin nào lọc node có taint mà Pod không tolerate?",
+      "options": [
+       "PrioritySort",
+       "TaintToleration",
+       "DefaultBinder",
+       "ImageLocality"
+      ],
+      "answer": 1,
+      "why": "TaintToleration chạy ở bước filter."
      },
      {
-      "q": "Namespace có nhãn enforce=restricted. Bạn tạo Deployment nginx thường. Kết quả?",
+      "q": "Bước nào thử preemption khi không node nào hợp?",
       "options": [
-       "Lệnh tạo Deployment bị từ chối ngay",
-       "Deployment chạy bình thường với 1 Pod",
-       "Deployment được tạo, nhưng không có Pod",
-       "Pod chạy nhưng bị gắn nhãn vi phạm"
+       "preFilter",
+       "score",
+       "postFilter",
+       "permit"
       ],
       "answer": 2,
-      "why": "enforce chỉ chặn Pod. Deployment được tạo (kèm cảnh báo của warn), ReplicaSet tạo Pod thì bị từ chối: lỗi trong event FailedCreate."
+      "why": "postFilter chỉ chạy khi filter loại hết node; DefaultPreemption nằm ở đó."
      }
     ]
    },
-   "md": "# Admission controller\n\nGiữa \"kubectl gửi request\" và \"API server ghi vào etcd\" có một trạm kiểm soát. Các admission controller ở đó được sửa object hoặc từ chối nó. LimitRange, ResourceQuota, PriorityClass ở các bài trước đều chạy qua trạm này.\n\n**Từ đã biết:** kube-apiserver, manifest static Pod ([bài 2b](0002b-soi-thanh-phan-tren-node.md)), LimitRange, ResourceQuota ([bài 8](0008-tai-nguyen-limitrange-quota.md)), PriorityClass ([bài 9](0009-daemonset-static-pod-priority.md)). **Từ mới:** authentication, authorization, admission, mutating, validating, admission plugin, webhook, ValidatingAdmissionPolicy, CEL, Pod Security Admission. **Domain:** Workloads & Scheduling, Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** bật hoặc tắt một admission plugin trên cluster kubeadm, và viết được một policy CEL chặn Deployment quá 5 bản.\n\n## 1. Một request đi qua ba cửa\n\n```\nkubectl → [1 Authentication: bạn là ai?]\n        → [2 Authorization: bạn được làm việc này không? (RBAC, module 7)]\n        → [3 Admission: mutating (sửa) → validating (kiểm)]\n        → ghi vào etcd\n```\n\nAdmission controller chỉ chạy với request tạo, sửa, xoá object (và một số thao tác đặc biệt); request *đọc* không đi qua. Pha mutating chạy trước, pha validating sau. Bất kỳ controller nào từ chối thì cả request bị từ chối ([Admission Control in Kubernetes](https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/)).\n\n## 2. Plugin có sẵn trong kube-apiserver\n\nDanh sách plugin bật mặc định của v1.37 in ra bởi `kube-apiserver -h` (lab 11b): `NamespaceLifecycle, LimitRanger, ServiceAccount, TaintNodesByCondition, PodSecurity, Priority, DefaultTolerationSeconds, DefaultStorageClass, StorageObjectInUseProtection, ..., DefaultIngressClass, ..., MutatingAdmissionPolicy, MutatingAdmissionWebhook, ValidatingAdmissionPolicy, ValidatingAdmissionWebhook, ResourceQuota`.\n\n| Plugin | Ví dụ việc nó làm |\n|---|---|\n| `NamespaceLifecycle` | Từ chối object trong namespace không tồn tại hoặc đang xoá |\n| `LimitRanger` | Điền và kiểm request/limit theo LimitRange (bài 8) |\n| `ResourceQuota` | Từ chối khi vượt quota (bài 8) |\n| `Priority` | Điền `spec.priority` từ PriorityClass (bài 9) |\n| `DefaultStorageClass` | Điền StorageClass mặc định cho PVC (module 8) |\n| `NodeRestriction` | Không bật mặc định; kubeadm bật thêm. Hạn chế kubelet chỉ sửa node và Pod của chính nó |\n| `NamespaceAutoProvision` | Không bật mặc định. Tự tạo namespace khi object trỏ tới namespace chưa có |\n\nBật thêm và tắt bằng cờ của kube-apiserver:\n\n```\n--enable-admission-plugins=NodeRestriction,NamespaceAutoProvision\n--disable-admission-plugins=DefaultStorageClass\n```\n\nTrên cluster kubeadm: sửa `/etc/kubernetes/manifests/kube-apiserver.yaml`, kubelet tự chạy lại API server. Lúc chạy thử trên kind, API server mất khoảng 37 giây để trả lời lại.\n\n## 3. Mở rộng không cần sửa API server\n\n- **Admission webhook**: `ValidatingWebhookConfiguration` / `MutatingWebhookConfiguration` (`admissionregistration.k8s.io/v1`) gửi object tới một dịch vụ HTTPS của bạn để nó quyết định ([Dynamic Admission Control](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)).\n- **ValidatingAdmissionPolicy** (GA từ v1.30): luật viết bằng **CEL** (Common Expression Language) ngay trong cluster, không cần dịch vụ ngoài. Cần hai object: policy và binding ([Validating Admission Policy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)).\n- **MutatingAdmissionPolicy**: GA từ v1.36, bật mặc định; sửa object bằng CEL.\n\n```\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: max-replicas\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n    - apiGroups:   [\"apps\"]\n      apiVersions: [\"v1\"]\n      operations:  [\"CREATE\", \"UPDATE\"]\n      resources:   [\"deployments\"]\n  validations:\n  - expression: \"object.spec.replicas <= 5\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: max-replicas-binding\nspec:\n  policyName: max-replicas\n  validationActions: [Deny]\n```\n\nBẫy thấy được ở lab 11b: `kubectl scale` đi qua subresource `deployments/scale`, không khớp `resources: [\"deployments\"]`, nên lọt qua policy này.\n\n## 4. Pod Security Admission\n\nPlugin `PodSecurity` (stable từ v1.25) kiểm Pod theo ba mức `privileged`, `baseline`, `restricted`, bật bằng nhãn namespace ([Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/)):\n\n```\nkubectl label ns secure pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/warn=restricted\n```\n\nMode `enforce` chỉ chặn Pod, không chặn Deployment; `warn` và `audit` áp cả workload. Vì thế Deployment vẫn được tạo nhưng 0 Pod: lỗi nằm trong event của ReplicaSet, như với quota. SecurityContext để qua được mức `restricted` học ở bài 25.\n\n## Mẹo phòng thi\n\n- Sửa manifest API server: chép ra ngoài thư mục trước (`cp ... /root/kube-apiserver.yaml.orig`), không chép vào trong `manifests`.\n- API server không lên lại sau khi sửa: `crictl ps -a | grep apiserver`, `crictl logs <id>`; thường là gõ sai tên plugin.\n- Xem plugin đang bật: `grep admission /etc/kubernetes/manifests/kube-apiserver.yaml` (chỉ thấy phần bật thêm; phần mặc định xem bằng `kube-apiserver -h`).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Admission Control in Kubernetes](https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/)** (20 phút): đọc \"How do I turn on an admission controller?\" và tra từng plugin khi cần.\n\n",
-   "pair": "0011b-admission-controller-thuc-hanh"
+   "md": "# Scheduler profile và plugin\n\nMột tiến trình scheduler có thể chạy nhiều profile, mỗi profile một tên và một bộ plugin. Pod chọn profile bằng `schedulerName`. Mỗi bước của việc xếp lịch là một extension point mà plugin gắn vào.\n\n**Từ đã biết:** lọc và chấm điểm ([2.10](02-10-kube-scheduler.md)), scheduler thứ hai ([3.19](03-19-multiple-schedulers.md)). **Từ mới:** profile, extension point, plugin. **Domain:** Workloads & Scheduling. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** đọc được một KubeSchedulerConfiguration có hai profile.\n\n## 1. Nhiều profile trong một scheduler\n\n```\napiVersion: kubescheduler.config.k8s.io/v1\nkind: KubeSchedulerConfiguration\nprofiles:\n  - schedulerName: default-scheduler\n  - schedulerName: no-scoring-scheduler\n    plugins:\n      preScore:\n        disabled:\n        - name: '*'\n      score:\n        disabled:\n        - name: '*'\n```\n\nMột tiến trình, hai tên: Pod ghi `schedulerName: no-scoring-scheduler` được xếp mà không chấm điểm. Ít thành phần hơn chạy hai scheduler riêng, nhưng sửa sai là scheduler chính chết.\n\n## 2. Extension point\n\nThứ tự ([Scheduler Configuration](https://kubernetes.io/docs/reference/scheduling/config/)):\n\n`queueSort` → `preFilter` → `filter` → `postFilter` → `preScore` → `score` → `reserve` → `permit` → `preBind` → `bind` → `postBind`\n\n| Bước | Ví dụ plugin |\n|---|---|\n| queueSort | `PrioritySort`: Pod ưu tiên cao xếp trước (bài 3.18) |\n| filter | `NodeResourcesFit`, `TaintToleration`, `NodeAffinity`, `NodeName` |\n| postFilter | `DefaultPreemption`: không node nào hợp thì thử đuổi Pod ưu tiên thấp |\n| score | `NodeResourcesFit`, `ImageLocality` |\n| bind | `DefaultBinder`: ghi node vào Pod |\n\n## Mẹo phòng thi\n\nStatic Pod kube-scheduler của kubeadm không dùng file config riêng; muốn thêm profile phải thêm cờ `--config` và mount file vào manifest. Sửa xong kiểm scheduler còn chạy: `kubectl -n kube-system get pod | grep scheduler`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Scheduler Configuration](https://kubernetes.io/docs/reference/scheduling/config/)** (15 phút): extension point và plugin mặc định.\n\n"
   },
-  "0011b-admission-controller-thuc-hanh": {
-   "id": "0011b-admission-controller-thuc-hanh",
-   "kind": "lab",
-   "num": "0011b",
-   "title": "11b · Admission controller: thực hành",
-   "src": "lessons/0011b-admission-controller-thuc-hanh.md",
-   "html": "lessons/0011b-admission-controller-thuc-hanh.html",
+  "03-22-admission-controllers": {
+   "id": "03-22-admission-controllers",
+   "kind": "lesson",
+   "num": "03-22",
+   "title": "3.22 · Admission Controllers",
+   "src": "lessons/03-22-admission-controllers.md",
+   "html": "lessons/03-22-admission-controllers.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Ở bước 3, vì sao lần run đầu tạo được namespace mà Pod vẫn bị từ chối?",
+      "q": "Plugin nào từ chối tạo Pod trong namespace chưa tồn tại?",
       "options": [
-       "NamespaceAutoProvision chỉ tạo namespace, không tạo Pod",
-       "ServiceAccount default của namespace mới chưa kịp có",
-       "Pod cần thêm nhãn để vào namespace tự tạo",
-       "Namespace mới bị Pod Security chặn mọi Pod"
+       "NamespaceExists",
+       "NamespaceLifecycle",
+       "ResourceQuota",
+       "NodeRestriction"
       ],
       "answer": 1,
-      "why": "Plugin ServiceAccount cần SA default; controller tạo SA đó ngay sau khi namespace xuất hiện, nhưng có thể chậm hơn request của bạn một chút (lúc chạy thử, một lần bị từ chối, một lần không)."
+      "why": "NamespaceLifecycle bật mặc định, chặn object trong namespace không tồn tại hoặc đang bị xoá."
      },
      {
-      "q": "Policy chặn replicas > 5 cho deployments, nhưng kubectl scale --replicas=10 vẫn chạy. Vì sao?",
+      "q": "Tắt DefaultStorageClass trên cluster kubeadm. Sửa gì?",
       "options": [
-       "Policy chỉ chặn khi tạo, không chặn khi sửa",
-       "kubectl scale bỏ qua mọi admission controller",
-       "Expression CEL chỉ được kiểm mỗi 30 giây",
-       "scale đi qua subresource deployments/scale"
+       "Xoá StorageClass mặc định",
+       "Thêm --disable-admission-plugins vào manifest API server",
+       "Sửa config.yaml của kubelet",
+       "Bỏ NodeRestriction khỏi danh sách"
       ],
-      "answer": 3,
-      "why": "kubectl scale gửi tới subresource scale; matchConstraints chỉ có \"deployments\" nên request không khớp policy."
-     },
-     {
-      "q": "Bạn sửa kube-apiserver.yaml, gõ sai tên plugin. Triệu chứng là gì?",
-      "options": [
-       "kubectl báo connection refused, API server không lên",
-       "API server chạy bình thường, bỏ qua tên sai",
-       "kubelet tự sửa lại tên plugin cho đúng",
-       "Chỉ những Pod mới tạo bị từ chối"
-      ],
-      "answer": 0,
-      "why": "Lúc chạy thử: container kube-apiserver Exited liên tục, crictl logs in \"command failed\" err=\"enable-admission-plugins plugin \\\"KhongCoPlugin\\\" is unknown\". Sửa file là API server lên lại."
+      "answer": 1,
+      "why": "Plugin mặc định chỉ tắt được bằng --disable-admission-plugins."
      }
     ]
    },
-   "md": "# Admission controller: thực hành\n\nĐọc danh sách plugin, bật `NamespaceAutoProvision` bằng cách sửa manifest API server, viết một ValidatingAdmissionPolicy, và xem Pod Security Admission chặn Pod.\n\n**Từ đã biết:** admission plugin, `--enable-admission-plugins`, ValidatingAdmissionPolicy, CEL, Pod Security Admission ([bài 11](0011-admission-controller.md)). **Từ mới:** subresource `scale`. **Domain:** Workloads & Scheduling, Cluster Architecture. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** đã sửa manifest API server, đợi nó lên lại, rồi trả về như cũ mà cluster không hỏng.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 11: pha nào chạy trước, mutating hay validating? `enforce` của Pod Security có chặn Deployment không?\n\n### Bước 1 · Plugin nào đang bật\n\n```\ndocker exec cka-control-plane grep admission /etc/kubernetes/manifests/kube-apiserver.yaml\nkubectl -n kube-system exec kube-apiserver-cka-control-plane -- kube-apiserver -h | grep -A2 \"enable-admission-plugins strings\"\n```\n\nMong đợi: manifest chỉ có `--enable-admission-plugins=NodeRestriction`: kubeadm bật thêm đúng một plugin. Lệnh thứ hai in \"admission plugins that should be enabled in addition to default enabled ones (NamespaceLifecycle, LimitRanger, ServiceAccount, TaintNodesByCondition, PodSecurity, Priority, ... ValidatingAdmissionWebhook, ResourceQuota)\" rồi danh sách mọi plugin có thể bật, trong đó có `NamespaceAutoProvision`, `AlwaysPullImages`, `NodeRestriction`.\n\nTôi đã xong bước 1\n\n### Bước 2 · NamespaceLifecycle từ chối namespace không có\n\n```\nkubectl run x --image=nginx:1.27 -n khong-co\n```\n\nMong đợi: `Error from server (NotFound): namespaces \"khong-co\" not found`.\n\nTôi đã xong bước 2\n\n### Bước 3 · Bật NamespaceAutoProvision\n\n```\ndocker exec cka-control-plane cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.orig\ndocker exec cka-control-plane sed -i 's/--enable-admission-plugins=NodeRestriction/--enable-admission-plugins=NodeRestriction,NamespaceAutoProvision/' /etc/kubernetes/manifests/kube-apiserver.yaml\ndocker exec cka-control-plane grep enable-admission /etc/kubernetes/manifests/kube-apiserver.yaml\nuntil kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done; echo \"API server da len\"\nsleep 5\nkubectl run x --image=nginx:1.27 -n tu-tao\nkubectl get ns tu-tao\nkubectl run x --image=nginx:1.27 -n tu-tao\n```\n\nMong đợi: dòng grep là `--enable-admission-plugins=NodeRestriction,NamespaceAutoProvision`. Trong lúc API server khởi động lại, kubectl báo `connection refused` (lúc chạy thử: khoảng 37 giây). Lần `run` đầu: namespace được tạo. Pod có thể được tạo luôn (`pod/x created`), hoặc bị từ chối với `pods \"x\" is forbidden: error looking up service account tu-tao/default: serviceaccount \"default\" not found` nếu ServiceAccount `default` của namespace mới chưa kịp có: hai lần chạy thử cho hai kết quả khác nhau. `get ns`: `tu-tao Active`. Nếu bị từ chối, chạy lại lệnh `run`; nếu đã có Pod, lần chạy lại báo `AlreadyExists`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Trả manifest về như cũ\n\n```\ndocker exec cka-control-plane cp /root/kube-apiserver.yaml.orig /etc/kubernetes/manifests/kube-apiserver.yaml\nsleep 15\nuntil kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done; echo \"API server da len\"\ndocker exec cka-control-plane grep enable-admission /etc/kubernetes/manifests/kube-apiserver.yaml\nkubectl delete ns tu-tao\n```\n\nMong đợi: lại chỉ còn `NodeRestriction`. Bản `.orig` nằm ở `/root`, ngoài thư mục manifests: kubelet không chạy nó.\n\nTôi đã xong bước 4\n\n### Bước 5 · ValidatingAdmissionPolicy: tối đa 5 bản\n\n```\nmkdir -p ~/cka/m3 && cd ~/cka/m3\ncat > vap.yaml <<'EOF'\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: max-replicas\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n    - apiGroups:   [\"apps\"]\n      apiVersions: [\"v1\"]\n      operations:  [\"CREATE\", \"UPDATE\"]\n      resources:   [\"deployments\"]\n  validations:\n  - expression: \"object.spec.replicas <= 5\"\n    message: \"replicas phai <= 5\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: max-replicas-binding\nspec:\n  policyName: max-replicas\n  validationActions: [Deny]\nEOF\nkubectl apply -f vap.yaml\nsleep 3\nkubectl create deployment ok --image=nginx:1.27 --replicas=3\nkubectl create deployment qua --image=nginx:1.27 --replicas=8\nkubectl scale deploy ok --replicas=10\nkubectl get deploy ok\n```\n\nMong đợi: `ok` được tạo. `qua` bị từ chối: `deployments.apps \"qua\" is forbidden: ValidatingAdmissionPolicy 'max-replicas' with binding 'max-replicas-binding' denied request: replicas phai <= 5`. Nhưng `kubectl scale ... --replicas=10` **thành công**: scale gửi request tới subresource `deployments/scale`, không khớp `resources: [\"deployments\"]`. Muốn chặn cả đường này thì thêm `\"deployments/scale\"` vào `resources` và viết expression cho object kiểu Scale.\n\nTôi đã xong bước 5\n\n### Bước 6 · Pod Security Admission\n\n```\nkubectl delete deploy ok; kubectl delete -f vap.yaml\nkubectl create ns secure\nkubectl label ns secure pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/warn=restricted\nkubectl -n secure run p --image=nginx:1.27\nkubectl -n secure create deployment d --image=nginx:1.27\nsleep 3\nkubectl -n secure get deploy,rs,pods\nkubectl -n secure get events --sort-by=.lastTimestamp | tail -1\nkubectl delete ns secure\n```\n\nMong đợi: Pod `p` bị từ chối: `violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false ..., unrestricted capabilities (... must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true ..., seccompProfile (... must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")`. Deployment `d` được tạo, kèm `Warning: would violate PodSecurity \"restricted:latest\"` (từ mode `warn`). `d` READY `0/1`, ReplicaSet DESIRED 1 CURRENT 0, không có Pod; event: `FailedCreate ... Error creating: pods \"d-...\" is forbidden: violates PodSecurity`.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nLỗi Pod Security liệt kê đúng các field cần sửa. Chép từng dòng `must set securityContext...` vào YAML là qua được mức `restricted` (bài 25 làm kỹ).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Validating Admission Policy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)** (20 phút): cấu trúc policy và binding, các biến CEL (`object`, `oldObject`, `params`).\n\n",
-   "pair": "0011-admission-controller"
+   "md": "# Admission controller\n\nSau khi xác thực và phân quyền, yêu cầu đi qua các admission controller: đoạn code trong API server có thể sửa hoặc từ chối yêu cầu trước khi ghi vào etcd. Nhiều tính năng bạn tưởng là \"của Kubernetes\" thật ra là admission controller.\n\n**Từ đã biết:** đường đi của yêu cầu ([2.8](02-08-kube-api-server.md)). **Từ mới:** admission plugin, mutating, validating, `--enable-admission-plugins`, `--disable-admission-plugins`. **Domain:** Cluster Architecture, Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** biết plugin nào bật mặc định trên v1.37 và bật thêm một plugin không làm chết API server.\n\n## 1. Hai pha\n\nPha mutating chạy trước (sửa object, vd điền giá trị mặc định), pha validating chạy sau (chấp nhận hay từ chối) ([Admission Control](https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/)).\n\n| Plugin | Làm gì |\n|---|---|\n| NamespaceLifecycle | Từ chối tạo object trong namespace không tồn tại hoặc đang bị xoá |\n| LimitRanger | Điền request/limit mặc định từ LimitRange (bài 3.12) |\n| ResourceQuota | Từ chối khi vượt quota |\n| ServiceAccount | Gắn ServiceAccount `default` cho Pod |\n| DefaultStorageClass | Điền StorageClass mặc định cho PVC (Phần 8) |\n| Priority | Điền `spec.priority` (bài 3.18) |\n| PodSecurity | Áp Pod Security Standards theo label của namespace (Phần 7) |\n| NodeRestriction | Giới hạn kubelet chỉ sửa node và Pod của chính nó |\n\n## 2. Bật và tắt\n\nBộ bật mặc định của v1.37 in ra bằng `kube-apiserver -h`, mục `--enable-admission-plugins`: NamespaceLifecycle, LimitRanger, ServiceAccount, TaintNodesByCondition, PodSecurity, Priority, DefaultTolerationSeconds, DefaultStorageClass, ..., MutatingAdmissionPolicy, MutatingAdmissionWebhook, ValidatingAdmissionPolicy, ValidatingAdmissionWebhook, ResourceQuota (đã kiểm trên cluster v1.37). kubeadm chỉ bật thêm một plugin:\n\n```\n- --enable-admission-plugins=NodeRestriction\n```\n\nThêm plugin: nối vào danh sách đó. Tắt plugin mặc định: thêm cờ `--disable-admission-plugins=DefaultStorageClass`. Cả hai sửa trong `/etc/kubernetes/manifests/kube-apiserver.yaml`.\n\n```\nkubectl -n kube-system exec kube-apiserver-cka-control-plane -- kube-apiserver -h | grep -A2 'enable-admission-plugins strings'\n```\n\n## Mẹo phòng thi\n\n- Sao lưu manifest ra ngoài thư mục trước khi sửa: `cp ... /root/`.\n- Sửa xong, đợi API server lên lại (30–60 giây) bằng `until kubectl get --raw /readyz; do sleep 2; done`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Admission Control in Kubernetes](https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/)** (15 phút): danh sách plugin.\n\n"
+  },
+  "03-23-validating-and-mutating-admission-controllers": {
+   "id": "03-23-validating-and-mutating-admission-controllers",
+   "kind": "lesson",
+   "num": "03-23",
+   "title": "3.23 · Validating & Mutating Admission Controllers",
+   "src": "lessons/03-23-validating-and-mutating-admission-controllers.md",
+   "html": "lessons/03-23-validating-and-mutating-admission-controllers.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Đã tạo ValidatingAdmissionPolicy nhưng không có Binding. Kết quả?",
+      "options": [
+       "Áp cho mọi namespace",
+       "Không có hiệu lực",
+       "Chỉ cảnh báo",
+       "API server từ chối"
+      ],
+      "answer": 1,
+      "why": "Binding mới bật policy và chọn hành động."
+     },
+     {
+      "q": "Policy chặn deployments replicas > 5, nhưng kubectl scale --replicas=10 vẫn chạy. Vì sao?",
+      "options": [
+       "scale bỏ qua admission",
+       "scale đi qua subresource deployments/scale",
+       "Policy chỉ chạy lúc CREATE",
+       "failurePolicy đang là Ignore"
+      ],
+      "answer": 1,
+      "why": "resourceRules chỉ ghi deployments; subresource scale là một tài nguyên khác."
+     }
+    ]
+   },
+   "md": "# Admission webhook và admission policy\n\nNgoài plugin dựng sẵn, bạn tự thêm luật admission bằng hai cách: webhook (API server gọi một dịch vụ HTTPS của bạn) hoặc admission policy (luật viết bằng CEL, chạy ngay trong API server, không cần dịch vụ ngoài).\n\n**Từ đã biết:** admission controller, hai pha ([3.22](03-22-admission-controllers.md)). **Từ mới:** MutatingAdmissionWebhook, ValidatingAdmissionWebhook, ValidatingAdmissionPolicy, MutatingAdmissionPolicy, CEL, Binding. **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** viết một ValidatingAdmissionPolicy và Binding chặn Deployment quá 5 bản, và biết chỗ hổng của nó.\n\n## 1. Bốn cơ chế\n\n|  | Webhook | Policy (CEL) |\n|---|---|---|\n| Sửa object | MutatingAdmissionWebhook | MutatingAdmissionPolicy (GA v1.36) |\n| Chấp nhận / từ chối | ValidatingAdmissionWebhook | ValidatingAdmissionPolicy (GA) |\n| Chạy ở đâu | Dịch vụ HTTPS ngoài API server, cần chứng chỉ | Trong API server |\n\nNguồn: [Dynamic Admission Control](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/), [Mutating Admission Policy](https://kubernetes.io/docs/reference/access-authn-authz/mutating-admission-policy/). Cả bốn đều bật mặc định trên v1.37.\n\n## 2. ValidatingAdmissionPolicy\n\n```\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: max-replicas\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n    - apiGroups:   [\"apps\"]\n      apiVersions: [\"v1\"]\n      operations:  [\"CREATE\", \"UPDATE\"]\n      resources:   [\"deployments\"]\n  validations:\n  - expression: \"object.spec.replicas <= 5\"\n    message: \"replicas phai <= 5\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: max-replicas-binding\nspec:\n  policyName: max-replicas\n  validationActions: [Deny]\n  # matchResources.namespaceSelector: giới hạn theo namespace\n```\n\nPolicy là luật; Binding mới bật nó và nói áp ở đâu, làm gì khi vi phạm (`Deny`, `Warn`, `Audit`). Không có Binding thì policy không làm gì.\n\nĐã kiểm trên v1.37: `kubectl create deployment qua --replicas=8` bị từ chối với `ValidatingAdmissionPolicy 'max-replicas' with binding 'max-replicas-binding' denied request: replicas phai <= 5`. Nhưng `kubectl scale --replicas=10` lọt qua: scale đi qua subresource `deployments/scale`, không khớp `resources: [\"deployments\"]`. Muốn chặn cả đường này thì thêm `\"deployments/scale\"` và viết luật cho object Scale.\n\n## Mẹo phòng thi\n\nThử luật mà không tạo gì: `kubectl create deployment t --image=nginx --replicas=8 --dry-run=server`. Lần chạy đầu sau khi apply có thể chưa có hiệu lực; đợi vài giây.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Validating Admission Policy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)** (15 phút).\n\n"
+  },
+  "03-24-lab-admission-controllers": {
+   "id": "03-24-lab-admission-controllers",
+   "kind": "lab",
+   "num": "03-24",
+   "title": "3.24 · Lab: Admission Controllers",
+   "src": "lessons/03-24-lab-admission-controllers.md",
+   "html": "lessons/03-24-lab-admission-controllers.html",
+   "quizzes": {},
+   "md": "# Lab: admission controller\n\nBật NamespaceAutoProvision, tắt DefaultStorageClass trong manifest API server, rồi viết một ValidatingAdmissionPolicy. API server sẽ khởi động lại một lần.\n\n**Từ đã biết:** admission plugin, ValidatingAdmissionPolicy ([3.22](03-22-admission-controllers.md), [3.23](03-23-validating-and-mutating-admission-controllers.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (sửa manifest trong node control plane).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6. Script lưu bản gốc manifest ở `/root/lab-bak` trong node; `don-dep` trả lại.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/03-24.sh chuan-bi\n```\n\nCâu 1–2: ghi vào `~/cka/lab/03-24.txt`. Sửa manifest: `docker exec cka-control-plane sed -i ...`, hoặc cài vim trong node (`apt-get update && apt-get install -y vim`).\n\n## Đề\n\n1. Manifest API server bật thêm plugin nào ngoài bộ mặc định?\n2. Plugin bật mặc định nào từ chối tạo Pod trong namespace chưa tồn tại?\n3. Bật thêm `NamespaceAutoProvision`. API server phải lên lại.\n4. Tạo Pod `nginx` image `nginx:1.27` trong namespace `lab-auto` (chưa có).\n5. Tắt plugin `DefaultStorageClass`.\n6. Tạo ValidatingAdmissionPolicy và Binding: Deployment không được tạo hay sửa với quá 5 bản.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/03-24.sh kiem-tra\nbash scripts/lab/03-24.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ndocker exec cka-control-plane grep admission /etc/kubernetes/manifests/kube-apiserver.yaml   # 1: NodeRestriction\n                                                                                           # 2: NamespaceLifecycle\ndocker exec cka-control-plane sed -i \\\n  's#--enable-admission-plugins=NodeRestriction#--enable-admission-plugins=NodeRestriction,NamespaceAutoProvision\\n    - --disable-admission-plugins=DefaultStorageClass#' \\\n  /etc/kubernetes/manifests/kube-apiserver.yaml                                             # 3 và 5\nuntil kubectl get --raw /readyz >/dev/null 2>&1; do sleep 2; done\nkubectl run nginx --image=nginx:1.27 -n lab-auto                                           # 4 (lặp lại nếu bị từ chối)\nkubectl apply -f vap.yaml                                                                  # 6: YAML ở bài 3.23\n```\n\nCâu 4: khi chạy thử, hai lần `run` đầu bị từ chối với `error looking up service account lab-auto/default: serviceaccount \"default\" not found`: namespace vừa được tự tạo, controller chưa kịp tạo ServiceAccount `default`. Lần thứ ba thành công.\n\n</details>\n\n"
   },
   "0012-giam-sat-va-log": {
    "id": "0012-giam-sat-va-log",
@@ -5258,30 +5252,54 @@ window.COURSE = {
   "lessons/02-27-kubectl-apply.html": "02-27-kubectl-apply",
   "lessons/02-28-lab-imperative-commands.md": "02-28-lab-imperative-commands",
   "lessons/02-28-lab-imperative-commands.html": "02-28-lab-imperative-commands",
-  "lessons/0006-scheduling-thu-cong-va-label.md": "0006-scheduling-thu-cong-va-label",
-  "lessons/0006-scheduling-thu-cong-va-label.html": "0006-scheduling-thu-cong-va-label",
-  "lessons/0006b-scheduling-thu-cong-va-label-thuc-hanh.md": "0006b-scheduling-thu-cong-va-label-thuc-hanh",
-  "lessons/0006b-scheduling-thu-cong-va-label-thuc-hanh.html": "0006b-scheduling-thu-cong-va-label-thuc-hanh",
-  "lessons/0007-taint-toleration-va-affinity.md": "0007-taint-toleration-va-affinity",
-  "lessons/0007-taint-toleration-va-affinity.html": "0007-taint-toleration-va-affinity",
-  "lessons/0007b-taint-toleration-va-affinity-thuc-hanh.md": "0007b-taint-toleration-va-affinity-thuc-hanh",
-  "lessons/0007b-taint-toleration-va-affinity-thuc-hanh.html": "0007b-taint-toleration-va-affinity-thuc-hanh",
-  "lessons/0008-tai-nguyen-limitrange-quota.md": "0008-tai-nguyen-limitrange-quota",
-  "lessons/0008-tai-nguyen-limitrange-quota.html": "0008-tai-nguyen-limitrange-quota",
-  "lessons/0008b-tai-nguyen-limitrange-quota-thuc-hanh.md": "0008b-tai-nguyen-limitrange-quota-thuc-hanh",
-  "lessons/0008b-tai-nguyen-limitrange-quota-thuc-hanh.html": "0008b-tai-nguyen-limitrange-quota-thuc-hanh",
-  "lessons/0009-daemonset-static-pod-priority.md": "0009-daemonset-static-pod-priority",
-  "lessons/0009-daemonset-static-pod-priority.html": "0009-daemonset-static-pod-priority",
-  "lessons/0009b-daemonset-static-pod-priority-thuc-hanh.md": "0009b-daemonset-static-pod-priority-thuc-hanh",
-  "lessons/0009b-daemonset-static-pod-priority-thuc-hanh.html": "0009b-daemonset-static-pod-priority-thuc-hanh",
-  "lessons/0010-nhieu-scheduler-va-profile.md": "0010-nhieu-scheduler-va-profile",
-  "lessons/0010-nhieu-scheduler-va-profile.html": "0010-nhieu-scheduler-va-profile",
-  "lessons/0010b-scheduler-thu-hai-thuc-hanh.md": "0010b-scheduler-thu-hai-thuc-hanh",
-  "lessons/0010b-scheduler-thu-hai-thuc-hanh.html": "0010b-scheduler-thu-hai-thuc-hanh",
-  "lessons/0011-admission-controller.md": "0011-admission-controller",
-  "lessons/0011-admission-controller.html": "0011-admission-controller",
-  "lessons/0011b-admission-controller-thuc-hanh.md": "0011b-admission-controller-thuc-hanh",
-  "lessons/0011b-admission-controller-thuc-hanh.html": "0011b-admission-controller-thuc-hanh",
+  "lessons/03-01-section-introduction.md": "03-01-section-introduction",
+  "lessons/03-01-section-introduction.html": "03-01-section-introduction",
+  "lessons/03-02-manual-scheduling.md": "03-02-manual-scheduling",
+  "lessons/03-02-manual-scheduling.html": "03-02-manual-scheduling",
+  "lessons/03-03-lab-manual-scheduling.md": "03-03-lab-manual-scheduling",
+  "lessons/03-03-lab-manual-scheduling.html": "03-03-lab-manual-scheduling",
+  "lessons/03-04-labels-and-selectors.md": "03-04-labels-and-selectors",
+  "lessons/03-04-labels-and-selectors.html": "03-04-labels-and-selectors",
+  "lessons/03-05-lab-labels-and-selectors.md": "03-05-lab-labels-and-selectors",
+  "lessons/03-05-lab-labels-and-selectors.html": "03-05-lab-labels-and-selectors",
+  "lessons/03-06-taints-and-tolerations.md": "03-06-taints-and-tolerations",
+  "lessons/03-06-taints-and-tolerations.html": "03-06-taints-and-tolerations",
+  "lessons/03-07-lab-taints-and-tolerations.md": "03-07-lab-taints-and-tolerations",
+  "lessons/03-07-lab-taints-and-tolerations.html": "03-07-lab-taints-and-tolerations",
+  "lessons/03-08-node-selectors.md": "03-08-node-selectors",
+  "lessons/03-08-node-selectors.html": "03-08-node-selectors",
+  "lessons/03-09-node-affinity.md": "03-09-node-affinity",
+  "lessons/03-09-node-affinity.html": "03-09-node-affinity",
+  "lessons/03-10-lab-node-affinity.md": "03-10-lab-node-affinity",
+  "lessons/03-10-lab-node-affinity.html": "03-10-lab-node-affinity",
+  "lessons/03-11-taints-vs-node-affinity.md": "03-11-taints-vs-node-affinity",
+  "lessons/03-11-taints-vs-node-affinity.html": "03-11-taints-vs-node-affinity",
+  "lessons/03-12-resource-requirements-and-limits.md": "03-12-resource-requirements-and-limits",
+  "lessons/03-12-resource-requirements-and-limits.html": "03-12-resource-requirements-and-limits",
+  "lessons/03-13-lab-resource-limits.md": "03-13-lab-resource-limits",
+  "lessons/03-13-lab-resource-limits.html": "03-13-lab-resource-limits",
+  "lessons/03-14-daemonsets.md": "03-14-daemonsets",
+  "lessons/03-14-daemonsets.html": "03-14-daemonsets",
+  "lessons/03-15-lab-daemonsets.md": "03-15-lab-daemonsets",
+  "lessons/03-15-lab-daemonsets.html": "03-15-lab-daemonsets",
+  "lessons/03-16-static-pods.md": "03-16-static-pods",
+  "lessons/03-16-static-pods.html": "03-16-static-pods",
+  "lessons/03-17-lab-static-pods.md": "03-17-lab-static-pods",
+  "lessons/03-17-lab-static-pods.html": "03-17-lab-static-pods",
+  "lessons/03-18-priority-classes.md": "03-18-priority-classes",
+  "lessons/03-18-priority-classes.html": "03-18-priority-classes",
+  "lessons/03-19-multiple-schedulers.md": "03-19-multiple-schedulers",
+  "lessons/03-19-multiple-schedulers.html": "03-19-multiple-schedulers",
+  "lessons/03-20-lab-multiple-schedulers.md": "03-20-lab-multiple-schedulers",
+  "lessons/03-20-lab-multiple-schedulers.html": "03-20-lab-multiple-schedulers",
+  "lessons/03-21-configuring-scheduler-profiles.md": "03-21-configuring-scheduler-profiles",
+  "lessons/03-21-configuring-scheduler-profiles.html": "03-21-configuring-scheduler-profiles",
+  "lessons/03-22-admission-controllers.md": "03-22-admission-controllers",
+  "lessons/03-22-admission-controllers.html": "03-22-admission-controllers",
+  "lessons/03-23-validating-and-mutating-admission-controllers.md": "03-23-validating-and-mutating-admission-controllers",
+  "lessons/03-23-validating-and-mutating-admission-controllers.html": "03-23-validating-and-mutating-admission-controllers",
+  "lessons/03-24-lab-admission-controllers.md": "03-24-lab-admission-controllers",
+  "lessons/03-24-lab-admission-controllers.html": "03-24-lab-admission-controllers",
   "lessons/0012-giam-sat-va-log.md": "0012-giam-sat-va-log",
   "lessons/0012-giam-sat-va-log.html": "0012-giam-sat-va-log",
   "lessons/0012b-giam-sat-va-log-thuc-hanh.md": "0012b-giam-sat-va-log-thuc-hanh",
