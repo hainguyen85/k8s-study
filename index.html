@@ -402,20 +402,39 @@ window.COURSE = {
   {
    "title": "7 · Security",
    "items": [
-    "0021-xac-thuc-va-tls",
-    "0021b-xac-thuc-va-tls-thuc-hanh",
-    "0022-certificates-api-va-kubeconfig",
-    "0022b-certificates-api-va-kubeconfig-thuc-hanh",
-    "0023-rbac",
-    "0023b-rbac-thuc-hanh",
-    "0024-serviceaccount",
-    "0024b-serviceaccount-thuc-hanh",
-    "0025-image-va-securitycontext",
-    "0025b-image-va-securitycontext-thuc-hanh",
-    "0026-networkpolicy",
-    "0026b-networkpolicy-thuc-hanh",
-    "0027-crd-va-operator",
-    "0027b-crd-va-operator-thuc-hanh"
+    "07-01-section-introduction",
+    "07-02-kubernetes-security-primitives",
+    "07-03-authentication",
+    "07-04-tls-introduction-and-basics",
+    "07-05-tls-in-kubernetes",
+    "07-06-tls-certificate-creation",
+    "07-07-view-certificate-details",
+    "07-08-lab-view-certificates",
+    "07-09-certificates-api",
+    "07-10-lab-certificates-api",
+    "07-11-kubeconfig",
+    "07-12-lab-kubeconfig",
+    "07-13-api-groups",
+    "07-14-authorization",
+    "07-15-role-based-access-controls",
+    "07-16-lab-role-based-access-controls",
+    "07-17-cluster-roles",
+    "07-18-lab-cluster-roles",
+    "07-19-service-accounts",
+    "07-20-lab-service-accounts",
+    "07-21-image-security",
+    "07-22-lab-image-security",
+    "07-23-security-in-docker",
+    "07-24-security-contexts",
+    "07-25-lab-security-contexts",
+    "07-26-network-policy",
+    "07-27-developing-network-policies",
+    "07-28-lab-network-policy",
+    "07-29-kubectx-and-kubens",
+    "07-30-custom-resource-definition",
+    "07-31-lab-custom-resource-definition",
+    "07-32-custom-controllers",
+    "07-33-operator-framework"
    ]
   },
   {
@@ -2893,663 +2912,720 @@ window.COURSE = {
    "quizzes": {},
    "md": "# Lab: sao lưu và khôi phục etcd\n\nNamespace `lab-etcd` có hai Deployment. Bạn sao lưu etcd, script gây sự cố xoá hai Deployment đó, rồi bạn khôi phục etcd từ bản sao lưu để chúng quay lại.\n\n**Từ đã biết:** sao lưu và khôi phục etcd ([6.10](06-10-working-with-etcdctl-and-etcdutl.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`: `blue` và `red` trở lại.\n\n**Chạy trên:** kind (vào node control plane).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6. `don-dep` trả etcd về thư mục gốc và khởi động lại control plane.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/06-11.sh chuan-bi\ndocker exec -it cka-control-plane bash       # \"ssh\" vào control plane; etcdctl, etcdutl đã có\n```\n\nCâu 1–3: ghi vào `~/cka/lab/06-11.txt` (trong WSL).\n\n## Đề\n\n1. etcd đang chạy phiên bản nào?\n2. Địa chỉ client của etcd trên `127.0.0.1` là gì?\n3. File CA dùng cho `--cacert` của etcdctl là file nào?\n4. Sao lưu etcd vào `/opt/snapshot-pre-boot.db` trên `cka-control-plane`.\n5. Chạy `bash scripts/lab/06-11.sh su-co` trong WSL: hai Deployment bị xoá. Khôi phục etcd từ bản sao lưu vào `/var/lib/etcd-restore`, và cho etcd chạy từ thư mục đó.\n6. `blue` và `red` có mặt trở lại trong `lab-etcd`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/06-11.sh kiem-tra\nbash scripts/lab/06-11.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\n# trong node cka-control-plane\ngrep -E 'image:|listen-client-urls|trusted-ca-file|cert-file|key-file' /etc/kubernetes/manifests/etcd.yaml   # 1: 3.7.0  2: https://127.0.0.1:2379  3: /etc/kubernetes/pki/etcd/ca.crt\netcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt \\\n  --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key \\\n  snapshot save /opt/snapshot-pre-boot.db                       # 4\n# WSL: bash scripts/lab/06-11.sh su-co\netcdutl snapshot restore /opt/snapshot-pre-boot.db --data-dir /var/lib/etcd-restore   # 5\nsed -i 's#path: /var/lib/etcd$#path: /var/lib/etcd-restore#' /etc/kubernetes/manifests/etcd.yaml\n# đợi API server lên lại, rồi khởi động lại control plane để bỏ cache cũ:\ncd /etc/kubernetes/manifests; mkdir -p /root/tam\nmv kube-apiserver.yaml kube-controller-manager.yaml kube-scheduler.yaml /root/tam/; sleep 20\nmv /root/tam/*.yaml .\n# WSL: kubectl -n lab-etcd get deploy                               # 6: blue, red\n```\n\nCâu 5: `sed` trên chỉ đúng nếu hostPath đang là `/var/lib/etcd`; kiểm trước bằng `grep -A2 'name: etcd-data' etcd.yaml` ở phần `volumes`.\n\n</details>\n\n"
   },
-  "0021-xac-thuc-va-tls": {
-   "id": "0021-xac-thuc-va-tls",
+  "07-01-section-introduction": {
+   "id": "07-01-section-introduction",
    "kind": "lesson",
-   "num": "0021",
-   "title": "21 · Xác thực và TLS trong cluster",
-   "src": "lessons/0021-xac-thuc-va-tls.md",
-   "html": "lessons/0021-xac-thuc-va-tls.html",
+   "num": "07-01",
+   "title": "7.1 · Security: Section Introduction",
+   "src": "lessons/07-01-section-introduction.md",
+   "html": "lessons/07-01-section-introduction.html",
+   "quizzes": {},
+   "md": "# Phần 7: bảo mật cluster\n\nPhần dài nhất của khoá. Đi theo đường một yêu cầu tới API server: ai đang gọi (xác thực, TLS, kubeconfig), được làm gì (RBAC, ServiceAccount), container chạy với quyền gì (image, security context), Pod nói chuyện với ai (NetworkPolicy), và cách mở rộng API (CRD, operator).\n\n**Từ đã biết:** đường đi của yêu cầu ([2.8](02-08-kube-api-server.md)), admission ([3.22](03-22-admission-controllers.md)). **Domain:** Cluster Architecture, Services & Networking. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** biết thứ tự 33 bài và mười lab của phần.\n\n## Bản đồ phần\n\n| Bài | Nội dung | Lab | Chạy trên |\n|---|---|---|---|\n| 7.2–7.3 | Nguyên tắc bảo mật, xác thực |  |  |\n| 7.4–7.8 | TLS, chứng chỉ của kubeadm, xem chứng chỉ | 7.8 | kind |\n| 7.9–7.10 | Certificates API (CSR) | 7.10 | kind, Docker Desktop |\n| 7.11–7.12 | kubeconfig | 7.12 | kind, Docker Desktop |\n| 7.13–7.18 | API group, phân quyền, Role, ClusterRole | 7.16, 7.18 | kind, Docker Desktop |\n| 7.19–7.20 | ServiceAccount, token | 7.20 | kind, Docker Desktop |\n| 7.21–7.25 | Image riêng tư, security context | 7.22, 7.25 | kind, Docker Desktop |\n| 7.26–7.28 | NetworkPolicy | 7.28 | kind (CNI có thực thi policy) |\n| 7.29 | kubectx, kubens |  |  |\n| 7.30–7.33 | CRD, custom controller, operator | 7.31 | kind, Docker Desktop |\n\n"
+  },
+  "07-02-kubernetes-security-primitives": {
+   "id": "07-02-kubernetes-security-primitives",
+   "kind": "lesson",
+   "num": "07-02",
+   "title": "7.2 · Kubernetes Security Primitives",
+   "src": "lessons/07-02-kubernetes-security-primitives.md",
+   "html": "lessons/07-02-kubernetes-security-primitives.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Chứng chỉ client có Subject O=dev-team, CN=lan. API server coi request là của ai?",
+      "q": "Câu \"chỉ cho user lan xem Pod trong namespace dev\" thuộc lớp nào?",
       "options": [
-       "User dev-team trong group lan",
-       "ServiceAccount lan ở namespace dev-team",
-       "User lan trong group dev-team",
-       "Anonymous, vì không có object User"
+       "Xác thực",
+       "Phân quyền",
+       "Mạng Pod",
+       "Container"
+      ],
+      "answer": 1,
+      "why": "Biết lan là ai là xác thực; quyết định lan được làm gì là phân quyền (RBAC)."
+     }
+    ]
+   },
+   "md": "# Các lớp bảo mật\n\nBảo mật cluster là nhiều lớp chồng nhau: node và mạng của máy chủ, API server (ai được vào, được làm gì), giao tiếp giữa các thành phần (TLS), và Pod (chạy với quyền gì, nói chuyện với ai).\n\n**Từ đã biết:** kube-apiserver ([2.8](02-08-kube-api-server.md)). **Từ mới:** authentication, authorization, TLS, NetworkPolicy. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** xếp được mỗi công cụ bảo mật vào đúng lớp.\n\n## Các lớp\n\n| Lớp | Câu hỏi | Công cụ | Bài |\n|---|---|---|---|\n| Máy chủ | Ai vào được node? | Tắt đăng nhập mật khẩu, chỉ dùng SSH key | ngoài khoá |\n| Xác thực | Ai đang gọi API? | Chứng chỉ client, token ServiceAccount, OIDC | 7.3–7.12 |\n| Phân quyền | Được làm gì? | RBAC, Node authorizer | 7.13–7.20 |\n| Admission | Yêu cầu có hợp luật không? | PodSecurity, ValidatingAdmissionPolicy | 3.22–3.24 |\n| Thành phần | Các thành phần tin nhau thế nào? | TLS với CA của cluster | 7.4–7.7 |\n| Container | Container chạy với quyền gì? | securityContext, image riêng tư | 7.21–7.25 |\n| Mạng Pod | Pod nói chuyện với ai? | NetworkPolicy | 7.26–7.28 |\n\nMặc định mọi Pod gọi được mọi Pod khác; NetworkPolicy mới hạn chế được ([Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Controlling Access to the Kubernetes API](https://kubernetes.io/docs/concepts/security/controlling-access/)** (10 phút).\n\n"
+  },
+  "07-03-authentication": {
+   "id": "07-03-authentication",
+   "kind": "lesson",
+   "num": "07-03",
+   "title": "7.3 · Authentication",
+   "src": "lessons/07-03-authentication.md",
+   "html": "lessons/07-03-authentication.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Chứng chỉ client có CN=lan, O=dev. API server coi người gọi là ai?",
+      "options": [
+       "User dev, group lan",
+       "User lan, group dev",
+       "ServiceAccount lan",
+       "Không nhận ra"
+      ],
+      "answer": 1,
+      "why": "CN là username, mỗi O là một group."
+     }
+    ]
+   },
+   "md": "# Xác thực: ai đang gọi API\n\nKubernetes không có object User. Người dùng được nhận ra qua thông tin họ trình: thường là chứng chỉ client do CA của cluster ký, hoặc token OIDC. Chương trình chạy trong Pod dùng ServiceAccount, đó mới là object.\n\n**Từ đã biết:** các lớp bảo mật ([7.2](07-02-kubernetes-security-primitives.md)). **Từ mới:** normal user, ServiceAccount, X.509 client certificate, bearer token, OIDC, group. **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** biết ba cách API server nhận ra người gọi, và vì sao không có lệnh \"kubectl create user\".\n\n## 1. Hai loại tài khoản\n\n|  | Normal user | ServiceAccount |\n|---|---|---|\n| Dành cho | Người | Chương trình trong Pod |\n| Là object API | Không | Có, thuộc namespace |\n| Tạo bằng | Phát chứng chỉ, hay cấu hình OIDC | `kubectl create serviceaccount` |\n| Tên trong RBAC | `jane` | `system:serviceaccount:<ns>:<tên>` |\n\n\"Kubernetes does not have objects which represent normal user accounts\" ([Authenticating](https://kubernetes.io/docs/reference/access-authn-authz/authentication/)).\n\n## 2. Cách xác thực\n\n- **Chứng chỉ client X.509**: CN là tên user, mỗi O là một group. API server tin chứng chỉ do CA trong `--client-ca-file` ký. Đây là cách kubeadm cấp cho admin (`admin.conf`).\n- **Bearer token**: token của ServiceAccount (bài 7.19), hoặc token OIDC.\n- **Static token file** và mật khẩu basic auth: kiểu cũ; basic auth đã bị gỡ. Không dùng.\n\n```\nkubectl auth whoami            # bạn đang là ai với API server\n```\n\nTrên cluster `cka`, lệnh trên in username `kubernetes-admin` và group `kubeadm:cluster-admins`, `system:authenticated`.\n\n## Mẹo phòng thi\n\nĐề \"tạo user X\" nghĩa là cấp chứng chỉ có CN=X (bài 7.9) rồi phân quyền (bài 7.15); không có lệnh tạo user.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Authenticating](https://kubernetes.io/docs/reference/access-authn-authz/authentication/)** (15 phút).\n\n"
+  },
+  "07-04-tls-introduction-and-basics": {
+   "id": "07-04-tls-introduction-and-basics",
+   "kind": "lesson",
+   "num": "07-04",
+   "title": "7.4 · TLS Introduction & Basics",
+   "src": "lessons/07-04-tls-introduction-and-basics.md",
+   "html": "lessons/07-04-tls-introduction-and-basics.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "File nào không bao giờ được gửi cho người khác?",
+      "options": [
+       ".crt",
+       ".csr",
+       ".key",
+       "ca.crt"
       ],
       "answer": 2,
-      "why": "CN là username, mỗi O là một group. Không cần object User nào: chứng chỉ do CA của cluster ký là đủ."
-     },
-     {
-      "q": "apiserver-etcd-client.crt do CA nào ký?",
-      "options": [
-       "kubernetes-ca (ca.crt)",
-       "etcd-ca (etcd/ca.crt)",
-       "front-proxy-ca",
-       "Tự ký, không qua CA nào"
-      ],
-      "answer": 1,
-      "why": "Mọi thứ nói chuyện với etcd dùng chứng chỉ do etcd-ca ký; etcd chỉ tin CA của chính nó."
-     },
-     {
-      "q": "Vì sao kubeadm certs check-expiration không có kubelet.conf?",
-      "options": [
-       "kubelet tự xoay chứng chỉ trong /var/lib/kubelet/pki",
-       "kubelet không dùng chứng chỉ để gọi API server",
-       "kubelet.conf có hạn 10 năm như CA của cluster",
-       "Lệnh chỉ đọc chứng chỉ của control plane"
-      ],
-      "answer": 0,
-      "why": "Docs kubeadm: kubelet.conf trỏ tới chứng chỉ do kubelet tự xoay; kubeadm không quản nó."
+      "why": "Khoá riêng chứng minh danh tính; ai có nó thì giả được bạn."
      }
     ]
    },
-   "md": "# Xác thực và TLS trong cluster\n\nMọi thành phần nói chuyện với API server qua TLS, và phần lớn chứng minh danh tính bằng chứng chỉ. Kubernetes không có object \"User\": với chứng chỉ, user chính là dòng CN, group là dòng O. Biết chứng chỉ nào do CA nào ký là đủ để sửa phần lớn lỗi TLS trong đề.\n\n**Từ đã biết:** `/etc/kubernetes/pki` ([bài 1b](0001b-phong-lab-kind-tren-wsl.md)), ba cửa của một request ([bài 11](0011-admission-controller.md)), ServiceAccount (gặp trước). **Từ mới:** authentication, normal user, X.509, CA, CN, O, SAN, kubeconfig, `system:masters`, `kubeadm certs`. **Domain:** Cluster Architecture, Troubleshooting. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** đọc một chứng chỉ bằng openssl và nói được nó cho ai, do ai ký, hết hạn khi nào; biết lệnh kiểm và gia hạn chứng chỉ kubeadm.\n\n## 1. Ai gọi API server\n\nHai loại danh tính ([Authenticating](https://kubernetes.io/docs/reference/access-authn-authz/authentication/)):\n\n- **ServiceAccount**: do Kubernetes quản, là object trong namespace, dùng cho Pod (bài 24).\n- **Normal user**: người. Kubernetes \"does not have objects which represent normal user accounts\": không có lệnh tạo user. Ai cầm chứng chỉ hợp lệ (hoặc token hợp lệ) là user đó.\n\nCách xác thực: chứng chỉ client X.509, bearer token (token ServiceAccount, bootstrap token, file token tĩnh), OIDC, webhook. Với chứng chỉ, API server tin chứng chỉ do CA trong `--client-ca-file` ký; **CN** (Common Name) là username, mỗi **O** (Organization) là một group. Chứng chỉ không thu hồi được: nó có hiệu lực tới khi hết hạn.\n\n## 2. Ba CA của cluster kubeadm\n\nTheo [PKI certificates and requirements](https://kubernetes.io/docs/setup/best-practices/certificates/):\n\n| CA (file) | Ký cho |\n|---|---|\n| `ca.crt` (CN `kubernetes`) | `apiserver.crt` (server), `apiserver-kubelet-client.crt` (API server gọi kubelet), chứng chỉ client trong `admin.conf`, `controller-manager.conf`, `scheduler.conf`, chứng chỉ client của kubelet |\n| `etcd/ca.crt` (CN `etcd-ca`) | `etcd/server.crt`, `etcd/peer.crt`, `etcd/healthcheck-client.crt`, và `apiserver-etcd-client.crt` (API server gọi etcd) |\n| `front-proxy-ca.crt` | `front-proxy-client.crt` (cho API mở rộng như metrics-server) |\n\nThêm cặp khoá `sa.key`/`sa.pub`: không phải chứng chỉ, dùng để ký và kiểm token ServiceAccount.\n\nChứng chỉ server của API server có **SAN** (Subject Alternative Name): mọi tên và IP client có thể dùng để gọi nó (`kubernetes`, `kubernetes.default.svc...`, IP Service `10.96.0.1`, IP node, `127.0.0.1`). Gọi bằng một tên không có trong SAN là lỗi TLS.\n\n## 3. kubeconfig của các thành phần\n\n| File trong `/etc/kubernetes` | Danh tính (CN / O) |\n|---|---|\n| `admin.conf` | `kubernetes-admin` / `kubeadm:cluster-admins` (group được ClusterRoleBinding tới `cluster-admin`) |\n| `super-admin.conf` | `kubernetes-super-admin` / `system:masters` (bỏ qua mọi RBAC; chỉ có trên node chạy `kubeadm init`, cất đi) |\n| `kubelet.conf` | `system:node:<tên node>` / `system:nodes` |\n| `controller-manager.conf`, `scheduler.conf` | `system:kube-controller-manager`, `system:kube-scheduler` |\n\n## 4. Đọc, kiểm, gia hạn\n\n```\nopenssl x509 -noout -text -in /etc/kubernetes/pki/apiserver.crt       # mọi thứ\nopenssl x509 -noout -subject -issuer -dates -in /etc/kubernetes/pki/apiserver.crt\nkubeadm certs check-expiration\nkubeadm certs renew all\n```\n\n- Chứng chỉ lá mặc định 1 năm, CA 10 năm ([Certificate Management with kubeadm](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/)). `kubeadm upgrade` tự gia hạn; cluster được nâng cấp đều đặn dưới một năm thì không lo hết hạn.\n- `check-expiration` không liệt kê `kubelet.conf`: kubelet tự xoay chứng chỉ của nó trong `/var/lib/kubelet/pki`.\n- Sau `renew all`, phải restart các static Pod control plane (dời manifest ra rồi vào), và chép lại `admin.conf` vào `~/.kube/config` nếu bạn dùng nó.\n\n## Mẹo phòng thi\n\n- API server không lên sau khi đề \"làm hỏng\": so từng cờ `--*-file` trong `kube-apiserver.yaml` với file thật trong `/etc/kubernetes/pki`. Sai một chữ trong đường dẫn là API server thoát.\n- Câu \"chứng chỉ X hết hạn ngày nào\" hay \"do CA nào cấp\": `openssl x509 -noout -issuer -enddate -in <file>`.\n- `kubectl auth whoami` cho biết kubectl đang là ai.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[PKI certificates and requirements](https://kubernetes.io/docs/setup/best-practices/certificates/)** (20 phút): bảng \"All certificates\" và đường dẫn từng file; tra trang này khi sửa control plane.\n\n",
-   "pair": "0021b-xac-thuc-va-tls-thuc-hanh"
+   "md": "# TLS và chứng chỉ, đủ cho CKA\n\nTLS dựa trên cặp khoá: khoá riêng giữ bí mật, khoá công khai đưa cho người khác. Chứng chỉ là khoá công khai kèm danh tính, được một CA ký. Ai tin CA thì tin chứng chỉ do nó ký.\n\n**Từ đã biết:** xác thực bằng chứng chỉ ([7.3](07-03-authentication.md)). **Từ mới:** khoá riêng, khoá công khai, CA, chứng chỉ, CSR, server certificate, client certificate, mTLS. **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** phân biệt file `.key`, `.crt`, `.csr` và biết mỗi file dùng làm gì.\n\n## 1. Ba loại file\n\n| File | Là gì | Ai giữ |\n|---|---|---|\n| `.key` | Khoá riêng | Chỉ chủ nhân; lộ là mất danh tính |\n| `.csr` | Yêu cầu ký: khoá công khai + danh tính (CN, O) | Gửi cho CA |\n| `.crt` | Chứng chỉ: CSR đã được CA ký | Đưa cho bên kia khi kết nối |\n\n## 2. Tạo bằng openssl\n\n```\nopenssl genrsa -out jane.key 2048\nopenssl req -new -key jane.key -subj \"/CN=jane/O=dev\" -out jane.csr\nopenssl x509 -req -in jane.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out jane.crt -days 365\n```\n\nDòng cuối là việc của CA; trong cluster, bạn để Certificates API làm (bài 7.9) thay vì tự cầm `ca.key` ([Generate Certificates Manually](https://kubernetes.io/docs/tasks/administer-cluster/certificates/)).\n\n## 3. Hai chiều\n\n- **Server certificate**: server chứng minh mình là ai (API server trình `apiserver.crt` cho kubectl).\n- **Client certificate**: client chứng minh mình là ai (kubectl trình chứng chỉ trong kubeconfig).\n- Hai bên cùng trình gọi là mTLS. Trong cluster kubeadm, mọi kết nối giữa thành phần đều là mTLS.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Generate Certificates Manually](https://kubernetes.io/docs/tasks/administer-cluster/certificates/)** (10 phút): openssl từng bước.\n\n"
   },
-  "0021b-xac-thuc-va-tls-thuc-hanh": {
-   "id": "0021b-xac-thuc-va-tls-thuc-hanh",
-   "kind": "lab",
-   "num": "0021b",
-   "title": "21b · Đọc chứng chỉ của cluster: thực hành",
-   "src": "lessons/0021b-xac-thuc-va-tls-thuc-hanh.md",
-   "html": "lessons/0021b-xac-thuc-va-tls-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Bạn gọi API server bằng tên api.lab.local, nhận lỗi chứng chỉ không khớp. Vì sao?",
-      "options": [
-       "Chứng chỉ client của bạn đã hết hạn",
-       "Tên api.lab.local không có trong SAN của apiserver.crt",
-       "CA của cluster không tin tên miền .local",
-       "API server chỉ nhận kết nối qua IP"
-      ],
-      "answer": 1,
-      "why": "Client kiểm tên mình gọi có trong SAN của chứng chỉ server không. Bước 1 liệt kê SAN; api.lab.local không có."
-     },
-     {
-      "q": "kubectl của bạn trên kind dùng danh tính nào?",
-      "options": [
-       "kubernetes-super-admin, group system:masters",
-       "system:node:cka-control-plane, group system:nodes",
-       "ServiceAccount default trong kube-system",
-       "kubernetes-admin, group kubeadm:cluster-admins"
-      ],
-      "answer": 3,
-      "why": "Bước 4: chứng chỉ trong kubeconfig là admin.conf, quyền admin qua ClusterRoleBinding kubeadm:cluster-admins."
-     },
-     {
-      "q": "Chứng chỉ server kubelet.crt trên worker do ai ký?",
-      "options": [
-       "Một CA riêng do kubelet tự tạo (tự ký)",
-       "CA chung kubernetes (ca.crt)",
-       "etcd-ca, vì kubelet đọc etcd",
-       "front-proxy-ca của API mở rộng"
-      ],
-      "answer": 0,
-      "why": "Bước 5: issuer CN=cka-worker-ca@...; kubeadm mặc định để kubelet tự ký chứng chỉ serving."
-     }
-    ]
-   },
-   "md": "# Đọc chứng chỉ của cluster: thực hành\n\nMở từng chứng chỉ trên node control-plane, xem ai ký cho ai, chạy `kubeadm certs check-expiration`, và lần ra danh tính thật của kubectl bạn đang dùng.\n\n**Từ đã biết:** CA, CN, O, SAN, kubeconfig của các thành phần, `kubeadm certs` ([bài 21](0021-xac-thuc-va-tls.md)). **Từ mới:** `kubectl config view --raw`. **Domain:** Cluster Architecture, Troubleshooting. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** bảng \"chứng chỉ, chủ, CA, hạn\" của cluster `cka`, do bạn tự đọc ra.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. Ngày tháng và IP sẽ khác.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 21: ba CA của kubeadm là gì? `super-admin.conf` khác `admin.conf` thế nào?\n\n### Bước 1 · Chứng chỉ server của API server\n\n```\ndocker exec cka-control-plane sh -c 'which openssl kubeadm; ls /etc/kubernetes/*.conf'\ndocker exec cka-control-plane openssl x509 -noout -subject -issuer -dates -ext subjectAltName,extendedKeyUsage -in /etc/kubernetes/pki/apiserver.crt\n```\n\nMong đợi: node có `/usr/bin/openssl`, `/usr/bin/kubeadm` và năm file `admin.conf`, `controller-manager.conf`, `kubelet.conf`, `scheduler.conf`, `super-admin.conf`. Chứng chỉ: `subject=CN=kube-apiserver`, `issuer=CN=kubernetes`, hạn đúng 1 năm. `Extended Key Usage: TLS Web Server Authentication`. SAN: `DNS:cka-control-plane, DNS:kubernetes, DNS:kubernetes.default, DNS:kubernetes.default.svc, DNS:kubernetes.default.svc.cluster.local, DNS:localhost, IP Address:10.96.0.1, IP Address:172.21.0.x, IP Address:127.0.0.1`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Ai ký cho ai\n\n```\nfor f in ca.crt apiserver-etcd-client.crt apiserver-kubelet-client.crt front-proxy-client.crt etcd/server.crt; do\n  echo \"== $f\"; docker exec cka-control-plane openssl x509 -noout -subject -issuer -enddate -in /etc/kubernetes/pki/$f\ndone\n```\n\nMong đợi: `ca.crt` tự ký (`subject=CN=kubernetes`, `issuer=CN=kubernetes`), hạn 10 năm. `apiserver-etcd-client.crt`: `issuer=CN=etcd-ca`. `apiserver-kubelet-client.crt`: `issuer=CN=kubernetes`. `front-proxy-client.crt`: issuer là front-proxy-ca. `etcd/server.crt`: `issuer=CN=etcd-ca`.\n\nTôi đã xong bước 2\n\n### Bước 3 · kubeadm certs check-expiration\n\n```\ndocker exec cka-control-plane kubeadm certs check-expiration\n```\n\nMong đợi: bảng 11 dòng `admin.conf`, `apiserver`, `apiserver-etcd-client`, `apiserver-kubelet-client`, `controller-manager.conf`, `etcd-healthcheck-client`, `etcd-peer`, `etcd-server`, `front-proxy-client`, `scheduler.conf`, `super-admin.conf`, mỗi dòng `RESIDUAL TIME 364d` và cột CA (`ca`, `etcd-ca`, `front-proxy-ca`). Bảng thứ hai: ba CA, `9y`. Không có `kubelet.conf`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Bạn đang là ai\n\n```\nkubectl config view --raw -o jsonpath='{.users[?(@.name==\"kind-cka\")].user.client-certificate-data}' | base64 -d | openssl x509 -noout -subject -issuer -enddate\nkubectl auth whoami\ndocker exec cka-control-plane sh -c 'grep client-certificate-data /etc/kubernetes/super-admin.conf | awk \"{print \\$2}\" | base64 -d | openssl x509 -noout -subject'\nkubectl get clusterrolebinding -o wide | grep -E \"^cluster-admin |kubeadm:cluster-admins\"\n```\n\nMong đợi: chứng chỉ trong kubeconfig của bạn là `O = kubeadm:cluster-admins, CN = kubernetes-admin`, do `CN = kubernetes` ký: kind chép `admin.conf` ra cho bạn. `whoami`: Username `kubernetes-admin`, Groups `[kubeadm:cluster-admins system:authenticated]`. `super-admin.conf`: `O=system:masters, CN=kubernetes-super-admin`. Hai ClusterRoleBinding cùng trỏ `ClusterRole/cluster-admin`: `cluster-admin` cho group `system:masters`, `kubeadm:cluster-admins` cho group cùng tên.\n\nTôi đã xong bước 4\n\n### Bước 5 · Chứng chỉ của kubelet\n\n```\ndocker exec cka-worker ls /var/lib/kubelet/pki\ndocker exec cka-worker openssl x509 -noout -subject -issuer -in /var/lib/kubelet/pki/kubelet-client-current.pem\ndocker exec cka-worker openssl x509 -noout -subject -issuer -in /var/lib/kubelet/pki/kubelet.crt\n```\n\nMong đợi: thư mục có `kubelet-client-<ngày>.pem`, symlink `kubelet-client-current.pem`, `kubelet.crt`, `kubelet.key`. Chứng chỉ client: `O=system:nodes, CN=system:node:cka-worker`, do `CN=kubernetes` ký. Chứng chỉ server `kubelet.crt`: `CN=cka-worker@...`, issuer `CN=cka-worker-ca@...`: tự ký, đúng là lý do metrics-server cần `--kubelet-insecure-tls` ở bài 12b.\n\nTôi đã xong bước 5\n\n## Mẹo phòng thi\n\nNhớ một lệnh, đổi file: `openssl x509 -noout -text -in <file> | grep -A1 -E \"Issuer|Subject:|Not After|Alternative\"`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Certificate Management with kubeadm](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/)** (20 phút): kiểm hạn, gia hạn thủ công, gia hạn tự động khi upgrade.\n\n",
-   "pair": "0021-xac-thuc-va-tls"
-  },
-  "0022-certificates-api-va-kubeconfig": {
-   "id": "0022-certificates-api-va-kubeconfig",
+  "07-05-tls-in-kubernetes": {
+   "id": "07-05-tls-in-kubernetes",
    "kind": "lesson",
-   "num": "0022",
-   "title": "22 · Certificates API và kubeconfig",
-   "src": "lessons/0022-certificates-api-va-kubeconfig.md",
-   "html": "lessons/0022-certificates-api-va-kubeconfig.html",
+   "num": "07-05",
+   "title": "7.5 · TLS in Kubernetes",
+   "src": "lessons/07-05-tls-in-kubernetes.md",
+   "html": "lessons/07-05-tls-in-kubernetes.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "CSR với signerName kubernetes.io/kube-apiserver-client nằm Pending mãi. Vì sao?",
+      "q": "API server dùng chứng chỉ nào để làm client của etcd?",
       "options": [
-       "Trường request chưa được mã hoá base64",
-       "Signer này không bao giờ tự duyệt, phải approve tay",
-       "expirationSeconds nhỏ hơn mức tối thiểu",
-       "Controller-manager đang không chạy"
+       "apiserver.crt",
+       "apiserver-etcd-client.crt",
+       "etcd/server.crt",
+       "admin.conf"
       ],
       "answer": 1,
-      "why": "Docs: kube-apiserver-client không bao giờ được auto-approve. kubectl certificate approve <tên>."
-     },
+      "why": "apiserver-etcd-client.crt do CA etcd ký; apiserver.crt là chứng chỉ server của chính API server."
+     }
+    ]
+   },
+   "md": "# Chứng chỉ trong cluster kubeadm\n\nCluster kubeadm có ba CA: CA của cluster, CA riêng của etcd, và CA front-proxy. Mỗi thành phần có chứng chỉ server, chứng chỉ client, hoặc cả hai, tất cả nằm trong `/etc/kubernetes/pki`.\n\n**Từ đã biết:** TLS ([7.4](07-04-tls-introduction-and-basics.md)), etcd CA ([2.6](02-06-etcd-in-kubernetes.md)). **Từ mới:** `/etc/kubernetes/pki`, CA front-proxy, chứng chỉ của kubelet. **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** bản đồ: ai dùng chứng chỉ nào để nói chuyện với ai.\n\n## 1. Ba CA\n\n| CA | File | Ký cho |\n|---|---|---|\n| Cluster | `pki/ca.crt`, `ca.key` | API server, kubelet, admin, controller-manager, scheduler |\n| etcd | `pki/etcd/ca.crt`, `ca.key` | etcd server, peer, client của API server |\n| front-proxy | `pki/front-proxy-ca.crt` | Aggregation layer (vd metrics-server) |\n\n## 2. Ai dùng chứng chỉ nào\n\n| Kết nối | Chứng chỉ |\n|---|---|\n| kubectl → API server | client trong `admin.conf`; API server trình `apiserver.crt` |\n| API server → etcd | `apiserver-etcd-client.crt` (CA etcd); etcd trình `etcd/server.crt` |\n| API server → kubelet | `apiserver-kubelet-client.crt` |\n| scheduler, controller-manager → API server | client trong `scheduler.conf`, `controller-manager.conf` |\n| kubelet → API server | client trong `/var/lib/kubelet/pki`, tự xoay vòng |\n\nNguồn: [PKI certificates and requirements](https://kubernetes.io/docs/setup/best-practices/certificates/). Mặc định chứng chỉ lá hạn 1 năm, CA hạn 10 năm.\n\n## Thử trên cluster\n\n```\ndocker exec cka-control-plane ls /etc/kubernetes/pki /etc/kubernetes/pki/etcd\ndocker exec cka-control-plane grep -E 'etcd-cafile|etcd-certfile|kubelet-client|client-ca-file' /etc/kubernetes/manifests/kube-apiserver.yaml\n```\n\n## Mẹo phòng thi\n\nAPI server không lên, log báo lỗi TLS tới etcd: soát ba cờ `--etcd-cafile`, `--etcd-certfile`, `--etcd-keyfile`; CA phải là `pki/etcd/ca.crt`, không phải `pki/ca.crt`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[PKI certificates and requirements](https://kubernetes.io/docs/setup/best-practices/certificates/)** (15 phút): danh sách đầy đủ.\n\n"
+  },
+  "07-06-tls-certificate-creation": {
+   "id": "07-06-tls-certificate-creation",
+   "kind": "lesson",
+   "num": "07-06",
+   "title": "7.6 · TLS in Kubernetes: Certificate Creation",
+   "src": "lessons/07-06-tls-certificate-creation.md",
+   "html": "lessons/07-06-tls-certificate-creation.html",
+   "quizzes": {
+    "quiz": [
      {
-      "q": "Sau approve, chứng chỉ đã ký nằm ở đâu?",
+      "q": "Lệnh nào cho biết chứng chỉ kubeadm nào sắp hết hạn?",
       "options": [
-       "Trong spec.request của CSR",
-       "Trong /etc/kubernetes/pki của control-plane",
-       "Trong status.certificate của CSR, dạng base64",
-       "Trong một Secret cùng tên trong kube-system"
+       "kubeadm certs renew",
+       "kubeadm certs check-expiration",
+       "openssl verify",
+       "kubectl get csr"
+      ],
+      "answer": 1,
+      "why": "check-expiration in hạn và thời gian còn lại của mọi chứng chỉ kubeadm quản."
+     }
+    ]
+   },
+   "md": "# Ai tạo chứng chỉ của cluster\n\nkubeadm tạo toàn bộ chứng chỉ lúc `init`, gia hạn lúc `upgrade`, và có lệnh riêng để kiểm hạn và gia hạn. Bạn chỉ tự tạo chứng chỉ cho user mới, và việc đó làm qua Certificates API.\n\n**Từ đã biết:** chứng chỉ của kubeadm ([7.5](07-05-tls-in-kubernetes.md)). **Từ mới:** `kubeadm certs check-expiration`, `kubeadm certs renew`, SAN. **Domain:** Cluster Architecture. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** kiểm và gia hạn chứng chỉ kubeadm bằng hai lệnh.\n\n## 1. Kiểm hạn\n\n```\nkubeadm certs check-expiration\n```\n\nTrên node control plane của cluster kind v1.37, lệnh in bảng CERTIFICATE / EXPIRES / RESIDUAL TIME / CERTIFICATE AUTHORITY cho `admin.conf`, `apiserver`, `apiserver-etcd-client`, `etcd-server`... (khoảng 1 năm), và bảng CA (`ca`, `etcd-ca`, `front-proxy-ca`, khoảng 10 năm).\n\n## 2. Gia hạn\n\n```\nkubeadm certs renew all          # hoặc một cái: kubeadm certs renew apiserver\n# rồi khởi động lại static Pod control plane để chúng đọc chứng chỉ mới\n```\n\n`kubeadm upgrade` tự gia hạn mọi chứng chỉ ([Certificate Management with kubeadm](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/)).\n\n## 3. SAN của API server\n\nChứng chỉ server phải liệt kê mọi tên và IP mà client dùng để gọi (Subject Alternative Name). `apiserver.crt` của cluster kind có DNS `kubernetes`, `kubernetes.default`, `kubernetes.default.svc`, `kubernetes.default.svc.cluster.local`, `localhost`, tên node, và IP `10.96.0.1` (ClusterIP của Service `kubernetes`), IP node, `127.0.0.1`. Gọi bằng tên không có trong SAN: lỗi `x509: certificate is valid for ..., not ...`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Certificate Management with kubeadm](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/)** (15 phút).\n\n"
+  },
+  "07-07-view-certificate-details": {
+   "id": "07-07-view-certificate-details",
+   "kind": "lesson",
+   "num": "07-07",
+   "title": "7.7 · View Certificate Details",
+   "src": "lessons/07-07-view-certificate-details.md",
+   "html": "lessons/07-07-view-certificate-details.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Cờ openssl nào chỉ in hạn của chứng chỉ?",
+      "options": [
+       "-subject",
+       "-issuer",
+       "-enddate",
+       "-ext subjectAltName"
       ],
       "answer": 2,
-      "why": "kubectl get csr myuser -o jsonpath='{.status.certificate}' | base64 -d > myuser.crt"
-     },
-     {
-      "q": "Một context trong kubeconfig gồm những gì?",
-      "options": [
-       "Một cluster, một user, và namespace mặc định",
-       "Chứng chỉ, khoá riêng, và địa chỉ API server",
-       "Danh sách Role và RoleBinding của user",
-       "Tên node control-plane và cổng etcd"
-      ],
-      "answer": 0,
-      "why": "Context chỉ trỏ tới một mục clusters và một mục users (kèm namespace). Chứng chỉ và địa chỉ nằm trong users và clusters."
+      "why": "-enddate in notAfter."
      }
     ]
    },
-   "md": "# Certificates API và kubeconfig\n\nMuốn có user mới, bạn cần một chứng chỉ do CA của cluster ký. Không cần đụng tới `ca.key`: gửi một CertificateSigningRequest, admin duyệt, cluster ký. Rồi đóng gói chứng chỉ vào kubeconfig để kubectl dùng.\n\n**Từ đã biết:** CN/O, CA, kubeconfig của các thành phần ([bài 21](0021-xac-thuc-va-tls.md)), context `kind-cka` ([bài 1b](0001b-phong-lab-kind-tren-wsl.md)). **Từ mới:** CertificateSigningRequest, signer, approve/deny, cluster/user/context trong kubeconfig, `--embed-certs`. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** luồng sáu lệnh từ \"chưa có gì\" tới \"user mới chạy được kubectl\".\n\n## 1. CertificateSigningRequest\n\n`certificates.k8s.io/v1`, stable từ v1.19 ([Certificates and Certificate Signing Requests](https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/)). Các signer có sẵn:\n\n| `signerName` | Cho |\n|---|---|\n| `kubernetes.io/kube-apiserver-client` | Chứng chỉ client để gọi API server (user). **Không bao giờ tự duyệt**; `usages` phải có `client auth`. |\n| `kubernetes.io/kube-apiserver-client-kubelet` | Chứng chỉ client của kubelet; controller-manager tự duyệt. |\n| `kubernetes.io/kubelet-serving` | Chứng chỉ server của kubelet. |\n\nHạn: `spec.expirationSeconds`, bị giới hạn bởi `--cluster-signing-duration` của controller-manager (mặc định 1 năm), không được dưới 10 phút. Admission plugin `CertificateSubjectRestriction` chặn CSR xin group `system:masters`.\n\n## 2. Luồng cấp chứng chỉ cho user\n\nNguyên văn [Issue a Certificate for a Kubernetes API Client Using A CertificateSigningRequest](https://kubernetes.io/docs/tasks/tls/certificate-issue-client-csr/):\n\n```\nopenssl genrsa -out myuser.key 3072\nopenssl req -new -key myuser.key -out myuser.csr -subj \"/CN=myuser\"\ncat myuser.csr | base64 | tr -d \"\\n\"          # dán vào spec.request\n```\n\n```\napiVersion: certificates.k8s.io/v1\nkind: CertificateSigningRequest\nmetadata:\n  name: myuser\nspec:\n  request: <base64 một dòng>\n  signerName: kubernetes.io/kube-apiserver-client\n  expirationSeconds: 86400\n  usages:\n  - client auth\n```\n\n```\nkubectl get csr                                 # CONDITION Pending\nkubectl certificate approve myuser              # hoặc: kubectl certificate deny myuser\nkubectl get csr myuser -o jsonpath='{.status.certificate}' | base64 -d > myuser.crt\n```\n\nThêm group bằng `-subj \"/CN=myuser/O=dev-team\"`.\n\n## 3. kubeconfig\n\nMột file kubeconfig có ba danh sách và một con trỏ ([Organizing Cluster Access Using kubeconfig Files](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/)):\n\n| Phần | Chứa |\n|---|---|\n| `clusters` | Địa chỉ API server và CA để kiểm nó |\n| `users` | Cách xác thực: chứng chỉ + khoá, hoặc token |\n| `contexts` | Một cặp cluster + user, thêm namespace mặc định |\n| `current-context` | Context đang dùng |\n\n```\nkubectl config set-credentials myuser --client-key=myuser.key --client-certificate=myuser.crt --embed-certs=true\nkubectl config set-context myuser --cluster=kind-cka --user=myuser --namespace=default\nkubectl --context myuser auth whoami\nkubectl config get-contexts\nkubectl config use-context myuser\nkubectl config view --minify          # chỉ context hiện tại\n```\n\n`--embed-certs=true` chép nội dung chứng chỉ vào kubeconfig (`client-certificate-data`) thay vì trỏ đường dẫn: file mang đi máy khác vẫn chạy. Mặc định kubectl đọc `~/.kube/config`; đổi bằng biến `KUBECONFIG` hoặc cờ `--kubeconfig`.\n\n## Mẹo phòng thi\n\n- Đề cho sẵn file CSR: chỉ cần `base64 -w0 file.csr` (một dòng) và viết YAML. `signerName` và `usages: [client auth]` là hai dòng hay quên.\n- Đề nói \"user mới, kiểm quyền\": không cần tạo kubeconfig, dùng `kubectl auth can-i ... --as=myuser` (bài 23).\n- Tên cluster trong `set-context --cluster` phải đúng tên trong kubeconfig: xem bằng `kubectl config get-clusters`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Issue a Certificate for a Kubernetes API Client Using A CertificateSigningRequest](https://kubernetes.io/docs/tasks/tls/certificate-issue-client-csr/)** (15 phút): đúng luồng lab 22b. Trang được mở trong phòng thi: chép lệnh từ đây.\n\n",
-   "pair": "0022b-certificates-api-va-kubeconfig-thuc-hanh"
+   "md": "# Đọc một chứng chỉ\n\n`openssl x509 -in <file> -noout -text` in mọi thứ trong chứng chỉ. Bốn dòng cần đọc: Subject (là ai), Issuer (ai ký), Validity (hạn), Subject Alternative Name (dùng cho tên nào).\n\n**Từ đã biết:** chứng chỉ của kubeadm ([7.5](07-05-tls-in-kubernetes.md)). **Từ mới:** `openssl x509`, Subject, Issuer, Not After. **Domain:** Cluster Architecture, Troubleshooting. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** lấy đúng một trường của chứng chỉ trong một lệnh.\n\n**Đã chạy thử** trên node control plane của cluster kind v1.37: các dòng mẫu là đầu ra thật.\n\n## Lệnh\n\n```\nopenssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -text     # tất cả\nopenssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -subject -issuer -enddate\nopenssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -ext subjectAltName\n```\n\nKết quả trên cluster kind:\n\n```\nsubject=CN=kube-apiserver\nissuer=CN=kubernetes\nnotAfter=Nov 29 09:29:42 2027 GMT\nX509v3 Subject Alternative Name:\n    DNS:cka-control-plane, DNS:kubernetes, ..., IP Address:10.96.0.1, IP Address:172.x.0.y, IP Address:127.0.0.1\n```\n\nChứng chỉ etcd server có `issuer=CN=etcd-ca`: dấu hiệu nó thuộc CA riêng của etcd.\n\n## Mẹo phòng thi\n\nThành phần không lên, log báo lỗi chứng chỉ: đọc Issuer của chứng chỉ nó dùng và so với CA nó tin. Lệch CA là nguyên nhân hay gặp hơn hết hạn.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[PKI certificates and requirements](https://kubernetes.io/docs/setup/best-practices/certificates/)** (tra cứu).\n\n"
   },
-  "0022b-certificates-api-va-kubeconfig-thuc-hanh": {
-   "id": "0022b-certificates-api-va-kubeconfig-thuc-hanh",
+  "07-08-lab-view-certificates": {
+   "id": "07-08-lab-view-certificates",
    "kind": "lab",
-   "num": "0022b",
-   "title": "22b · Tạo user bằng CSR: thực hành",
-   "src": "lessons/0022b-certificates-api-va-kubeconfig-thuc-hanh.md",
-   "html": "lessons/0022b-certificates-api-va-kubeconfig-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "myuser chạy kubectl get pods và nhận Forbidden. Điều đó chứng tỏ gì?",
-      "options": [
-       "Chứng chỉ của myuser không hợp lệ",
-       "Xác thực được, nhưng chưa có quyền RBAC",
-       "API server không tin CA của cluster",
-       "Context đang trỏ sai cluster"
-      ],
-      "answer": 1,
-      "why": "Chứng chỉ sai thì lỗi là Unauthorized (401). Forbidden (403) nghĩa là API server biết bạn là ai nhưng không cho làm."
-     },
-     {
-      "q": "Trường spec.request của CSR chứa gì?",
-      "options": [
-       "Khoá riêng myuser.key mã hoá base64",
-       "Chứng chỉ đã ký mã hoá base64",
-       "Tên user và group dạng chuỗi thường",
-       "Nội dung file .csr mã hoá base64, một dòng"
-      ],
-      "answer": 3,
-      "why": "request là file CSR (PEM) mã base64. Khoá riêng không bao giờ rời máy bạn; chứng chỉ ký xong nằm ở status.certificate."
-     },
-     {
-      "q": "Vì sao dùng --embed-certs=true?",
-      "options": [
-       "Để nhúng nội dung chứng chỉ, file kubeconfig tự đủ",
-       "Để mã hoá khoá riêng trong kubeconfig",
-       "Để API server tự gia hạn chứng chỉ",
-       "Để chứng chỉ có hiệu lực ở mọi cluster"
-      ],
-      "answer": 0,
-      "why": "Nhúng thành client-certificate-data/client-key-data thay vì đường dẫn; khoá vẫn ở dạng thường nên phải giữ file kín."
-     }
-    ]
-   },
-   "md": "# Tạo user bằng CSR: thực hành\n\nTạo khoá và yêu cầu ký cho `myuser` (group `dev-team`), gửi CSR, duyệt, lấy chứng chỉ, và đưa vào kubeconfig. User chưa có quyền gì; bài 23b cấp quyền.\n\n**Từ đã biết:** CSR, signer, approve, kubeconfig, `--embed-certs` ([bài 22](0022-certificates-api-va-kubeconfig.md)). **Từ mới:** không. **Domain:** Cluster Architecture. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** context `myuser` trong kubeconfig; `kubectl --context myuser auth whoami` ra đúng tên và group.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. Bài này sửa `~/.kube/config`; bước 1 sao lưu nó trước.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 22: signer nào dành cho user? Field `usages` phải có gì?\n\n### Bước 1 · Khoá và CSR\n\n```\nmkdir -p ~/cka/m7 && cd ~/cka/m7\ncp ~/.kube/config ~/cka/m7/kubeconfig.bak\nopenssl genrsa -out myuser.key 3072\nopenssl req -new -key myuser.key -out myuser.csr -subj \"/CN=myuser/O=dev-team\"\nopenssl req -noout -subject -in myuser.csr\n```\n\nMong đợi: `subject=CN=myuser, O=dev-team` (thứ tự hiển thị có thể khác). Khoá `myuser.key` chỉ ở trên máy bạn, không bao giờ gửi lên cluster.\n\nTôi đã xong bước 1\n\n### Bước 2 · Gửi CSR\n\n```\ncat > csr.yaml <<EOF\napiVersion: certificates.k8s.io/v1\nkind: CertificateSigningRequest\nmetadata:\n  name: myuser\nspec:\n  request: $(base64 < myuser.csr | tr -d '\\n')\n  signerName: kubernetes.io/kube-apiserver-client\n  expirationSeconds: 86400\n  usages:\n  - client auth\nEOF\nkubectl apply -f csr.yaml\nkubectl get csr myuser\n```\n\nMong đợi: `myuser 0s kubernetes.io/kube-apiserver-client kubernetes-admin 24h Pending`: cột REQUESTOR là người gửi (bạn), REQUESTEDDURATION là `expirationSeconds`.\n\nTôi đã xong bước 2\n\n### Bước 3 · Duyệt và lấy chứng chỉ\n\n```\nkubectl certificate approve myuser\nkubectl get csr myuser\nkubectl get csr myuser -o jsonpath='{.status.certificate}' | base64 -d > myuser.crt\nopenssl x509 -noout -subject -issuer -dates -in myuser.crt\n```\n\nMong đợi: CONDITION `Approved,Issued`. Chứng chỉ: `subject=O = dev-team, CN = myuser`, `issuer=CN = kubernetes`, hiệu lực đúng 24 giờ.\n\nTôi đã xong bước 3\n\n### Bước 4 · Đưa vào kubeconfig\n\n```\nkubectl config set-credentials myuser --client-key=myuser.key --client-certificate=myuser.crt --embed-certs=true\nkubectl config set-context myuser --cluster=kind-cka --user=myuser --namespace=default\nkubectl config get-contexts\nkubectl --context myuser auth whoami\nkubectl --context myuser get pods\n```\n\nMong đợi: `User \"myuser\" set.`, `Context \"myuser\" created.`; danh sách context có thêm `myuser kind-cka myuser default`, dấu `*` vẫn ở `kind-cka`. whoami: Username `myuser`, Groups `[dev-team system:authenticated]`. `get pods`: `Error from server (Forbidden): pods is forbidden: User \"myuser\" cannot list resource \"pods\" in API group \"\" in the namespace \"default\"`: đã xác thực được, nhưng chưa có quyền (bài 23).\n\nTôi đã xong bước 4\n\n### Bước 5 · Tự làm: deny (tự chấm)\n\nTạo CSR thứ hai tên `hacker` với `-subj \"/CN=hacker/O=system:masters\"`, gửi lên, rồi `kubectl certificate deny hacker`. Nếu API server từ chối ngay lúc tạo, đọc kỹ thông báo.\n\nTự kiểm (giáo viên chưa chạy bước này): theo docs, plugin `CertificateSubjectRestriction` chặn CSR xin group `system:masters` với signer `kube-apiserver-client`, nên có thể bạn không tạo được nó. Nếu tạo được, `get csr` hiện `Denied` sau lệnh deny. Dọn: `kubectl delete csr hacker`.\n\nTôi đã xong bước 5\n\nGiữ `myuser` và các file cho bài 23b.\n\n## Mẹo phòng thi\n\nKhông chắc lệnh `set-credentials`? `kubectl config set-credentials --help` có ví dụ với `--client-certificate` và `--client-key`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure Access to Multiple Clusters](https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/)** (15 phút): tự tay viết kubeconfig nhiều cluster, nhiều user.\n\n",
-   "pair": "0022-certificates-api-va-kubeconfig"
+   "num": "07-08",
+   "title": "7.8 · Lab: View Certificates",
+   "src": "lessons/07-08-lab-view-certificates.md",
+   "html": "lessons/07-08-lab-view-certificates.html",
+   "quizzes": {},
+   "md": "# Lab: đọc chứng chỉ và sửa lỗi etcd CA\n\nĐọc chứng chỉ của API server và etcd trong node control plane. Rồi script làm hỏng đường dẫn CA của etcd trong manifest API server; bạn tìm và sửa khi kubectl ngừng trả lời.\n\n**Từ đã biết:** chứng chỉ của kubeadm, openssl ([7.5](07-05-tls-in-kubernetes.md), [7.7](07-07-view-certificate-details.md)). **Domain:** Cluster Architecture, Troubleshooting. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (vào node control plane).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6. Script lưu bản gốc manifest ở `/root/lab-bak` trong node.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-08.sh chuan-bi\ndocker exec -it cka-control-plane bash\n```\n\nCâu 1–5: ghi vào `~/cka/lab/07-08.txt` (trong WSL).\n\n## Đề\n\n1. Chứng chỉ server của kube-apiserver có CN là gì?\n2. CA nào (CN) đã ký chứng chỉ đó?\n3. CA nào (CN) đã ký chứng chỉ server của etcd?\n4. Địa chỉ IP đầu tiên trong SAN của chứng chỉ kube-apiserver là gì?\n5. CA của cluster hết hạn năm nào?\n6. Chạy `bash scripts/lab/07-08.sh su-co` trong WSL. Một lúc sau kubectl không trả lời. Tìm nguyên nhân và sửa.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-08.sh kiem-tra\nbash scripts/lab/07-08.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ncd /etc/kubernetes/pki\nopenssl x509 -in apiserver.crt -noout -subject -issuer       # 1: kube-apiserver  2: kubernetes\nopenssl x509 -in etcd/server.crt -noout -issuer              # 3: etcd-ca\nopenssl x509 -in apiserver.crt -noout -ext subjectAltName    # 4: 10.96.0.1\nopenssl x509 -in ca.crt -noout -enddate                      # 5: năm trong notAfter\n# 6: kubectl báo connection refused. Trên node:\ncrictl ps -a | grep kube-apiserver\ncrictl logs $(crictl ps -a --name kube-apiserver -q | head -1) 2>&1 | tail -3   # lỗi TLS tới 127.0.0.1:2379\ngrep etcd-cafile /etc/kubernetes/manifests/kube-apiserver.yaml   # đang trỏ /etc/kubernetes/pki/ca.crt\nsed -i 's#--etcd-cafile=/etc/kubernetes/pki/ca.crt#--etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt#' /etc/kubernetes/manifests/kube-apiserver.yaml\n```\n\nCâu 6: API server dùng CA của cluster để kiểm chứng chỉ của etcd, mà etcd được CA riêng ký, nên kết nối TLS thất bại.\n\n</details>\n\n"
   },
-  "0023-rbac": {
-   "id": "0023-rbac",
+  "07-09-certificates-api": {
+   "id": "07-09-certificates-api",
    "kind": "lesson",
-   "num": "0023",
-   "title": "23 · API group và RBAC",
-   "src": "lessons/0023-rbac.md",
-   "html": "lessons/0023-rbac.html",
+   "num": "07-09",
+   "title": "7.9 · Certificates API",
+   "src": "lessons/07-09-certificates-api.md",
+   "html": "lessons/07-09-certificates-api.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Cấp cho user lan quyền xem Node. Cần cặp object nào?",
+      "q": "signerName nào cho chứng chỉ client đăng nhập API server?",
       "options": [
-       "Role + RoleBinding trong kube-system",
-       "ClusterRole + RoleBinding trong default",
-       "Role + ClusterRoleBinding cho cả cluster",
-       "ClusterRole + ClusterRoleBinding"
-      ],
-      "answer": 3,
-      "why": "Node không thuộc namespace; chỉ ClusterRole mô tả được, và chỉ ClusterRoleBinding gán được quyền ngoài namespace."
-     },
-     {
-      "q": "RoleBinding trong namespace dev trỏ tới ClusterRole edit. User có quyền ở đâu?",
-      "options": [
-       "Mọi namespace, vì edit là ClusterRole",
-       "Chỉ trong namespace dev",
-       "Chỉ trên tài nguyên không thuộc namespace",
-       "Không đâu, RoleBinding không trỏ được ClusterRole"
+       "kubernetes.io/kubelet-serving",
+       "kubernetes.io/kube-apiserver-client",
+       "kubernetes.io/legacy-unknown",
+       "kubernetes.io/etcd-client"
       ],
       "answer": 1,
-      "why": "RoleBinding giới hạn quyền vào namespace của nó, dù roleRef là ClusterRole."
+      "why": "kube-apiserver-client ký chứng chỉ client mà API server chấp nhận."
      },
      {
-      "q": "Trong rules, apiGroups: [\"\"] nghĩa là gì?",
+      "q": "CSR đã duyệt, user dùng chứng chỉ mới bị Forbidden. Vì sao?",
       "options": [
-       "Core group: Pod, Service, ConfigMap, Secret...",
-       "Mọi API group trong cluster",
-       "Không group nào, rule bị bỏ qua",
-       "Chỉ các CRD do người dùng tạo"
+       "Chứng chỉ sai CA",
+       "Chưa có quyền RBAC",
+       "CSR chưa ký",
+       "Thiếu expirationSeconds"
       ],
-      "answer": 0,
-      "why": "Core group có tên rỗng (apiVersion: v1). Mọi group là \"*\"."
+      "answer": 1,
+      "why": "Chứng chỉ chỉ chứng minh danh tính; quyền do RBAC cấp."
      }
     ]
    },
-   "md": "# API group và RBAC\n\nRBAC trả lời \"ai được làm động từ gì trên tài nguyên nào, ở đâu\". Role liệt kê quyền, RoleBinding gán quyền cho người. Phiên bản Cluster của cả hai là cùng ý đó nhưng cho toàn cluster. Để viết đúng quyền, cần biết tài nguyên thuộc API group nào.\n\n**Từ đã biết:** user, group ([bài 21](0021-xac-thuc-va-tls.md)), user `myuser` ([bài 22b](0022b-certificates-api-va-kubeconfig-thuc-hanh.md)), namespace. **Từ mới:** API group, authorization mode, Role, ClusterRole, RoleBinding, ClusterRoleBinding, verb, subject, `auth can-i`, aggregated ClusterRole. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** chọn đúng giữa bốn loại object RBAC cho một yêu cầu, và viết quyền bằng một lệnh `kubectl create`.\n\n## 1. API group\n\nMỗi loại tài nguyên thuộc một group ([API Overview](https://kubernetes.io/docs/reference/using-api/)): core (group rỗng, `apiVersion: v1`: Pod, Service, ConfigMap, Secret, Node...), `apps` (Deployment, DaemonSet...), `batch`, `networking.k8s.io`, `rbac.authorization.k8s.io`... Trong RBAC, core group viết là `apiGroups: [\"\"]`.\n\n```\nkubectl api-resources                    # tên, viết tắt, group/version, có thuộc namespace không\nkubectl api-resources --namespaced=false # Node, PV, Namespace, ClusterRole...\nkubectl api-resources -o wide            # thêm cột VERBS\n```\n\n## 2. Authorization mode\n\nAPI server xét lần lượt các authorizer trong `--authorization-mode`; cái đầu tiên cho phép hoặc từ chối là kết quả; không ai có ý kiến thì từ chối (403) ([Authorization](https://kubernetes.io/docs/reference/access-authn-authz/authorization/)). kubeadm đặt `Node,RBAC` (bài 2b): `Node` cho kubelet, `RBAC` cho mọi người khác. Group `system:masters` bỏ qua RBAC hoàn toàn.\n\n## 3. Bốn object\n\n|  | Định nghĩa quyền | Gán quyền |\n|---|---|---|\n| Trong một namespace | **Role** | **RoleBinding** |\n| Toàn cluster | **ClusterRole** | **ClusterRoleBinding** |\n\n- Quyền chỉ cộng dồn, không có luật \"cấm\" ([Using RBAC Authorization](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)).\n- Tài nguyên không thuộc namespace (Node, PV) chỉ cấp được bằng ClusterRole + ClusterRoleBinding.\n- RoleBinding có thể trỏ tới một ClusterRole: quyền của ClusterRole đó, nhưng chỉ trong namespace của RoleBinding. Đây là cách dùng lại các ClusterRole có sẵn `view`, `edit`, `admin`, `cluster-admin`.\n- Subject: `User`, `Group`, hoặc `ServiceAccount` (ghi `namespace:tên` trong lệnh).\n- `roleRef` của binding không sửa được: muốn đổi Role thì xoá và tạo lại binding.\n\n```\nkubectl create role developer --verb=get,list,create,update,delete --resource=pods -n dev\nkubectl create rolebinding dev-myuser --role=developer --user=myuser -n dev\nkubectl create rolebinding team-view --clusterrole=view --group=dev-team -n dev\nkubectl create clusterrole node-reader --verb=get,list,watch --resource=nodes\nkubectl create clusterrolebinding myuser-nodes --clusterrole=node-reader --user=myuser\nkubectl create rolebinding sa-view --clusterrole=view --serviceaccount=dev:app-sa -n dev\n```\n\nVerb thường gặp: `get`, `list`, `watch`, `create`, `update`, `patch`, `delete`, `deletecollection`. Tài nguyên con viết `pods/log`, `pods/exec`, `deployments/scale`. Giới hạn theo tên: `--resource-name=cfg`.\n\n## 4. Kiểm quyền\n\n```\nkubectl auth can-i create deployments -n dev\nkubectl auth can-i list secrets -n dev --as myuser\nkubectl auth can-i list pods --as someone --as-group dev-team\nkubectl auth can-i list pods -n dev --as system:serviceaccount:dev:app-sa\nkubectl auth can-i --list --as myuser -n dev\n```\n\n`--as` giả danh người khác: chỉ dùng được vì bạn là admin (có quyền `impersonate`).\n\n## 5. Aggregated ClusterRole\n\nClusterRole `admin`, `edit`, `view` có `aggregationRule`: chúng tự gộp quyền của mọi ClusterRole mang nhãn như `rbac.authorization.k8s.io/aggregate-to-view: \"true\"`. Thêm quyền cho `view` = tạo một ClusterRole nhỏ có nhãn đó; không sửa `view` trực tiếp (controller sẽ ghi đè).\n\n## Mẹo phòng thi\n\n- Luôn kiểm bằng `auth can-i ... --as` sau khi tạo binding. Một chữ sai trong tên user, namespace hay resource là quyền không có tác dụng, mà không có lỗi nào báo.\n- Không biết resource thuộc group nào: `kubectl api-resources | grep -i <tên>`. `kubectl create role` tự điền group nếu tên resource đúng.\n- RoleBinding tới ClusterRole có quyền trên Node: lệnh tạo vẫn thành công nhưng quyền vô dụng (Node không thuộc namespace).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Using RBAC Authorization](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)** (30 phút): đọc \"Role and ClusterRole\", \"RoleBinding and ClusterRoleBinding\", \"Command-line utilities\". Trang có sẵn mọi lệnh `kubectl create` cần cho đề.\n\n",
-   "pair": "0023b-rbac-thuc-hanh"
+   "md": "# Certificates API: cấp chứng chỉ cho user mới\n\nThay vì cầm `ca.key` để tự ký, bạn gửi một object CertificateSigningRequest lên API server, một người có quyền duyệt nó, và controller-manager ký bằng CA của cluster.\n\n**Từ đã biết:** `.key`, `.csr`, `.crt` ([7.4](07-04-tls-introduction-and-basics.md)). **Từ mới:** CertificateSigningRequest, `signerName`, `usages`, `kubectl certificate approve`, `deny`. **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** cấp chứng chỉ client cho một user từ đầu tới cuối trong 3 phút.\n\n## 1. Quy trình\n\n```\nopenssl genrsa -out akshay.key 2048\nopenssl req -new -key akshay.key -subj \"/CN=akshay/O=dev\" -out akshay.csr\ncat <<EOF | kubectl apply -f -\napiVersion: certificates.k8s.io/v1\nkind: CertificateSigningRequest\nmetadata:\n  name: akshay\nspec:\n  request: $(base64 < akshay.csr | tr -d '\\n')\n  signerName: kubernetes.io/kube-apiserver-client\n  usages: [\"client auth\"]\n  expirationSeconds: 86400        # tuỳ chọn\nEOF\nkubectl get csr                                   # CONDITION Pending\nkubectl certificate approve akshay\nkubectl get csr akshay -o jsonpath='{.status.certificate}' | base64 -d > akshay.crt\n```\n\nNguồn: [Issue a Certificate](https://kubernetes.io/docs/tasks/tls/certificate-issue-client-csr/), [Certificate Signing Requests](https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/). Thiếu `tr -d '\\n'` thì base64 có xuống dòng và YAML bị hỏng.\n\n## 2. Duyệt cẩn thận\n\n```\nkubectl get csr agent-smith -o jsonpath='{.spec.request}' | base64 -d | openssl req -noout -subject\n# subject=CN = agent-x, O = kubeadm:cluster-admins\n```\n\nChứng chỉ được ký sẽ mang đúng CN và O trong request, nên đọc subject trước khi duyệt. Group `kubeadm:cluster-admins` có toàn quyền cluster (đó là group của `admin.conf`); từ chối bằng `kubectl certificate deny`. Hai chỗ dễ nhầm, đã kiểm trên v1.37:\n\n- `spec.groups` của CSR là group của *người gửi* CSR, không phải group chứng chỉ sẽ có.\n- CSR xin O=`system:masters` với signer `kube-apiserver-client` bị từ chối ngay lúc tạo: `use of kubernetes.io/kube-apiserver-client signer with system:masters group is not allowed` (admission plugin CertificateSubjectRestriction).\n\n## Mẹo phòng thi\n\nChứng chỉ ký xong chưa cho quyền gì: user vẫn bị Forbidden cho tới khi có RoleBinding.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Issue a Certificate for a Kubernetes API Client Using A CertificateSigningRequest](https://kubernetes.io/docs/tasks/tls/certificate-issue-client-csr/)** (10 phút): đúng quy trình của đề.\n\n"
   },
-  "0023b-rbac-thuc-hanh": {
-   "id": "0023b-rbac-thuc-hanh",
+  "07-10-lab-certificates-api": {
+   "id": "07-10-lab-certificates-api",
    "kind": "lab",
-   "num": "0023b",
-   "title": "23b · RBAC: thực hành",
-   "src": "lessons/0023b-rbac-thuc-hanh.md",
-   "html": "lessons/0023b-rbac-thuc-hanh.html",
+   "num": "07-10",
+   "title": "7.10 · Lab: Certificates API",
+   "src": "lessons/07-10-lab-certificates-api.md",
+   "html": "lessons/07-10-lab-certificates-api.html",
+   "quizzes": {},
+   "md": "# Lab: CertificateSigningRequest\n\nGửi CSR cho user `akshay`, duyệt nó, lấy chứng chỉ ra file. Có một CSR lạ đang chờ: đọc nó xin gì rồi từ chối.\n\n**Từ đã biết:** Certificates API ([7.9](07-09-certificates-api.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (cần openssl trong WSL).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-10.sh chuan-bi\nls ~/cka/lab/07-10/         # akshay.key, akshay.csr\n```\n\nCâu 3: ghi vào `~/cka/lab/07-10.txt`.\n\n## Đề\n\n1. Tạo CSR `akshay` từ `akshay.csr`, signer `kubernetes.io/kube-apiserver-client`, usage `client auth`.\n2. Duyệt CSR `akshay`.\n3. Có một CSR khác đang chờ. Chứng chỉ trong đó xin group (O) nào?\n4. Từ chối CSR đó.\n5. Lưu chứng chỉ đã ký của akshay vào `~/cka/lab/07-10/akshay.crt`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-10.sh kiem-tra\nbash scripts/lab/07-10.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ncd ~/cka/lab/07-10\ncat <<EOF | kubectl apply -f -          # 1\napiVersion: certificates.k8s.io/v1\nkind: CertificateSigningRequest\nmetadata:\n  name: akshay\nspec:\n  request: $(base64 < akshay.csr | tr -d '\\n')\n  signerName: kubernetes.io/kube-apiserver-client\n  usages: [\"client auth\"]\nEOF\nkubectl certificate approve akshay       # 2\nkubectl get csr                          # 3: agent-smith Pending\nkubectl get csr agent-smith -o jsonpath='{.spec.request}' | base64 -d | openssl req -noout -subject\n#    subject=CN = agent-x, O = kubeadm:cluster-admins  → xin toàn quyền cluster\nkubectl certificate deny agent-smith     # 4\nkubectl get csr akshay -o jsonpath='{.status.certificate}' | base64 -d > akshay.crt   # 5\n```\n\n</details>\n\n"
+  },
+  "07-11-kubeconfig": {
+   "id": "07-11-kubeconfig",
+   "kind": "lesson",
+   "num": "07-11",
+   "title": "7.11 · KubeConfig",
+   "src": "lessons/07-11-kubeconfig.md",
+   "html": "lessons/07-11-kubeconfig.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "kubectl auth can-i list deployments --as myuser trả no, nhưng myuser thật vẫn list được. Vì sao?",
+      "q": "kubectl config use-context research --kubeconfig ~/f sửa gì?",
       "options": [
-       "can-i luôn trả kết quả cũ trong bộ nhớ đệm",
-       "--as không mang group dev-team của chứng chỉ",
-       "myuser dùng một kubeconfig có quyền admin",
-       "Deployment không thuộc API group nào"
+       "~/.kube/config",
+       "current-context trong ~/f",
+       "Biến KUBECONFIG",
+       "Không sửa gì"
       ],
       "answer": 1,
-      "why": "Quyền đến từ group dev-team (O trong chứng chỉ). Giả danh bằng --as chỉ có user; thêm --as-group dev-team để tính group."
-     },
+      "why": "Với --kubeconfig, mọi lệnh config đọc và ghi đúng file đó."
+     }
+    ]
+   },
+   "md": "# kubeconfig\n\nkubeconfig là file nói với kubectl ba thứ: cluster ở đâu (clusters), bạn là ai (users), và cặp nào dùng chung (contexts). `current-context` là cặp đang dùng.\n\n**Từ đã biết:** chứng chỉ client ([7.3](07-03-authentication.md)). **Từ mới:** clusters, users, contexts, `current-context`, `KUBECONFIG`, `--kubeconfig`. **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** đọc một kubeconfig và đổi context, namespace, file mà không mở trình soạn thảo.\n\n## 1. Cấu trúc\n\n```\napiVersion: v1\nkind: Config\nclusters:\n- name: lab-cluster\n  cluster:\n    server: https://127.0.0.1:6443\n    certificate-authority: /path/ca.crt          # hoặc certificate-authority-data: <base64>\nusers:\n- name: dev-user\n  user:\n    client-certificate: /path/dev-user.crt       # hoặc client-certificate-data\n    client-key: /path/dev-user.key\ncontexts:\n- name: research\n  context: {cluster: lab-cluster, user: dev-user, namespace: dev}\ncurrent-context: research\n```\n\n## 2. Lệnh\n\n```\nkubectl config get-contexts\nkubectl config current-context\nkubectl config use-context research\nkubectl config set-context --current --namespace=dev\nkubectl config view --minify          # chỉ context hiện tại\nkubectl --kubeconfig ~/my-kube-config get pods\nexport KUBECONFIG=~/my-kube-config\n```\n\nMặc định kubectl đọc `~/.kube/config`; `KUBECONFIG` có thể là nhiều file nối bằng dấu `:` ([kubeconfig](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/)).\n\n## Mẹo phòng thi\n\nĐầu mỗi câu, chép nguyên lệnh `kubectl config use-context ...` đề cho. `--kubeconfig` chỉ áp cho một lệnh; `use-context --kubeconfig F` sửa `current-context` trong chính file F.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Organizing Cluster Access Using kubeconfig Files](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/)** (10 phút).\n\n"
+  },
+  "07-12-lab-kubeconfig": {
+   "id": "07-12-lab-kubeconfig",
+   "kind": "lab",
+   "num": "07-12",
+   "title": "7.12 · Lab: KubeConfig",
+   "src": "lessons/07-12-lab-kubeconfig.md",
+   "html": "lessons/07-12-lab-kubeconfig.html",
+   "quizzes": {},
+   "md": "# Lab: kubeconfig\n\nFile `~/cka/lab/07-12/my-kube-config` có ba cluster và ba context. Bạn đọc nó, đổi context hiện tại sang `research`, và sửa một lỗi để kubectl xác thực được là `dev-user`.\n\n**Từ đã biết:** kubeconfig ([7.11](07-11-kubeconfig.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop.\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/4, làm theo đáp án cho 4/4.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-12.sh chuan-bi\n```\n\nCâu 1–2: ghi vào `~/cka/lab/07-12.txt`. Không sửa `~/.kube/config`.\n\n## Đề\n\n1. `my-kube-config` khai bao nhiêu cluster?\n2. Context `aws-user@kubernetes-on-aws` dùng user nào?\n3. Đặt context hiện tại của `my-kube-config` là `research`.\n4. `kubectl --kubeconfig ~/cka/lab/07-12/my-kube-config get ns` báo lỗi đọc chứng chỉ. Sửa file để lệnh đó xác thực được là `dev-user` (kết quả đúng là bị `Forbidden`, vì dev-user chưa có quyền).\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-12.sh kiem-tra\nbash scripts/lab/07-12.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nF=~/cka/lab/07-12/my-kube-config\nkubectl config get-clusters --kubeconfig $F            # 1: 3\nkubectl config get-contexts --kubeconfig $F            # 2: aws-user\nkubectl config use-context research --kubeconfig $F    # 3\nkubectl --kubeconfig $F get ns                         # 4: lỗi mở file dev-user.crtt\nsed -i 's#dev-user.crtt#dev-user.crt#' $F\nkubectl --kubeconfig $F get ns      # Error ... User \"dev-user\" cannot list resource \"namespaces\"\n```\n\nCâu 4: lỗi chuyển từ \"không đọc được file\" sang \"Forbidden\": đó là dấu hiệu xác thực đã thành công, chỉ còn thiếu quyền.\n\n</details>\n\n"
+  },
+  "07-13-api-groups": {
+   "id": "07-13-api-groups",
+   "kind": "lesson",
+   "num": "07-13",
+   "title": "7.13 · API Groups",
+   "src": "lessons/07-13-api-groups.md",
+   "html": "lessons/07-13-api-groups.html",
+   "quizzes": {
+    "quiz": [
      {
-      "q": "Muốn thêm quyền đọc CronTab vào ClusterRole view có sẵn. Cách đúng?",
+      "q": "Role cho phép xem Deployment phải ghi apiGroups gì?",
       "options": [
-       "kubectl edit clusterrole view và thêm rule",
-       "Tạo RoleBinding mới trỏ tới view",
-       "Tạo ClusterRole có nhãn aggregate-to-view",
-       "Xoá view rồi tạo lại có thêm rule"
+       "[\"\"]",
+       "[\"apps\"]",
+       "[\"v1\"]",
+       "[\"deployments\"]"
+      ],
+      "answer": 1,
+      "why": "Deployment thuộc group apps; \"\" là core group (Pod, Service...)."
+     }
+    ]
+   },
+   "md": "# API group và tài nguyên\n\nMọi object nằm trong một API group có phiên bản. Nhóm core (Pod, Service, ConfigMap) không có tên, viết `v1`; các nhóm khác viết `<group>/<version>`, như `apps/v1`. RBAC phân quyền theo group, tài nguyên và động từ.\n\n**Từ đã biết:** `apiVersion` ([2.14](02-14-pods-with-yaml.md)). **Từ mới:** API group, resource, verb, subresource, `kubectl api-resources`, `kubectl proxy`. **Domain:** Cluster Architecture. Thời gian: khoảng 7 phút.\n\n**Sau bài này bạn có:** tra group và động từ của bất kỳ tài nguyên nào bằng một lệnh.\n\n## 1. Đường dẫn API\n\n```\n/api/v1/namespaces/default/pods              # core group\n/apis/apps/v1/namespaces/default/deployments # named group apps\n/apis/rbac.authorization.k8s.io/v1/clusterroles\n```\n\n## 2. Tra\n\n```\nkubectl api-resources                    # NAME, SHORTNAMES, APIVERSION, NAMESPACED, KIND\nkubectl api-resources --api-group=apps\nkubectl api-resources -o wide            # thêm cột VERBS\nkubectl explain deployment | head -3     # GROUP, KIND, VERSION\n```\n\nĐộng từ của RBAC: `get`, `list`, `watch`, `create`, `update`, `patch`, `delete`, `deletecollection`. Subresource như `pods/log`, `pods/exec`, `deployments/scale` phân quyền riêng.\n\n## 3. Gọi API trực tiếp\n\n```\nkubectl proxy --port=8001 &\ncurl -s localhost:8001/apis/apps/v1 | head\nkubectl get --raw /api/v1/namespaces/default/pods | head -c 200\n```\n\n`kubectl proxy` mở một cổng cục bộ, dùng thông tin xác thực của kubeconfig để gọi API server ([Use an HTTP Proxy to Access the Kubernetes API](https://kubernetes.io/docs/tasks/extend-kubernetes/http-proxy-access-api/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[API Overview](https://kubernetes.io/docs/reference/using-api/)** (10 phút).\n\n"
+  },
+  "07-14-authorization": {
+   "id": "07-14-authorization",
+   "kind": "lesson",
+   "num": "07-14",
+   "title": "7.14 · Authorization",
+   "src": "lessons/07-14-authorization.md",
+   "html": "lessons/07-14-authorization.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Kiểm ServiceAccount ci ở namespace dev xem được Pod không. --as ghi gì?",
+      "options": [
+       "--as ci",
+       "--as dev:ci",
+       "--as system:serviceaccount:dev:ci",
+       "--as serviceaccount/ci"
       ],
       "answer": 2,
-      "why": "view là aggregated ClusterRole; controller tự gộp rule của ClusterRole mang nhãn aggregate-to-view và ghi đè sửa tay."
-     },
-     {
-      "q": "Bạn tạo nhầm rolebinding với roleRef sai Role. Sửa thế nào?",
-      "options": [
-       "Xoá rolebinding rồi tạo lại với Role đúng",
-       "kubectl edit rolebinding và sửa roleRef",
-       "kubectl patch roleRef sang Role đúng",
-       "Tạo Role mới cùng tên với roleRef hiện tại"
-      ],
-      "answer": 0,
-      "why": "roleRef bất biến sau khi tạo; API server từ chối sửa. Cách thứ tư \"chạy được\" nhưng là đổi quyền của Role khác, dễ sai."
+      "why": "Tên người dùng của ServiceAccount là system:serviceaccount:<ns>:<tên>."
      }
     ]
    },
-   "md": "# RBAC: thực hành\n\nCho `myuser` quyền với Pod qua một Role, cho cả group `dev-team` quyền xem qua ClusterRole `view`, cho đọc Node qua ClusterRole riêng, rồi mở rộng `view` bằng aggregation.\n\n**Từ đã biết:** Role, ClusterRole, hai loại binding, `auth can-i`, aggregation ([bài 23](0023-rbac.md)); context `myuser` ([bài 22b](0022b-certificates-api-va-kubeconfig-thuc-hanh.md)). **Từ mới:** `--as-group`. **Domain:** Cluster Architecture. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** `myuser` làm việc được với Pod ở `default`, xem được Deployment nhờ group, xem được Node; và bạn chứng minh từng quyền bằng `can-i`.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 23: quyền xem Node cần cặp object nào? `roleRef` có sửa được không?\n\n### Bước 1 · Role cho user\n\n```\ncd ~/cka/m7\nkubectl create role developer --verb=create --verb=get --verb=list --verb=update --verb=delete --resource=pods\nkubectl create rolebinding developer-binding-myuser --role=developer --user=myuser\nkubectl get role developer -o yaml | sed -n '/^rules:/,$p'\nkubectl --context myuser get pods\nkubectl --context myuser get deploy\nkubectl auth can-i list pods --as myuser\nkubectl auth can-i list pods --as myuser -n kube-system\nkubectl auth can-i create deployments --as myuser\n```\n\nMong đợi: rules có `apiGroups: [\"\"]`, `resources: [pods]`, năm verb. `myuser` chạy được `get pods` (`No resources found` hoặc danh sách), nhưng `get deploy` bị `Forbidden ... cannot list resource \"deployments\" in API group \"apps\"`. can-i: `yes`, `no` (namespace khác), `no`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Quyền đến qua group\n\n```\nkubectl auth can-i list pods --as someone --as-group dev-team\nkubectl create rolebinding devteam-view --clusterrole=view --group=dev-team\nkubectl auth can-i list deployments --as myuser --as-group dev-team\nkubectl --context myuser get deploy\nkubectl auth can-i --list --as myuser | head -8\n```\n\nMong đợi: trước binding, `no`. Sau binding: `yes`; và `myuser` (chứng chỉ có `O=dev-team`) giờ chạy được `get deploy`. Lưu ý `--as myuser` một mình không mang group: muốn can-i tính group thì thêm `--as-group`. `--list` in bảng Resources / Verbs, dòng đầu `pods [] [] [create get list update delete]` và các quyền tự xem (`selfsubjectreviews`...).\n\nTôi đã xong bước 2\n\n### Bước 3 · ClusterRole cho Node, và một binding vô dụng\n\n```\nkubectl create clusterrole node-reader --verb=get,list,watch --resource=nodes\nkubectl create clusterrolebinding myuser-nodes --clusterrole=node-reader --user=myuser\nkubectl --context myuser get nodes\nkubectl create rolebinding vo-dung --clusterrole=node-reader --user=myuser\nkubectl delete rolebinding vo-dung\nkubectl api-resources --namespaced=false | head -8\nkubectl api-resources --api-group=rbac.authorization.k8s.io\n```\n\nMong đợi: `myuser` thấy 3 node. `rolebinding vo-dung` vẫn được tạo không lỗi, dù nó không cấp được quyền Node (Node không thuộc namespace). `api-resources --namespaced=false`: `componentstatuses`, `namespaces`, `nodes`, `persistentvolumes`, `mutatingadmissionpolicies`... Group RBAC có 4 loại: `clusterrolebindings` và `clusterroles` (NAMESPACED `false`), `rolebindings` và `roles` (`true`).\n\nTôi đã xong bước 3\n\n### Bước 4 · Aggregation: mở rộng `view`\n\n```\nkubectl get clusterrole admin -o jsonpath='{.aggregationRule}{\"\\n\"}'\ncat > agg.yaml <<'EOF'\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: xem-crontabs\n  labels:\n    rbac.authorization.k8s.io/aggregate-to-view: \"true\"\nrules:\n- apiGroups: [\"stable.example.com\"]\n  resources: [\"crontabs\"]\n  verbs: [\"get\", \"list\", \"watch\"]\nEOF\nkubectl apply -f agg.yaml\nsleep 3; kubectl get clusterrole view -o yaml | grep -B2 -A4 crontabs\nkubectl delete -f agg.yaml\n```\n\nMong đợi: `{\"clusterRoleSelectors\":[{\"matchLabels\":{\"rbac.authorization.k8s.io/aggregate-to-admin\":\"true\"}}]}`. Sau vài giây, ClusterRole `view` có thêm rule `stable.example.com` / `crontabs` / `get list watch`, dù bạn không sửa `view`. (CronTab là CRD của bài 27; chưa cần tồn tại.)\n\nTôi đã xong bước 4\n\n### Bước 5 · Dọn dẹp\n\n```\nkubectl delete rolebinding developer-binding-myuser devteam-view\nkubectl delete role developer\nkubectl delete clusterrolebinding myuser-nodes\nkubectl delete clusterrole node-reader\nkubectl delete csr myuser\nkubectl config delete-context myuser\nkubectl config delete-user myuser\n```\n\nMong đợi: mọi object bị xoá; `deleted context myuser from ...`, `deleted user myuser from ...`. Chứng chỉ `myuser.crt` vẫn hợp lệ tới khi hết hạn (không thu hồi được), nhưng không còn quyền gì.\n\nTôi đã xong bước 5\n\n## Mẹo phòng thi\n\nDạng đề \"ServiceAccount X ở namespace Y được list Pod ở namespace Z\": Role ở Z, RoleBinding ở Z, subject `--serviceaccount=Y:X`. Kiểm: `kubectl auth can-i list pods -n Z --as system:serviceaccount:Y:X`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Role Based Access Control Good Practices](https://kubernetes.io/docs/concepts/security/rbac-good-practices/)** (10 phút): những quyền nguy hiểm (`escalate`, `bind`, đọc Secret, tạo Pod) cần cân nhắc khi cấp.\n\n",
-   "pair": "0023-rbac"
+   "md": "# Phân quyền: được làm gì\n\nSau khi biết bạn là ai, API server hỏi lần lượt các authorizer trong `--authorization-mode`. Cluster kubeadm dùng `Node,RBAC`: Node cho kubelet, RBAC cho mọi thứ còn lại.\n\n**Từ đã biết:** xác thực ([7.3](07-03-authentication.md)), API group ([7.13](07-13-api-groups.md)). **Từ mới:** authorization mode Node, RBAC, ABAC, Webhook, AlwaysAllow, AlwaysDeny, `kubectl auth can-i`. **Domain:** Cluster Architecture. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** kiểm được quyền của bất kỳ user hay ServiceAccount nào.\n\n## 1. Các mode\n\n| Mode | Dùng cho |\n|---|---|\n| Node | kubelet chỉ được đọc, ghi những gì liên quan tới Pod trên node của nó |\n| RBAC | Role, ClusterRole và binding (bài 7.15) |\n| Webhook | Hỏi một dịch vụ ngoài |\n| ABAC | File chính sách tĩnh; cũ, khó bảo trì |\n| AlwaysAllow, AlwaysDeny | Chỉ để thử |\n\nAuthorizer đầu tiên cho phép hoặc từ chối dứt khoát thì dừng; không ai cho phép thì bị từ chối ([Authorization](https://kubernetes.io/docs/reference/access-authn-authz/authorization/)).\n\n## 2. Kiểm quyền\n\n```\nkubectl auth can-i create deployments -n dev\nkubectl auth can-i delete pods -n dev --as dev-user\nkubectl auth can-i list pods --as system:serviceaccount:dev:ci\nkubectl auth can-i --list --as dev-user -n dev\n```\n\n`--as` là impersonation: admin được giả làm người khác để kiểm.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Authorization](https://kubernetes.io/docs/reference/access-authn-authz/authorization/)** (12 phút).\n\n"
   },
-  "0024-serviceaccount": {
-   "id": "0024-serviceaccount",
+  "07-15-role-based-access-controls": {
+   "id": "07-15-role-based-access-controls",
    "kind": "lesson",
-   "num": "0024",
-   "title": "24 · ServiceAccount",
-   "src": "lessons/0024-serviceaccount.md",
-   "html": "lessons/0024-serviceaccount.html",
+   "num": "07-15",
+   "title": "7.15 · Role Based Access Controls (RBAC)",
+   "src": "lessons/07-15-role-based-access-controls.md",
+   "html": "lessons/07-15-role-based-access-controls.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Tạo ServiceAccount app-sa trên v1.37. Có Secret token nào được tạo theo không?",
+      "q": "Role có thể cấm một hành động không?",
       "options": [
-       "Có, Secret app-sa-token-xxxxx",
-       "Có, nhưng chỉ khi có Pod dùng nó",
-       "Không, từ v1.24 không còn tự tạo",
-       "Không, phải bật cờ trên API server"
+       "Có, bằng verbs: [deny]",
+       "Không, RBAC chỉ cho phép",
+       "Có, bằng resourceNames",
+       "Có, bằng ClusterRole"
+      ],
+      "answer": 1,
+      "why": "RBAC là danh sách cho phép; không có luật deny."
+     },
+     {
+      "q": "Muốn đổi Role mà RoleBinding trỏ tới. Làm gì?",
+      "options": [
+       "kubectl edit rolebinding",
+       "Xoá binding, tạo lại",
+       "kubectl patch roleRef",
+       "Đổi tên Role"
+      ],
+      "answer": 1,
+      "why": "roleRef là trường bất biến của binding."
+     }
+    ]
+   },
+   "md": "# Role và RoleBinding\n\nRole liệt kê được làm gì (động từ trên tài nguyên) trong một namespace. RoleBinding gắn Role đó cho user, group hay ServiceAccount. RBAC chỉ cho phép, không có luật cấm.\n\n**Từ đã biết:** API group, verb ([7.13](07-13-api-groups.md)), `auth can-i` ([7.14](07-14-authorization.md)). **Từ mới:** Role, RoleBinding, `rules`, `resourceNames`, `subjects`, `roleRef`. **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** tạo Role và RoleBinding bằng hai lệnh, và viết được rule có `resourceNames`.\n\n## 1. Lệnh\n\n```\nkubectl create role developer --verb=list,create,delete --resource=pods -n dev\nkubectl create rolebinding dev-user-binding --role=developer --user=dev-user -n dev\nkubectl auth can-i create pods -n dev --as dev-user          # yes\nkubectl auth can-i get deployments -n dev --as dev-user      # no\n```\n\n## 2. YAML\n\n```\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: blue-role\n  namespace: dev\nrules:\n- apiGroups: [\"\"]                      # core: pods\n  resources: [\"pods\"]\n  resourceNames: [\"blue-app\", \"dark-blue-app\"]   # chỉ những Pod này\n  verbs: [\"get\", \"watch\"]\n- apiGroups: [\"apps\"]\n  resources: [\"deployments\"]\n  verbs: [\"create\"]\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: blue-binding\n  namespace: dev\nsubjects:\n- kind: User\n  name: dev-user\n  apiGroup: rbac.authorization.k8s.io\nroleRef:\n  kind: Role\n  name: blue-role\n  apiGroup: rbac.authorization.k8s.io\n```\n\n`resourceNames` không dùng được với `list`, `watch` trên cả tập hay `create` (chưa có tên) ([RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)). `roleRef` không sửa được: muốn đổi Role thì xoá binding tạo lại.\n\n## Mẹo phòng thi\n\n- Quên `-n` là tạo Role ở `default`.\n- Kiểm sau khi làm bằng `kubectl auth can-i ... --as`, cả chiều được và chiều không được.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Using RBAC Authorization](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)** (20 phút).\n\n"
+  },
+  "07-16-lab-role-based-access-controls": {
+   "id": "07-16-lab-role-based-access-controls",
+   "kind": "lab",
+   "num": "07-16",
+   "title": "7.16 · Lab: Role-Based Access Controls",
+   "src": "lessons/07-16-lab-role-based-access-controls.md",
+   "html": "lessons/07-16-lab-role-based-access-controls.html",
+   "quizzes": {},
+   "md": "# Lab: Role và RoleBinding\n\nĐọc chế độ phân quyền của API server, tìm hiểu một Role có sẵn, tạo Role cho `dev-user`, rồi sửa một Role để dev-user làm được hai việc còn thiếu.\n\n**Từ đã biết:** RBAC ([7.15](07-15-role-based-access-controls.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-16.sh chuan-bi\nkubectl config set-context --current --namespace=lab-rbac\n```\n\nCâu 1–3: ghi vào `~/cka/lab/07-16.txt`.\n\n## Đề\n\n1. API server dùng những chế độ phân quyền nào? Ghi như trong cờ.\n2. Namespace `kube-system` có bao nhiêu Role?\n3. Role `blue-role` cho dev-user làm gì, với Pod nào? (ghi tự do, phải có tên Pod)\n4. Tạo Role `developer`: list, create, delete Pod trong `lab-rbac`, và RoleBinding `dev-user-binding` gắn nó cho user `dev-user`.\n5. dev-user cần get được Pod `dark-blue-app`. Sửa `blue-role`.\n6. dev-user cần tạo được Deployment trong `lab-rbac`. Sửa `blue-role`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-16.sh kiem-tra\nbash scripts/lab/07-16.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl -n kube-system get pod -l component=kube-apiserver -o yaml | grep authorization-mode   # 1: Node,RBAC\nkubectl -n kube-system get roles --no-headers | wc -l                                         # 2\nkubectl describe role blue-role                       # 3: get, watch pods; resourceNames blue-app\nkubectl create role developer --verb=list,create,delete --resource=pods          # 4\nkubectl create rolebinding dev-user-binding --role=developer --user=dev-user\nkubectl auth can-i get pod/dark-blue-app --as dev-user     # no\nkubectl edit role blue-role\n# 5: thêm dark-blue-app vào resourceNames\n# 6: thêm rule: - apiGroups: [\"apps\"]  resources: [\"deployments\"]  verbs: [\"create\"]\nkubectl auth can-i create deployments --as dev-user        # yes\n```\n\n</details>\n\n"
+  },
+  "07-17-cluster-roles": {
+   "id": "07-17-cluster-roles",
+   "kind": "lesson",
+   "num": "07-17",
+   "title": "7.17 · Cluster Roles",
+   "src": "lessons/07-17-cluster-roles.md",
+   "html": "lessons/07-17-cluster-roles.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Cho user xem PersistentVolume. Tổ hợp nào?",
+      "options": [
+       "Role + RoleBinding",
+       "ClusterRole + RoleBinding",
+       "ClusterRole + ClusterRoleBinding",
+       "Role + ClusterRoleBinding"
       ],
       "answer": 2,
-      "why": "Từ v1.24 token chỉ được cấp ngắn hạn qua TokenRequest (projected volume hoặc kubectl create token). Lab 24b: không có Secret nào."
+      "why": "PV không thuộc namespace; chỉ ClusterRoleBinding cấp được quyền trên nó."
      },
      {
-      "q": "Username của ServiceAccount app-sa trong namespace shop là gì?",
+      "q": "ServiceAccount ci cần xem Pod ở mọi namespace. Gọn nhất?",
       "options": [
-       "shop:app-sa",
-       "system:serviceaccount:shop:app-sa",
-       "serviceaccount/app-sa@shop",
-       "system:sa:app-sa"
+       "Role view ở mỗi namespace",
+       "ClusterRoleBinding tới ClusterRole view",
+       "RoleBinding tới cluster-admin",
+       "Thêm ci vào system:masters"
       ],
       "answer": 1,
-      "why": "Dạng system:serviceaccount:<namespace>:<tên>; dùng nguyên chuỗi này với --as."
-     },
-     {
-      "q": "Pod chỉ phục vụ web tĩnh, không gọi API server. Nên làm gì với token?",
-      "options": [
-       "Đặt automountServiceAccountToken: false",
-       "Xoá ServiceAccount default của namespace",
-       "Đặt token hết hạn sau 1 giây",
-       "Gán cho nó ClusterRole view để an toàn"
-      ],
-      "answer": 0,
-      "why": "Không cần thì không gắn. Lab 24b: Pod nosa không có thư mục serviceaccount."
+      "why": "ClusterRole view có sẵn; ClusterRoleBinding áp nó cho mọi namespace."
      }
     ]
    },
-   "md": "# ServiceAccount\n\nNgười dùng chứng chỉ; chương trình chạy trong Pod dùng ServiceAccount. Mỗi Pod chạy dưới một ServiceAccount, và kubelet gắn vào Pod một token ngắn hạn để nó gọi API server. Quyền của token là quyền RBAC của ServiceAccount đó.\n\n**Từ đã biết:** xác thực bằng token ([bài 21](0021-xac-thuc-va-tls.md)), RoleBinding với `--serviceaccount` ([bài 23](0023-rbac.md)), `sa.key`/`sa.pub`. **Từ mới:** ServiceAccount, `serviceAccountName`, projected token, JWT, `kubectl create token`, `automountServiceAccountToken`, Secret kiểu `service-account-token`. **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** biết token trong Pod đến từ đâu, sống bao lâu, đổi được bằng cách nào; và biết vì sao cách \"lấy token từ Secret\" của tài liệu cũ không còn chạy.\n\n## 1. ServiceAccount là gì\n\nServiceAccount là object trong namespace, đại diện cho một chương trình ([Service Accounts](https://kubernetes.io/docs/concepts/security/service-accounts/)). Username của nó: `system:serviceaccount:<namespace>:<tên>`; group: `system:serviceaccounts` và `system:serviceaccounts:<namespace>`. Mỗi namespace có sẵn ServiceAccount `default`, và Pod không ghi gì sẽ chạy dưới nó. `default` mặc định không có quyền RBAC nào đáng kể.\n\n```\nkubectl create serviceaccount app-sa\nspec:\n  serviceAccountName: app-sa        # trong Pod\n```\n\n`serviceAccountName` không đổi được trên Pod đang chạy; với Deployment thì đổi trong template (một rollout mới).\n\n## 2. Token: ngắn hạn, gắn với Pod\n\n- Từ v1.24, tạo ServiceAccount **không** còn tự sinh một Secret chứa token ([Service Accounts](https://kubernetes.io/docs/concepts/security/service-accounts/)). Tài liệu cũ bảo \"lấy token trong Secret của SA\" không còn đúng.\n- kubelet gắn vào Pod một **projected volume** tên `kube-api-access-xxxxx` ở `/var/run/secrets/kubernetes.io/serviceaccount/`, gồm `token`, `ca.crt`, `namespace`. Token là JWT có hạn (khoảng một giờ), kubelet tự làm mới, và nó mất hiệu lực khi Pod bị xoá.\n- Cần một token để dùng ngoài Pod: `kubectl create token app-sa --duration=10m`.\n- Thật sự cần token dài hạn: tạo tay một Secret `type: kubernetes.io/service-account-token` có annotation `kubernetes.io/service-account.name: app-sa`; controller điền token vào đó. Docs khuyên tránh.\n\n## 3. Không gắn token\n\nPod không cần gọi API server thì không nên mang token: đặt `automountServiceAccountToken: false` ở Pod (hoặc ở ServiceAccount, áp cho mọi Pod dùng nó) ([Configure Service Accounts for Pods](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/)).\n\n## 4. Pod gọi API server\n\nBên trong Pod, API server có tên `kubernetes.default.svc` (Service `kubernetes` trong namespace `default`). Gọi kèm header `Authorization: Bearer <token>`. Không có quyền thì `403 Forbidden`; cấp quyền bằng RoleBinding tới ServiceAccount.\n\n## Mẹo phòng thi\n\n- Đề \"Deployment X phải dùng ServiceAccount Y\": `kubectl set serviceaccount deploy X Y`, hoặc sửa `spec.template.spec.serviceAccountName`.\n- Kiểm quyền của SA không cần vào Pod: `kubectl auth can-i list pods --as system:serviceaccount:ns:sa`.\n- Đề \"lưu token vào file\": `kubectl create token sa -n ns > /path`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure Service Accounts for Pods](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/)** (20 phút): gắn token, tắt gắn, token dài hạn, imagePullSecrets trên ServiceAccount.\n\n",
-   "pair": "0024b-serviceaccount-thuc-hanh"
+   "md": "# ClusterRole và ClusterRoleBinding\n\nClusterRole giống Role nhưng không thuộc namespace. Nó dùng cho tài nguyên cấp cluster (node, PersistentVolume, namespace), và cho quyền trên mọi namespace. ClusterRoleBinding gắn nó cho toàn cluster; RoleBinding cũng có thể dùng ClusterRole nhưng chỉ trong namespace của binding.\n\n**Từ đã biết:** Role, RoleBinding ([7.15](07-15-role-based-access-controls.md)), object không thuộc namespace ([2.24](02-24-namespaces.md)). **Từ mới:** ClusterRole, ClusterRoleBinding, ClusterRole có sẵn (`view`, `edit`, `admin`, `cluster-admin`). **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** chọn đúng tổ hợp Role/ClusterRole và binding cho bốn tình huống.\n\n## 1. Bốn tổ hợp\n\n| Muốn | Dùng |\n|---|---|\n| Quyền trong một namespace | Role + RoleBinding |\n| Cùng một bộ quyền, dùng lại ở nhiều namespace | ClusterRole + RoleBinding ở từng namespace |\n| Quyền trên mọi namespace | ClusterRole + ClusterRoleBinding |\n| Tài nguyên cấp cluster (nodes, PV, namespaces) | ClusterRole + ClusterRoleBinding (bắt buộc) |\n\n```\nkubectl create clusterrole node-admin --verb=get,list,watch,create,delete --resource=nodes\nkubectl create clusterrolebinding michelle-binding --clusterrole=node-admin --user=michelle\nkubectl auth can-i list nodes --as michelle\n```\n\n## 2. ClusterRole có sẵn\n\n| Tên | Cho phép |\n|---|---|\n| `view` | Đọc hầu hết object (trừ Secret) |\n| `edit` | Đọc, ghi hầu hết object trong namespace |\n| `admin` | `edit` + quản lý Role trong namespace |\n| `cluster-admin` | Mọi thứ; ClusterRoleBinding `cluster-admin` gắn cho group `system:masters` |\n\nNguồn: [User-facing roles](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#user-facing-roles).\n\n## Mẹo phòng thi\n\nKhông nhớ tài nguyên có thuộc namespace không: `kubectl api-resources --namespaced=false`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Using RBAC Authorization: Role and ClusterRole](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#role-and-clusterrole)** (10 phút).\n\n"
   },
-  "0024b-serviceaccount-thuc-hanh": {
-   "id": "0024b-serviceaccount-thuc-hanh",
+  "07-18-lab-cluster-roles": {
+   "id": "07-18-lab-cluster-roles",
    "kind": "lab",
-   "num": "0024b",
-   "title": "24b · ServiceAccount: thực hành",
-   "src": "lessons/0024b-serviceaccount-thuc-hanh.md",
-   "html": "lessons/0024b-serviceaccount-thuc-hanh.html",
+   "num": "07-18",
+   "title": "7.18 · Lab: Cluster Roles",
+   "src": "lessons/07-18-lab-cluster-roles.md",
+   "html": "lessons/07-18-lab-cluster-roles.html",
+   "quizzes": {},
+   "md": "# Lab: ClusterRole\n\nĐếm ClusterRole, đọc ClusterRoleBinding `cluster-admin`, rồi cho user `michelle` quản lý node và lưu trữ của cluster.\n\n**Từ đã biết:** ClusterRole ([7.17](07-17-cluster-roles.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-18.sh chuan-bi\n```\n\nCâu 1–3: ghi vào `~/cka/lab/07-18.txt`.\n\n## Đề\n\n1. Cluster có bao nhiêu ClusterRole?\n2. ClusterRoleBinding `cluster-admin` gắn ClusterRole nào?\n3. Nó gắn cho group nào?\n4. Cho user `michelle` get, list, watch, create, delete node (ClusterRole `node-admin`, binding `michelle-binding`).\n5. Cho `michelle` quản lý PersistentVolume và StorageClass (ClusterRole `storage-admin`, binding `michelle-storage-admin`).\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-18.sh kiem-tra\nbash scripts/lab/07-18.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get clusterroles --no-headers | wc -l                     # 1\nkubectl describe clusterrolebinding cluster-admin                 # 2: cluster-admin  3: system:masters\nkubectl create clusterrole node-admin --verb=get,list,watch,create,delete --resource=nodes            # 4\nkubectl create clusterrolebinding michelle-binding --clusterrole=node-admin --user=michelle\nkubectl create clusterrole storage-admin --verb=get,list,watch,create,delete \\\n  --resource=persistentvolumes,storageclasses.storage.k8s.io                                         # 5\nkubectl create clusterrolebinding michelle-storage-admin --clusterrole=storage-admin --user=michelle\nkubectl auth can-i list nodes --as michelle                       # yes\n```\n\n</details>\n\n"
+  },
+  "07-19-service-accounts": {
+   "id": "07-19-service-accounts",
+   "kind": "lesson",
+   "num": "07-19",
+   "title": "7.19 · Service Accounts",
+   "src": "lessons/07-19-service-accounts.md",
+   "html": "lessons/07-19-service-accounts.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Ở bước 3, lần gọi đầu bị 403. Điều đó nói gì về token?",
+      "q": "Pod không ghi serviceAccountName. Nó chạy bằng ServiceAccount nào?",
       "options": [
-       "Token sai, API server không nhận ra nó",
-       "Token đã hết hạn sau một giờ",
-       "Token chỉ dùng được với kubectl",
-       "Token hợp lệ, SA chưa có quyền RBAC"
+       "admin",
+       "default của namespace đó",
+       "kube-system/default",
+       "Không có"
       ],
-      "answer": 3,
-      "why": "403 là đã xác thực nhưng bị từ chối quyền; 401 mới là token không hợp lệ."
+      "answer": 1,
+      "why": "Admission controller ServiceAccount gắn default của chính namespace."
      },
      {
-      "q": "Nguồn nào KHÔNG có trong projected volume kube-api-access?",
+      "q": "Lấy một token cho ServiceAccount ci. Lệnh nào?",
       "options": [
-       "serviceAccountToken có hạn",
-       "ConfigMap kube-root-ca.crt",
-       "Secret app-sa-token-xxxxx",
-       "downwardAPI lấy namespace"
+       "kubectl get secret ci-token",
+       "kubectl create token ci",
+       "kubectl describe sa ci",
+       "kubectl token ci"
+      ],
+      "answer": 1,
+      "why": "Từ v1.24 không còn Secret token tự sinh; create token xin token ngắn hạn qua TokenRequest API."
+     }
+    ]
+   },
+   "md": "# ServiceAccount và token\n\nServiceAccount là danh tính cho chương trình chạy trong Pod. Mỗi namespace có sẵn ServiceAccount `default`. kubelet gắn vào Pod một token ngắn hạn, tự làm mới, qua projected volume; không còn Secret token dài hạn tự sinh.\n\n**Từ đã biết:** xác thực ([7.3](07-03-authentication.md)), RBAC ([7.15](07-15-role-based-access-controls.md)). **Từ mới:** ServiceAccount, `serviceAccountName`, `kubectl create token`, projected token, `automountServiceAccountToken`. **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** tạo ServiceAccount, cấp quyền, gắn vào Deployment, và lấy một token của nó.\n\n## 1. Lệnh\n\n```\nkubectl create serviceaccount dashboard-sa\nkubectl create role pod-reader --verb=get,list,watch --resource=pods\nkubectl create rolebinding dashboard-sa-binding --role=pod-reader --serviceaccount=default:dashboard-sa\nkubectl set serviceaccount deployment/web-dashboard dashboard-sa\nkubectl create token dashboard-sa --duration=1h\n```\n\nTên của ServiceAccount trong RBAC là `system:serviceaccount:<ns>:<tên>`; trong `--serviceaccount=` viết `<ns>:<tên>`.\n\n## 2. Token trong Pod\n\n- Pod nhận token ở `/var/run/secrets/kubernetes.io/serviceaccount/token`, kèm `ca.crt` và `namespace`. Token có hạn và kubelet tự làm mới ([Service Accounts](https://kubernetes.io/docs/concepts/security/service-accounts/)).\n- Không cần token: `automountServiceAccountToken: false` trong Pod hoặc ServiceAccount.\n- `serviceAccountName` của Pod đang chạy không sửa được; với Deployment thì sửa template (tạo Pod mới).\n- Token dài hạn kiểu cũ chỉ có khi bạn tự tạo Secret `kubernetes.io/service-account-token`; docs khuyên dùng `kubectl create token` ([Managing Service Accounts](https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/)).\n\n## Mẹo phòng thi\n\nKiểm quyền của ServiceAccount: `kubectl auth can-i list pods -n default --as system:serviceaccount:default:dashboard-sa`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure Service Accounts for Pods](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/)** (15 phút).\n\n"
+  },
+  "07-20-lab-service-accounts": {
+   "id": "07-20-lab-service-accounts",
+   "kind": "lab",
+   "num": "07-20",
+   "title": "7.20 · Lab: Service Accounts",
+   "src": "lessons/07-20-lab-service-accounts.md",
+   "html": "lessons/07-20-lab-service-accounts.html",
+   "quizzes": {},
+   "md": "# Lab: ServiceAccount\n\nDeployment `web-dashboard` đang chạy bằng ServiceAccount `default`. Bạn tạo `dashboard-sa`, cho nó đọc Pod, gắn nó vào Deployment, và lưu một token.\n\n**Từ đã biết:** ServiceAccount ([7.19](07-19-service-accounts.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5. Câu 5 được chấm bằng TokenReview: API server xác nhận token thuộc đúng ServiceAccount.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-20.sh chuan-bi\nkubectl config set-context --current --namespace=lab-sa\n```\n\nCâu 1–2: ghi vào `~/cka/lab/07-20.txt`.\n\n## Đề\n\n1. Namespace có bao nhiêu ServiceAccount?\n2. Deployment `web-dashboard` đang dùng ServiceAccount nào?\n3. Tạo ServiceAccount `dashboard-sa`; cho nó get, list, watch Pod trong `lab-sa` (không hơn).\n4. Cho `web-dashboard` chạy bằng `dashboard-sa`.\n5. Lưu một token của `dashboard-sa` vào `~/cka/lab/07-20-token.txt`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-20.sh kiem-tra\nbash scripts/lab/07-20.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get sa                                         # 1: 2 (default, dev)\nkubectl get deploy web-dashboard -o jsonpath='{.spec.template.spec.serviceAccountName}'   # 2: rỗng → default\nkubectl create serviceaccount dashboard-sa             # 3\nkubectl create role pod-reader --verb=get,list,watch --resource=pods\nkubectl create rolebinding dashboard-sa-binding --role=pod-reader --serviceaccount=lab-sa:dashboard-sa\nkubectl set serviceaccount deployment/web-dashboard dashboard-sa   # 4\nkubectl create token dashboard-sa > ~/cka/lab/07-20-token.txt     # 5\n```\n\n</details>\n\n"
+  },
+  "07-21-image-security": {
+   "id": "07-21-image-security",
+   "kind": "lesson",
+   "num": "07-21",
+   "title": "7.21 · Image Security",
+   "src": "lessons/07-21-image-security.md",
+   "html": "lessons/07-21-image-security.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Pod ImagePullBackOff, event ghi authentication required. Sửa gì?",
+      "options": [
+       "Đổi tag image",
+       "Thêm imagePullSecrets",
+       "Tăng memory",
+       "Đổi imagePullPolicy thành Never"
+      ],
+      "answer": 1,
+      "why": "Registry đòi đăng nhập; Pod cần Secret docker-registry đúng registry."
+     }
+    ]
+   },
+   "md": "# Image từ registry riêng\n\nTên image đầy đủ có ba phần: registry, tài khoản/repo, tag. Registry riêng cần đăng nhập: tạo Secret kiểu `docker-registry`, rồi ghi nó trong `imagePullSecrets` của Pod.\n\n**Từ đã biết:** Secret ([5.10](05-10-secrets.md)), ErrImagePull ([2.13](02-13-pods.md)). **Từ mới:** registry, `imagePullSecrets`, `kubernetes.io/dockerconfigjson`, `imagePullPolicy`. **Domain:** Cluster Architecture, Workloads. Thời gian: khoảng 7 phút.\n\n**Sau bài này bạn có:** viết Secret registry và gắn vào Deployment bằng hai lệnh.\n\n## 1. Tên image\n\n| Viết | Nghĩa đầy đủ |\n|---|---|\n| `nginx` | `docker.io/library/nginx:latest` |\n| `registry.k8s.io/etcd:3.7.0-0` | registry `registry.k8s.io`, repo `etcd`, tag `3.7.0-0` |\n| `myprivateregistry.com:5000/nginx:alpine` | registry riêng ở cổng 5000 |\n\nKhông ghi tag là `latest`, và khi đó `imagePullPolicy` mặc định là `Always` ([Images](https://kubernetes.io/docs/concepts/containers/images/)).\n\n## 2. Registry riêng\n\n```\nkubectl create secret docker-registry private-reg-cred \\\n  --docker-server=myprivateregistry.com:5000 \\\n  --docker-username=dock_user --docker-password=dock_password --docker-email=dock_user@example.com\nkubectl patch deploy web -p '{\"spec\":{\"template\":{\"spec\":{\"imagePullSecrets\":[{\"name\":\"private-reg-cred\"}]}}}}'\n```\n\nSecret phải cùng namespace với Pod. Cũng có thể gắn `imagePullSecrets` vào ServiceAccount để mọi Pod dùng nó tự nhận.\n\n## Mẹo phòng thi\n\nImagePullBackOff: `describe pod`, đọc dòng `Failed to pull image`. `not found` là sai tên hay tag; `unauthorized` hay `authentication required` là thiếu hoặc sai imagePullSecrets.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Pull an Image from a Private Registry](https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/)** (10 phút).\n\n"
+  },
+  "07-22-lab-image-security": {
+   "id": "07-22-lab-image-security",
+   "kind": "lab",
+   "num": "07-22",
+   "title": "7.22 · Lab: Image Security",
+   "src": "lessons/07-22-lab-image-security.md",
+   "html": "lessons/07-22-lab-image-security.html",
+   "quizzes": {},
+   "md": "# Lab: imagePullSecrets\n\nChuyển Deployment `web` sang image ở registry riêng, tạo Secret đăng nhập registry, và gắn nó vào Deployment.\n\n**Từ đã biết:** image riêng tư ([7.21](07-21-image-security.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/4, làm theo đáp án cho 4/4. Registry `myprivateregistry.com:5000` không có thật, nên Pod mới vẫn ImagePullBackOff; lab chỉ chấm cấu hình.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-22.sh chuan-bi\nkubectl config set-context --current --namespace=lab-img\n```\n\nCâu 1: ghi vào `~/cka/lab/07-22.txt`.\n\n## Đề\n\n1. Deployment `web` đang dùng image gì?\n2. Đổi image của `web` thành `myprivateregistry.com:5000/nginx:alpine`.\n3. Tạo Secret `private-reg-cred` cho registry `myprivateregistry.com:5000`, user `dock_user`, mật khẩu `dock_password`.\n4. Cho `web` dùng Secret đó để kéo image.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-22.sh kiem-tra\nbash scripts/lab/07-22.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl describe deploy web | grep Image                                # 1: nginx:1.27\nkubectl set image deploy/web nginx=myprivateregistry.com:5000/nginx:alpine   # 2\nkubectl create secret docker-registry private-reg-cred --docker-server=myprivateregistry.com:5000 \\\n  --docker-username=dock_user --docker-password=dock_password --docker-email=dock_user@example.com   # 3\nkubectl edit deploy web       # 4: dưới template.spec thêm\n#   imagePullSecrets:\n#   - name: private-reg-cred\n```\n\n</details>\n\n"
+  },
+  "07-23-security-in-docker": {
+   "id": "07-23-security-in-docker",
+   "kind": "lesson",
+   "num": "07-23",
+   "title": "7.23 · Security in Docker (Prerequisite)",
+   "src": "lessons/07-23-security-in-docker.md",
+   "html": "lessons/07-23-security-in-docker.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Root trong container không đổi được giờ hệ thống. Vì sao?",
+      "options": [
+       "Không phải root thật",
+       "Thiếu capability SYS_TIME",
+       "Hệ thống file chỉ đọc",
+       "Bị cgroup chặn"
+      ],
+      "answer": 1,
+      "why": "Docker bỏ SYS_TIME khỏi tập capability mặc định của container."
+     }
+    ]
+   },
+   "md": "# Container cô lập bằng gì\n\nContainer không phải máy ảo: nó là tiến trình trên cùng kernel với máy chủ, bị cô lập bằng namespace của Linux (thấy gì) và giới hạn bằng capabilities, cgroup (làm được gì). Mặc định tiến trình trong container chạy bằng root, nhưng là root bị bớt quyền.\n\n**Từ đã biết:** container, runtime ([2.3](02-03-docker-vs-containerd.md)). **Từ mới:** Linux namespace, process namespace, user ID, capabilities, privileged. **Domain:** Workloads & Scheduling. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** giải thích vì sao root trong container vẫn không làm được mọi thứ root trên máy làm được.\n\n## 1. Namespace: container thấy gì\n\nMỗi container có PID namespace riêng: bên trong, tiến trình chính là PID 1; trên máy chủ, cùng tiến trình đó có một PID khác và hiện trong `ps`. Tương tự với mạng, hệ thống file, hostname.\n\n## 2. User và capabilities: container làm được gì\n\n- Không chỉ định user thì tiến trình chạy theo user trong image, thường là root (UID 0). Đổi bằng `docker run --user=1000`, hoặc `USER` trong Dockerfile.\n- Root trong container chỉ có một tập capability mặc định; quyền như sửa đồng hồ hệ thống (`SYS_TIME`), cấu hình mạng (`NET_ADMIN`) bị bỏ.\n- Thêm, bỏ: `docker run --cap-add NET_ADMIN`, `--cap-drop KILL`. `--privileged` cho mọi capability: tránh dùng.\n\n## Thử trên máy\n\n```\ndocker run --rm busybox:1.37 id                     # uid=0(root)\ndocker run --rm --user 1000 busybox:1.37 id          # uid=1000\ndocker run --rm busybox:1.37 date -s 2020-01-01      # date: can't set date: Operation not permitted\n```\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[capabilities(7)](https://man7.org/linux/man-pages/man7/capabilities.7.html)** (tra cứu): danh sách capability của Linux.\n\n"
+  },
+  "07-24-security-contexts": {
+   "id": "07-24-security-contexts",
+   "kind": "lesson",
+   "num": "07-24",
+   "title": "7.24 · Security Contexts",
+   "src": "lessons/07-24-security-contexts.md",
+   "html": "lessons/07-24-security-contexts.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Pod đặt runAsUser 1001, container A đặt 1002, container B không đặt. B chạy UID nào?",
+      "options": [
+       "0",
+       "1001",
+       "1002",
+       "Tuỳ image"
+      ],
+      "answer": 1,
+      "why": "Cấp Pod áp cho mọi container; chỉ A đè bằng giá trị riêng."
+     },
+     {
+      "q": "Thêm NET_ADMIN được đặt ở đâu?",
+      "options": [
+       "spec.securityContext",
+       "containers[].securityContext",
+       "metadata.annotations",
+       "ServiceAccount"
+      ],
+      "answer": 1,
+      "why": "capabilities chỉ có ở securityContext cấp container."
+     }
+    ]
+   },
+   "md": "# securityContext\n\nsecurityContext đặt container chạy bằng user nào và với quyền gì. Đặt ở cấp Pod thì áp cho mọi container; đặt ở cấp container thì đè lên cấp Pod. Riêng `capabilities` chỉ đặt được ở cấp container.\n\n**Từ đã biết:** user, capabilities ([7.23](07-23-security-in-docker.md)). **Từ mới:** `runAsUser`, `runAsGroup`, `fsGroup`, `runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation`, `capabilities`, Pod Security Standards. **Domain:** Workloads & Scheduling. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** viết securityContext đúng cấp, và biết nó giúp Pod qua được mức `restricted`.\n\n## 1. Hai cấp\n\n```\nspec:\n  securityContext:                 # cấp Pod: mọi container\n    runAsUser: 1001\n    fsGroup: 2000                  # nhóm sở hữu volume\n  containers:\n  - name: web\n    image: busybox:1.37\n    securityContext:               # cấp container: đè cấp Pod\n      runAsUser: 1002\n      runAsNonRoot: true\n      readOnlyRootFilesystem: true\n      allowPrivilegeEscalation: false\n      capabilities:\n        add: [\"NET_ADMIN\"]\n        drop: [\"ALL\"]\n```\n\nContainer `web` chạy UID 1002; container khác của Pod (không ghi gì) chạy UID 1001 ([Security Context](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/)).\n\n## 2. Pod Security Standards\n\nNamespace có label `pod-security.kubernetes.io/enforce=restricted` thì Pod phải có `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: [\"ALL\"]` và `seccompProfile.type: RuntimeDefault`; thiếu là bị từ chối. Khi chạy thử, Pod nginx không securityContext bị từ chối với `violates PodSecurity \"restricted:latest\"` liệt kê đủ bốn điều kiện ([Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)).\n\n## Mẹo phòng thi\n\n- Kiểm bằng `kubectl exec pod -- id`, không chỉ đọc YAML.\n- securityContext của Pod đang chạy không sửa được: `replace --force`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure a Security Context for a Pod or Container](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/)** (15 phút).\n\n"
+  },
+  "07-25-lab-security-contexts": {
+   "id": "07-25-lab-security-contexts",
+   "kind": "lab",
+   "num": "07-25",
+   "title": "7.25 · Lab: Security Contexts",
+   "src": "lessons/07-25-lab-security-contexts.md",
+   "html": "lessons/07-25-lab-security-contexts.html",
+   "quizzes": {},
+   "md": "# Lab: securityContext\n\nĐọc user của hai Pod có sẵn, cho một Pod chạy bằng UID 1010, tạo Pod thêm capability, và Pod chạy không root với filesystem chỉ đọc.\n\n**Từ đã biết:** securityContext ([7.24](07-24-security-contexts.md)). **Domain:** Workloads & Scheduling. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-25.sh chuan-bi\nkubectl config set-context --current --namespace=lab-sc\n```\n\nCâu 1, 3: ghi vào `~/cka/lab/07-25.txt`.\n\n## Đề\n\n1. Tiến trình trong Pod `ubuntu-sleeper` chạy bằng user nào?\n2. Cho `ubuntu-sleeper` chạy bằng UID 1010.\n3. Container `sidecar` của Pod `multi-pod` chạy bằng UID nào?\n4. Tạo Pod `cap-pod` (`busybox:1.37`, `sleep 36000`) có thêm capability `NET_ADMIN` và `SYS_TIME`.\n5. Tạo Pod `ro-pod` (`busybox:1.37`, `sleep 36000`): UID 1000, cấm chạy bằng root, root filesystem chỉ đọc.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-25.sh kiem-tra\nbash scripts/lab/07-25.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl exec ubuntu-sleeper -- whoami                  # 1: root\nkubectl get pod ubuntu-sleeper -o yaml > us.yaml       # 2: dưới spec: đặt securityContext.runAsUser: 1010\nkubectl replace --force -f us.yaml\nkubectl exec multi-pod -c sidecar -- id -u             # 3: 1001 (lấy từ cấp Pod)\n# 4: containers[0].securityContext.capabilities.add: [\"NET_ADMIN\", \"SYS_TIME\"]\n# 5: containers[0].securityContext: {runAsUser: 1000, runAsNonRoot: true, readOnlyRootFilesystem: true}\nkubectl exec ro-pod -- touch /thu                      # touch: /thu: Read-only file system\n```\n\nCâu 2: YAML lấy từ cluster đã có `securityContext: {}` ở cấp Pod. Sửa chính dòng đó; thêm một khoá `securityContext` thứ hai thì khoá sau đè khoá trước và UID không đổi (lỗi đã gặp khi chạy thử).\n\n</details>\n\n"
+  },
+  "07-26-network-policy": {
+   "id": "07-26-network-policy",
+   "kind": "lesson",
+   "num": "07-26",
+   "title": "7.26 · Network Policy",
+   "src": "lessons/07-26-network-policy.md",
+   "html": "lessons/07-26-network-policy.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Policy chọn Pod A, policyTypes chỉ có Ingress. Pod A gọi ra ngoài thì sao?",
+      "options": [
+       "Bị chặn",
+       "Vẫn được",
+       "Chỉ được trong namespace",
+       "Chỉ được DNS"
+      ],
+      "answer": 1,
+      "why": "Chỉ chiều có trong policyTypes bị khoá."
+     },
+     {
+      "q": "Policy podSelector: {} và policyTypes [Ingress], không có rule. Nghĩa là gì?",
+      "options": [
+       "Cho phép tất cả",
+       "Chặn mọi lưu lượng vào mọi Pod của namespace",
+       "Không có tác dụng",
+       "Chặn cả vào và ra"
+      ],
+      "answer": 1,
+      "why": "podSelector rỗng chọn mọi Pod; không có rule nào cho phép."
+     }
+    ]
+   },
+   "md": "# NetworkPolicy\n\nMặc định mọi Pod gọi được mọi Pod. Một NetworkPolicy chọn một nhóm Pod bằng `podSelector`; từ lúc đó, theo chiều policy khai (Ingress, Egress), nhóm Pod này chỉ nhận hoặc gửi lưu lượng mà policy cho phép. Policy chỉ cho phép, không cấm; và chỉ có tác dụng khi CNI thực thi nó.\n\n**Từ đã biết:** label, selector ([3.4](03-04-labels-and-selectors.md)), Service ([2.20](02-20-services.md)). **Từ mới:** NetworkPolicy, `podSelector`, `policyTypes`, `ingress.from`, `egress.to`, `namespaceSelector`, `ipBlock`. **Domain:** Services & Networking. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** đọc một policy và nói đúng ai gọi được ai.\n\n## 1. Mẫu\n\n```\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: payroll-policy\nspec:\n  podSelector:                 # policy áp cho Pod nào\n    matchLabels: {name: payroll}\n  policyTypes: [Ingress]       # chiều nào bị khoá\n  ingress:\n  - from:                      # nguồn được phép\n    - podSelector: {matchLabels: {name: internal}}\n    ports:\n    - {protocol: TCP, port: 80}\n```\n\nPod `payroll` giờ chỉ nhận TCP 80 từ Pod `name=internal` cùng namespace; mọi nguồn khác bị bỏ. Chiều ra của `payroll` không bị ảnh hưởng vì không có `Egress` trong `policyTypes` ([Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)).\n\n## 2. Ba loại nguồn, đích\n\n| Selector | Chọn |\n|---|---|\n| `podSelector` | Pod cùng namespace với policy |\n| `namespaceSelector` | Mọi Pod của namespace có label khớp |\n| `ipBlock` | Dải IP (thường cho ngoài cluster) |\n\n## 3. Ai thực thi\n\nNetworkPolicy là object; CNI mới là thứ chặn gói tin. kindnet trên kind có thực thi (đã kiểm ở lab 7.28); Flannel thì không.\n\n## Mẹo phòng thi\n\nĐề \"chặn mọi lưu lượng vào namespace\": policy `podSelector: {}`, `policyTypes: [Ingress]`, không có `ingress`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)** (20 phút): có YAML mẫu đầy đủ.\n\n"
+  },
+  "07-27-developing-network-policies": {
+   "id": "07-27-developing-network-policies",
+   "kind": "lesson",
+   "num": "07-27",
+   "title": "7.27 · Developing Network Policies",
+   "src": "lessons/07-27-developing-network-policies.md",
+   "html": "lessons/07-27-developing-network-policies.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "from có hai phần tử, mỗi cái bắt đầu bằng \"-\": namespaceSelector và podSelector. Nghĩa là?",
+      "options": [
+       "AND hai điều kiện",
+       "OR hai điều kiện",
+       "Lỗi YAML",
+       "Chỉ lấy cái đầu"
+      ],
+      "answer": 1,
+      "why": "Mỗi phần tử của from là một nguồn riêng; nhiều phần tử là OR."
+     },
+     {
+      "q": "Policy Egress cho phép tới payroll:80 nhưng wget http://payroll báo bad address. Thiếu gì?",
+      "options": [
+       "Ingress của payroll",
+       "Egress cổng 53",
+       "namespaceSelector",
+       "Service payroll"
+      ],
+      "answer": 1,
+      "why": "Không mở DNS thì tên Service không phân giải được."
+     }
+    ]
+   },
+   "md": "# Viết NetworkPolicy: ba bẫy\n\nPhần khó của NetworkPolicy là YAML: một dấu gạch đầu dòng đổi AND thành OR. Policy Egress quên mở DNS thì Pod không gọi được ai bằng tên. Và mọi rule của nhiều policy cộng lại với nhau.\n\n**Từ đã biết:** NetworkPolicy ([7.26](07-26-network-policy.md)). **Từ mới:** AND/OR trong `from`, egress DNS, policy cộng dồn. **Domain:** Services & Networking. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** viết đúng một policy egress có DNS, và đọc đúng AND với OR.\n\n## 1. AND và OR\n\n```\ningress:\n- from:\n  - namespaceSelector: {matchLabels: {team: dev}}\n    podSelector: {matchLabels: {role: api}}       # AND: Pod role=api TRONG namespace team=dev\n\ningress:\n- from:\n  - namespaceSelector: {matchLabels: {team: dev}}\n  - podSelector: {matchLabels: {role: api}}       # OR: mọi Pod của team=dev, HOẶC Pod role=api cùng namespace\n```\n\nNguồn: [Behavior of to and from selectors](https://kubernetes.io/docs/concepts/services-networking/network-policies/#behavior-of-to-and-from-selectors).\n\n## 2. Egress phải mở DNS\n\n```\nspec:\n  podSelector: {matchLabels: {name: internal}}\n  policyTypes: [Egress]\n  egress:\n  - to:\n    - podSelector: {matchLabels: {name: payroll}}\n    - podSelector: {matchLabels: {name: mysql}}\n    ports:\n    - {protocol: TCP, port: 80}\n  - ports:                      # DNS tới mọi đích\n    - {protocol: UDP, port: 53}\n    - {protocol: TCP, port: 53}\n```\n\nThiếu khối DNS, `wget http://payroll` báo `bad address` dù đích được phép.\n\n## 3. Nhiều policy cộng dồn\n\nHai policy cùng chọn một Pod: Pod nhận lưu lượng mà bất kỳ policy nào cho phép. Thêm policy chỉ có thể mở rộng, không thể thu hẹp.\n\n## Mẹo phòng thi\n\nKiểm từ Pod nguồn: `kubectl exec <pod> -- wget -qO- -T3 http://<svc>`. Được phép là in trang; bị chặn là `download timed out`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Behavior of to and from selectors](https://kubernetes.io/docs/concepts/services-networking/network-policies/#behavior-of-to-and-from-selectors)** (5 phút).\n\n"
+  },
+  "07-28-lab-network-policy": {
+   "id": "07-28-lab-network-policy",
+   "kind": "lab",
+   "num": "07-28",
+   "title": "7.28 · Lab: Network Policy",
+   "src": "lessons/07-28-lab-network-policy.md",
+   "html": "lessons/07-28-lab-network-policy.html",
+   "quizzes": {},
+   "md": "# Lab: NetworkPolicy\n\nNamespace `lab-np` có Pod `payroll`, `mysql`, `external` (nginx) và hai Pod busybox `internal`, `outsider`. Một policy đã bảo vệ `payroll`. Bạn đọc nó, kiểm bằng wget, rồi viết policy egress cho `internal`.\n\n**Từ đã biết:** NetworkPolicy ([7.26](07-26-network-policy.md), [7.27](07-27-developing-network-policies.md)). **Domain:** Services & Networking. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 6/6 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (kindnet thực thi NetworkPolicy). Trên Docker Desktop chưa xác minh CNI có thực thi không.\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/6, làm theo đáp án cho 6/6; `outsider` gọi `payroll` bị `download timed out`.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-28.sh chuan-bi\nkubectl config set-context --current --namespace=lab-np\n```\n\nCâu 1–3: ghi vào `~/cka/lab/07-28.txt`.\n\n## Đề\n\n1. Namespace có NetworkPolicy tên gì?\n2. Policy đó áp cho Pod nào?\n3. Pod `outsider` gọi được `http://payroll` không? (ghi `co` hoặc `khong`)\n4. Tạo policy `internal-policy`: Pod `internal` chỉ được gửi ra tới `payroll` và `mysql` cổng 80 (và DNS).\n5. Kiểm: `internal` vẫn gọi được `payroll`, `mysql`.\n6. Kiểm: `internal` không còn gọi được `external`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-28.sh kiem-tra\nbash scripts/lab/07-28.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get netpol; kubectl describe netpol payroll-policy     # 1: payroll-policy  2: payroll\nkubectl exec outsider -- wget -qO- -T3 http://payroll          # 3: download timed out → khong\n# 4: YAML ở bài 7.27 mục 2 (podSelector name=internal, Egress, payroll + mysql cổng 80, DNS 53)\nkubectl exec internal -- wget -qO- -T3 http://payroll | head -1   # 5\nkubectl exec internal -- wget -qO- -T3 http://external            # 6: download timed out\n```\n\n</details>\n\n"
+  },
+  "07-29-kubectx-and-kubens": {
+   "id": "07-29-kubectx-and-kubens",
+   "kind": "lesson",
+   "num": "07-29",
+   "title": "7.29 · kubectx & kubens: Command Line Utilities",
+   "src": "lessons/07-29-kubectx-and-kubens.md",
+   "html": "lessons/07-29-kubectx-and-kubens.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Trong phòng thi, đổi namespace mặc định của context hiện tại bằng gì?",
+      "options": [
+       "kubens dev",
+       "kubectl config set-context --current --namespace=dev",
+       "export NAMESPACE=dev",
+       "kubectl ns dev"
+      ],
+      "answer": 1,
+      "why": "kubens không có sẵn; lệnh kubectl config là cách gốc."
+     }
+    ]
+   },
+   "md": "# kubectx và kubens\n\nHai tiện ích nhỏ để đổi context và namespace nhanh. Chúng không có trong phòng thi, nên bạn phải thạo lệnh `kubectl config` tương đương.\n\n**Từ đã biết:** kubeconfig ([7.11](07-11-kubeconfig.md)). **Domain:** không. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** hai lệnh kubectl thay cho kubectx và kubens.\n\n## So sánh\n\n| Việc | Tiện ích | kubectl (dùng trong phòng thi) |\n|---|---|---|\n| Liệt kê context | `kubectx` | `kubectl config get-contexts` |\n| Đổi context | `kubectx kind-cka` | `kubectl config use-context kind-cka` |\n| Quay lại context trước | `kubectx -` | không có; ghi lại tên |\n| Đổi namespace mặc định | `kubens dev` | `kubectl config set-context --current --namespace=dev` |\n\nDanh sách công cụ có sẵn trong phòng thi không có kubectx, kubens ([LF: Important Instructions](https://docs.linuxfoundation.org/tc-docs/certification/tips-cka-and-ckad)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[ahmetb/kubectx](https://github.com/ahmetb/kubectx)** (3 phút): repo chính của hai công cụ.\n\n"
+  },
+  "07-30-custom-resource-definition": {
+   "id": "07-30-custom-resource-definition",
+   "kind": "lesson",
+   "num": "07-30",
+   "title": "7.30 · Custom Resource Definition (CRD)",
+   "src": "lessons/07-30-custom-resource-definition.md",
+   "html": "lessons/07-30-custom-resource-definition.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "CRD cho group lab.io, plural backups. metadata.name phải là gì?",
+      "options": [
+       "backup",
+       "backups",
+       "backups.lab.io",
+       "lab.io.backups"
       ],
       "answer": 2,
-      "why": "Không còn Secret token tự tạo; token lấy qua TokenRequest, CA từ ConfigMap kube-root-ca.crt, namespace từ downwardAPI."
-     },
-     {
-      "q": "Lệnh nhanh nhất để có một token 1 giờ cho SA ci-bot ở namespace build?",
-      "options": [
-       "kubectl create token ci-bot -n build --duration=1h",
-       "kubectl get secret ci-bot-token -n build -o yaml",
-       "kubectl describe sa ci-bot -n build",
-       "kubectl create secret token ci-bot -n build"
-      ],
-      "answer": 0,
-      "why": "kubectl create token gọi TokenRequest API, trả token có hạn."
+      "why": "Tên CRD là <plural>.<group>."
      }
     ]
    },
-   "md": "# ServiceAccount: thực hành\n\nTạo `app-sa`, giải mã token của nó, chạy một Pod dưới nó và gọi API server từ bên trong: trước khi có quyền thì 403, sau khi có quyền thì thấy danh sách Pod.\n\n**Từ đã biết:** ServiceAccount, projected token, `kubectl create token`, `automountServiceAccountToken` ([bài 24](0024-serviceaccount.md)). **Từ mới:** không. **Domain:** Cluster Architecture. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** một Pod dùng token của chính nó để đọc API server.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 24: token nằm ở thư mục nào trong Pod? Tên DNS của API server trong cluster?\n\n### Bước 1 · ServiceAccount và token\n\n```\nkubectl create sa app-sa\nkubectl get sa app-sa -o yaml\nkubectl get secrets | grep app-sa || echo \"khong co Secret token\"\nTOKEN=$(kubectl create token app-sa --duration=10m)\necho \"$TOKEN\" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null; echo\n```\n\nMong đợi: YAML của SA chỉ có metadata, không có `secrets:`. `khong co Secret token`. Phần giữa của JWT giải ra JSON: `\"aud\":[\"https://kubernetes.default.svc.cluster.local\"]`, `\"exp\"` sau `\"iat\"` đúng 600 giây, `\"kubernetes.io\":{\"namespace\":\"default\",\"serviceaccount\":{\"name\":\"app-sa\",...}}`, `\"sub\":\"system:serviceaccount:default:app-sa\"`. (Lệnh `base64` có thể in cảnh báo vì JWT bỏ dấu `=` ở cuối; bỏ qua.)\n\nTôi đã xong bước 1\n\n### Bước 2 · Pod dưới ServiceAccount\n\n```\nkubectl run sa-pod --image=busybox:1.37 --overrides='{\"spec\":{\"serviceAccountName\":\"app-sa\",\"containers\":[{\"name\":\"c\",\"image\":\"busybox:1.37\",\"command\":[\"sleep\",\"3600\"]}]}}'\nkubectl wait --for=condition=Ready pod/sa-pod\nkubectl exec sa-pod -- ls /var/run/secrets/kubernetes.io/serviceaccount/\nkubectl get pod sa-pod -o jsonpath='{.spec.volumes[0]}{\"\\n\"}'\n```\n\nMong đợi: ba file `ca.crt`, `namespace`, `token`. Volume `kube-api-access-xxxxx` kiểu `projected` với ba nguồn: `serviceAccountToken` (`expirationSeconds` 3607), ConfigMap `kube-root-ca.crt`, và `downwardAPI` lấy `metadata.namespace`.\n\nTôi đã xong bước 2\n\n### Bước 3 · Gọi API server từ Pod\n\n```\nkubectl exec sa-pod -- sh -c 'T=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token); wget -qO- --no-check-certificate --header \"Authorization: Bearer $T\" https://kubernetes.default.svc/api/v1/namespaces/default/pods'\nkubectl create rolebinding app-sa-view --clusterrole=view --serviceaccount=default:app-sa\nkubectl exec sa-pod -- sh -c 'T=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token); wget -qO- --no-check-certificate --header \"Authorization: Bearer $T\" https://kubernetes.default.svc/api/v1/namespaces/default/pods' | head -c 120; echo\nkubectl auth can-i list pods --as=system:serviceaccount:default:app-sa\n```\n\nMong đợi: lần đầu `wget: server returned error: HTTP/1.1 403 Forbidden`: token hợp lệ, chưa có quyền. Sau RoleBinding: JSON bắt đầu bằng `{\"kind\": \"PodList\", \"apiVersion\": \"v1\", ...`. can-i: `yes`. (`--no-check-certificate` chỉ để lab gọn; app thật dùng `ca.crt` trong cùng thư mục.)\n\nTôi đã xong bước 3\n\n### Bước 4 · Pod không mang token\n\n```\nkubectl run nosa --image=busybox:1.37 --overrides='{\"spec\":{\"automountServiceAccountToken\":false,\"containers\":[{\"name\":\"c\",\"image\":\"busybox:1.37\",\"command\":[\"sleep\",\"3600\"]}]}}'\nkubectl wait --for=condition=Ready pod/nosa\nkubectl exec nosa -- ls /var/run/secrets/kubernetes.io/serviceaccount\nkubectl get pod nosa -o jsonpath='{.spec.serviceAccountName}{\"\\n\"}'\n```\n\nMong đợi: `ls` báo không có thư mục và `command terminated with exit code 1`. Pod vẫn chạy dưới SA `default`, chỉ không có token.\n\nTôi đã xong bước 4\n\n### Bước 5 · Token dài hạn (biết để đọc, không khuyên dùng)\n\n```\ncat > sa-secret.yaml <<'EOF'\napiVersion: v1\nkind: Secret\nmetadata:\n  name: app-sa-token\n  annotations:\n    kubernetes.io/service-account.name: app-sa\ntype: kubernetes.io/service-account-token\nEOF\nkubectl apply -f sa-secret.yaml\nsleep 2; kubectl get secret app-sa-token -o jsonpath='{.data}' | head -c 120; echo\nkubectl delete pod sa-pod nosa; kubectl delete secret app-sa-token\nkubectl delete rolebinding app-sa-view; kubectl delete sa app-sa\n```\n\nMong đợi: Secret được controller điền `ca.crt`, `namespace`, `token` (thấy `{\"ca.crt\":\"LS0tLS1CRUdJTi...`). Token này không hết hạn cho tới khi xoá Secret.\n\nTôi đã xong bước 5\n\n## Mẹo phòng thi\n\nPod gọi API bị 403: lỗi RBAC, sửa binding. Bị 401: token sai hoặc hết hạn (vd dùng token của Pod đã xoá). Hai mã khác nhau, hai chỗ sửa khác nhau.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Service Accounts](https://kubernetes.io/docs/concepts/security/service-accounts/)** (15 phút): khi nào dùng ServiceAccount, cách token được cấp và kiểm.\n\n",
-   "pair": "0024-serviceaccount"
+   "md": "# CustomResourceDefinition\n\nCRD thêm một loại object mới vào API server: bạn khai group, version, tên, scope và schema; API server phục vụ nó như mọi loại có sẵn. CRD chỉ lưu dữ liệu; muốn object mới làm gì thì cần một controller.\n\n**Từ đã biết:** API group ([7.13](07-13-api-groups.md)). **Từ mới:** CRD, custom resource, `scope`, `served`, `storage`, `openAPIV3Schema`. **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** viết một CRD đủ trường và tạo một object của nó.\n\n## 1. Mẫu\n\n```\napiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: internals.datasets.lab.io     # <plural>.<group>\nspec:\n  group: datasets.lab.io\n  scope: Namespaced                   # hoặc Cluster\n  names:\n    plural: internals\n    singular: internal\n    kind: Internal\n    shortNames: [int]\n  versions:\n  - name: v1\n    served: true                      # API có phục vụ version này\n    storage: true                     # đúng một version là storage\n    schema:\n      openAPIV3Schema:\n        type: object\n        properties:\n          spec:\n            type: object\n            properties:\n              internalLoad: {type: string}\n              range: {type: integer}\n```\n\n```\nkubectl get crd\nkubectl get internals -A           # object của nó\nkubectl explain internal.spec\n```\n\nTên CRD phải là `<plural>.<group>`. `scope` chỉ nhận `Namespaced` hoặc `Cluster`: ghi sai, API server báo `spec.scope: Unsupported value: \"Global\": supported values: \"Cluster\", \"Namespaced\"` (đã thấy khi chạy thử).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Extend the Kubernetes API with CustomResourceDefinitions](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/)** (20 phút).\n\n"
   },
-  "0025-image-va-securitycontext": {
-   "id": "0025-image-va-securitycontext",
-   "kind": "lesson",
-   "num": "0025",
-   "title": "25 · Image riêng và SecurityContext",
-   "src": "lessons/0025-image-va-securitycontext.md",
-   "html": "lessons/0025-image-va-securitycontext.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Pod đặt runAsUser: 1000, container đặt runAsUser: 2000. Tiến trình chạy với UID nào?",
-      "options": [
-       "1000, cấp Pod luôn thắng",
-       "0, vì hai giá trị xung đột",
-       "Lỗi, không được đặt ở cả hai cấp",
-       "2000, cấp container thắng"
-      ],
-      "answer": 3,
-      "why": "Docs: securityContext của container thắng của Pod khi trùng field. Lab 25b: uid=2000."
-     },
-     {
-      "q": "Pod kéo image từ registry riêng bị ImagePullBackOff, Secret regcred đúng mật khẩu. Kiểm gì trước?",
-      "options": [
-       "Secret cùng namespace với Pod và có trong imagePullSecrets",
-       "Node có đủ đĩa để chứa image hay không",
-       "Pod có đặt runAsNonRoot hay không",
-       "ServiceAccount có quyền RBAC get secrets không"
-      ],
-      "answer": 0,
-      "why": "kubelet chỉ dùng Secret được liệt kê ở Pod (hoặc SA) và cùng namespace. RBAC của SA không liên quan tới việc kéo image."
-     },
-     {
-      "q": "Container nginx với runAsNonRoot: true, không đặt runAsUser. Kết quả?",
-      "options": [
-       "nginx tự chuyển sang user không root",
-       "CreateContainerConfigError: image chạy bằng root",
-       "Chạy bình thường, cờ chỉ là cảnh báo",
-       "Pod bị xoá và tạo lại liên tục"
-      ],
-      "answer": 1,
-      "why": "Lab 25b: \"container has runAsNonRoot and image will run as root\". kubelet từ chối trước khi chạy."
-     }
-    ]
-   },
-   "md": "# Image riêng và SecurityContext\n\nHai việc an toàn cho container: kéo image từ registry riêng bằng một Secret đăng nhập, và chạy container với ít quyền nhất (không root, bỏ capability, hệ thống file chỉ đọc). Cái sau cũng là điều Pod Security mức `restricted` đòi hỏi.\n\n**Từ đã biết:** Secret ([bài 14](0014-cau-hinh-ung-dung.md)), Pod Security Admission ([bài 11](0011-admission-controller.md)), ServiceAccount ([bài 24](0024-serviceaccount.md)). **Từ mới:** `imagePullSecrets`, Secret `docker-registry`, `imagePullPolicy`, SecurityContext, `runAsUser`, `runAsNonRoot`, `fsGroup`, capability, `readOnlyRootFilesystem`, `allowPrivilegeEscalation`, seccomp. **Domain:** Cluster Architecture, Workloads & Scheduling. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** một mẫu SecurityContext qua được mức `restricted`, và biết đặt nó ở cấp Pod hay cấp container.\n\n## 1. Image từ registry riêng\n\nImage `nginx:1.27` là viết tắt của `docker.io/library/nginx:1.27`: registry, repository, tag. Registry đòi đăng nhập thì cần một Secret kiểu `kubernetes.io/dockerconfigjson` ([Pull an Image from a Private Registry](https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/)):\n\n```\nkubectl create secret docker-registry regcred \\\n  --docker-server=registry.example.com --docker-username=tom \\\n  --docker-password=... --docker-email=tom@example.com\nspec:\n  imagePullSecrets:\n  - name: regcred\n  containers:\n  - name: app\n    image: registry.example.com/team/app:1.0\n```\n\n- Secret phải cùng namespace với Pod.\n- Gắn `imagePullSecrets` vào ServiceAccount thì mọi Pod dùng SA đó tự có ([Configure Service Accounts](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/)).\n- `imagePullPolicy`: `IfNotPresent` (mặc định khi tag cụ thể), `Always` (mặc định khi tag `latest` hoặc không có tag), `Never` ([Images](https://kubernetes.io/docs/concepts/containers/images/)).\n\n## 2. SecurityContext\n\nCó hai cấp ([Configure a Security Context for a Pod or Container](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/)):\n\n```\nspec:\n  securityContext:              # cấp Pod: áp cho mọi container\n    runAsUser: 1000\n    runAsGroup: 3000\n    fsGroup: 2000               # group sở hữu volume gắn vào\n  containers:\n  - name: app\n    securityContext:            # cấp container: thắng cấp Pod khi trùng field\n      runAsUser: 2000\n      allowPrivilegeEscalation: false\n      readOnlyRootFilesystem: true\n      capabilities:\n        add: [\"NET_ADMIN\"]\n        drop: [\"ALL\"]\n```\n\n| Field | Tác dụng |\n|---|---|\n| `runAsUser` / `runAsGroup` | UID/GID của tiến trình (thay USER trong image) |\n| `runAsNonRoot: true` | kubelet từ chối chạy nếu tiến trình sẽ là UID 0: container `CreateContainerConfigError` |\n| `fsGroup` | File trong volume thuộc group này, tiến trình có group này phụ |\n| `capabilities` | Thêm/bỏ quyền nhỏ của root Linux (`NET_ADMIN`, `CHOWN`, `SYS_TIME`...). Chỉ có ở cấp container. |\n| `readOnlyRootFilesystem` | Hệ thống file của image chỉ đọc; cần ghi thì gắn `emptyDir` |\n| `allowPrivilegeEscalation: false` | Tiến trình không lấy thêm quyền được (setuid...) |\n| `seccompProfile: {type: RuntimeDefault}` | Lọc system call theo hồ sơ mặc định của runtime |\n\n## 3. Mức `restricted` của Pod Security\n\nLab 11b liệt kê bốn đòi hỏi. Một Pod qua được mức `restricted` ([Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)):\n\n```\nspec:\n  securityContext:\n    runAsNonRoot: true\n    runAsUser: 1000\n    seccompProfile:\n      type: RuntimeDefault\n  containers:\n  - name: c\n    securityContext:\n      allowPrivilegeEscalation: false\n      capabilities:\n        drop: [\"ALL\"]\n```\n\nImage được viết để chạy bằng root (như `nginx`) không chạy được dưới `runAsNonRoot` nếu không có `runAsUser`: dùng image chạy không root, hoặc đặt UID.\n\n## Mẹo phòng thi\n\n- `capabilities` chỉ đặt được ở cấp container; đặt ở cấp Pod là lỗi schema.\n- Kiểm UID thật: `kubectl exec P -- id`. Kiểm capability: `kubectl exec P -- grep Cap /proc/1/status`.\n- Đề \"Pod chạy với user 1000, không được ghi vào root filesystem\": cấp Pod `runAsUser`, cấp container `readOnlyRootFilesystem`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Configure a Security Context for a Pod or Container](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/)** (25 phút): đúng các ví dụ của lab 25b.\n\n",
-   "pair": "0025b-image-va-securitycontext-thuc-hanh"
-  },
-  "0025b-image-va-securitycontext-thuc-hanh": {
-   "id": "0025b-image-va-securitycontext-thuc-hanh",
+  "07-31-lab-custom-resource-definition": {
+   "id": "07-31-lab-custom-resource-definition",
    "kind": "lab",
-   "num": "0025b",
-   "title": "25b · Image riêng và SecurityContext: thực hành",
-   "src": "lessons/0025b-image-va-securitycontext-thuc-hanh.md",
-   "html": "lessons/0025b-image-va-securitycontext-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "File tạo trong volume ở bước 3 thuộc group 2000. Field nào quyết định?",
-      "options": [
-       "runAsGroup: 3000",
-       "fsGroup: 2000",
-       "runAsUser: 1000",
-       "allowPrivilegeEscalation"
-      ],
-      "answer": 1,
-      "why": "fsGroup đặt group sở hữu cho volume và thêm group đó vào tiến trình."
-     },
-     {
-      "q": "Container chạy root mặc định, nhưng ip link add báo Operation not permitted. Vì sao?",
-      "options": [
-       "Container root không có NET_ADMIN mặc định",
-       "Pod thiếu ServiceAccount có quyền mạng",
-       "busybox không có lệnh ip đầy đủ",
-       "kindnet chặn mọi thay đổi mạng"
-      ],
-      "answer": 0,
-      "why": "Runtime chỉ cấp một tập capability mặc định; NET_ADMIN không nằm trong đó. Thêm bằng capabilities.add."
-     },
-     {
-      "q": "Pod qua được admission mức restricted nhưng kẹt CreateContainerConfigError. Nguyên nhân hợp lý?",
-      "options": [
-       "Namespace chưa có nhãn pod-security",
-       "Thiếu seccompProfile RuntimeDefault",
-       "readOnlyRootFilesystem chưa được đặt",
-       "runAsNonRoot nhưng image chạy bằng root"
-      ],
-      "answer": 3,
-      "why": "Admission chỉ kiểm field; kubelet phát hiện image sẽ chạy UID 0 và từ chối. Thêm runAsUser khác 0."
-     }
-    ]
-   },
-   "md": "# Image riêng và SecurityContext: thực hành\n\nTạo Secret đăng nhập registry và xem Pod dùng nó, chạy container với UID riêng, thêm và bỏ capability, rồi đưa một Pod qua mức `restricted`.\n\n**Từ đã biết:** `imagePullSecrets`, SecurityContext, capability, `restricted` ([bài 25](0025-image-va-securitycontext.md)). **Từ mới:** `CapEff`. **Domain:** Cluster Architecture, Workloads & Scheduling. Thời gian: khoảng 25 phút.\n\n**Sau bài này bạn có:** một Pod `Running` trong namespace `restricted`, UID 1000, root filesystem chỉ đọc.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật. Registry ở bước 1 là giả: Pod không kéo được image, và đó là điều cần thấy.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 25: cấp Pod hay cấp container thắng khi trùng field? `capabilities` đặt ở cấp nào?\n\n### Bước 1 · Secret đăng nhập registry\n\n```\nmkdir -p ~/cka/m7 && cd ~/cka/m7\nkubectl create secret docker-registry regcred --docker-server=registry.example.com --docker-username=tom --docker-password='mat-khau-gia' --docker-email=tom@example.com\nkubectl get secret regcred -o jsonpath='{.type}{\"\\n\"}'\nkubectl get secret regcred -o jsonpath='{.data.\\.dockerconfigjson}' | base64 -d; echo\nkubectl run private --image=registry.example.com/team/app:1.0 --overrides='{\"spec\":{\"imagePullSecrets\":[{\"name\":\"regcred\"}]}}'\nsleep 15; kubectl get pod private\nkubectl describe pod private | grep Failed | tail -2\nkubectl delete pod private\n```\n\nMong đợi: type `kubernetes.io/dockerconfigjson`; nội dung `{\"auths\":{\"registry.example.com\":{\"username\":\"tom\",\"password\":\"mat-khau-gia\",\"email\":\"tom@example.com\",\"auth\":\"dG9tOm1hdC1raGF1LWdpYQ==\"}}}` (`auth` là base64 của `tom:mat-khau-gia`). Pod `ImagePullBackOff`, event `Failed to pull image \"registry.example.com/team/app:1.0\"` và `Error: ErrImagePull`: registry không tồn tại. Với registry thật, Secret đúng thì Pod kéo được.\n\nTôi đã xong bước 1\n\n### Bước 2 · Gắn Secret vào ServiceAccount\n\n```\nkubectl patch serviceaccount default -p '{\"imagePullSecrets\":[{\"name\":\"regcred\"}]}'\nkubectl run p2 --image=nginx:1.27\nsleep 2; kubectl get pod p2 -o jsonpath='{.spec.imagePullSecrets}{\"\\n\"}'\nkubectl patch serviceaccount default --type=json -p='[{\"op\":\"remove\",\"path\":\"/imagePullSecrets\"}]'\nkubectl delete pod p2; kubectl delete secret regcred\n```\n\nMong đợi: Pod `p2` không ghi gì về Secret nhưng có `[{\"name\":\"regcred\"}]`: admission plugin `ServiceAccount` chép từ SA sang Pod.\n\nTôi đã xong bước 2\n\n### Bước 3 · UID, GID, fsGroup\n\nVí dụ của docs:\n\n```\ncat > sc.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: security-context-demo\nspec:\n  securityContext:\n    runAsUser: 1000\n    runAsGroup: 3000\n    fsGroup: 2000\n  volumes:\n  - name: sec-ctx-vol\n    emptyDir: {}\n  containers:\n  - name: sec-ctx-demo\n    image: busybox:1.37\n    command: [ \"sh\", \"-c\", \"sleep 1h\" ]\n    volumeMounts:\n    - name: sec-ctx-vol\n      mountPath: /data/demo\n    securityContext:\n      allowPrivilegeEscalation: false\nEOF\nkubectl apply -f sc.yaml\nkubectl wait --for=condition=Ready pod/security-context-demo\nkubectl exec security-context-demo -- sh -c 'id; ps | head -3; touch /data/demo/f; ls -l /data/demo; touch /etc/x'\n```\n\nMong đợi: `uid=1000 gid=3000 groups=2000,3000`. `ps`: tiến trình `sleep 1h` chạy dưới USER `1000`. File mới trong volume: `-rw-r--r-- 1 1000 2000 ... f` (group `2000` là `fsGroup`). `touch /etc/x`: `Permission denied`: không phải root.\n\nTôi đã xong bước 3\n\n### Bước 4 · Container thắng Pod\n\n```\ncat > sc2.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: security-context-demo-2\nspec:\n  securityContext:\n    runAsUser: 1000\n  containers:\n  - name: sec-ctx-demo-2\n    image: busybox:1.37\n    command: [ \"sh\", \"-c\", \"sleep 1h\" ]\n    securityContext:\n      runAsUser: 2000\n      allowPrivilegeEscalation: false\nEOF\nkubectl apply -f sc2.yaml\nkubectl wait --for=condition=Ready pod/security-context-demo-2\nkubectl exec security-context-demo-2 -- id\n```\n\nMong đợi: `uid=2000 gid=0(root) groups=0(root)`: UID từ cấp container; không đặt `runAsGroup` thì GID là 0.\n\nTôi đã xong bước 4\n\n### Bước 5 · Capability\n\n```\ncat > cap.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: cap\nspec:\n  containers:\n  - name: c\n    image: busybox:1.37\n    command: [\"sleep\", \"3600\"]\n    securityContext:\n      capabilities:\n        add: [\"NET_ADMIN\"]\n        drop: [\"CHOWN\"]\nEOF\nkubectl apply -f cap.yaml\nkubectl run nocap --image=busybox:1.37 -- sleep 3600\nkubectl wait --for=condition=Ready pod/cap pod/nocap\nkubectl exec cap -- sh -c 'grep CapEff /proc/1/status; ip link add d0 type dummy && echo \"NET_ADMIN ok\"; chown 1000 /tmp'\nkubectl exec nocap -- sh -c 'grep CapEff /proc/1/status; ip link add d0 type dummy; chown 1000 /tmp && echo \"chown ok\"'\n```\n\nMong đợi: `cap`: `CapEff: 00000000a80435fa`, `NET_ADMIN ok`, `chown: /tmp: Operation not permitted`. `nocap` (mặc định): `CapEff: 00000000a80425fb`, `ip: RTNETLINK answers: Operation not permitted`, `chown ok`. Hai mặt nạ khác nhau đúng ở bit của NET_ADMIN và CHOWN. Cả hai chạy bằng root, nhưng root trong container không có đủ mọi quyền.\n\nTôi đã xong bước 5\n\n### Bước 6 · Qua mức restricted\n\n```\nkubectl create ns secure\nkubectl label ns secure pod-security.kubernetes.io/enforce=restricted\ncat > restricted.yaml <<'EOF'\napiVersion: v1\nkind: Pod\nmetadata:\n  name: hop-le\n  namespace: secure\nspec:\n  securityContext:\n    runAsNonRoot: true\n    runAsUser: 1000\n    seccompProfile:\n      type: RuntimeDefault\n  containers:\n  - name: c\n    image: busybox:1.37\n    command: [\"sleep\", \"3600\"]\n    securityContext:\n      allowPrivilegeEscalation: false\n      readOnlyRootFilesystem: true\n      capabilities:\n        drop: [\"ALL\"]\nEOF\nkubectl apply -f restricted.yaml\nkubectl -n secure wait --for=condition=Ready pod/hop-le\nkubectl -n secure exec hop-le -- sh -c 'id; touch /tmp/x'\nkubectl -n secure run nginx-root --image=nginx:1.27 --overrides='{\"spec\":{\"securityContext\":{\"runAsNonRoot\":true,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}},\"containers\":[{\"name\":\"n\",\"image\":\"nginx:1.27\",\"securityContext\":{\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]}}}]}}'\nsleep 10; kubectl -n secure get pod nginx-root\nkubectl -n secure describe pod nginx-root | grep Error | tail -1\nkubectl delete ns secure\nkubectl delete pod security-context-demo security-context-demo-2 cap nocap\n```\n\nMong đợi: `hop-le 1/1 Running`; `uid=1000`; `touch: /tmp/x: Read-only file system`. `nginx-root` qua được Pod Security (đủ field) nhưng kẹt `CreateContainerConfigError`: `Error: container has runAsNonRoot and image will run as root`. Admission chỉ xem YAML; kubelet mới biết image thật sự chạy bằng ai.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nApp cần ghi vào `/tmp` hay `/var/cache` mà đề đòi `readOnlyRootFilesystem`: gắn một `emptyDir` vào đúng đường dẫn đó.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)** (15 phút): bảng đầy đủ những gì `baseline` và `restricted` cấm.\n\n",
-   "pair": "0025-image-va-securitycontext"
+   "num": "07-31",
+   "title": "7.31 · Lab: Custom Resource Definition",
+   "src": "lessons/07-31-lab-custom-resource-definition.md",
+   "html": "lessons/07-31-lab-custom-resource-definition.html",
+   "quizzes": {},
+   "md": "# Lab: CRD\n\nĐọc một CRD có sẵn, sửa một file CRD viết sai cho apply được, rồi tạo object của cả hai loại.\n\n**Từ đã biết:** CRD ([7.30](07-30-custom-resource-definition.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/07-31.sh chuan-bi\nkubectl config set-context --current --namespace=lab-crd\n```\n\nCâu 1–2: ghi vào `~/cka/lab/07-31.txt`.\n\n## Đề\n\n1. CRD `collectors.monitoring.lab.io` có scope gì?\n2. Nó thuộc group nào?\n3. `~/cka/lab/07-31/crd.yaml` có hai lỗi. Sửa cho CRD `internals.datasets.lab.io` được tạo, phục vụ version v1, scope Namespaced.\n4. Tạo Internal `internal-space` trong `lab-crd`: `internalLoad: \"high\"`, `range: 80`, `percentage: \"50\"`.\n5. Tạo Collector `col-1` trong `lab-crd` với `replicas: 2`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/07-31.sh kiem-tra\nbash scripts/lab/07-31.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get crd collectors.monitoring.lab.io -o jsonpath='{.spec.scope} {.spec.group}'   # 1: Namespaced  2: monitoring.lab.io\nkubectl apply -f ~/cka/lab/07-31/crd.yaml     # 3: Unsupported value: \"Global\"\n# sửa scope: Namespaced, served: true\ncat <<'EOF' | kubectl apply -f -             # 4, 5\napiVersion: datasets.lab.io/v1\nkind: Internal\nmetadata: {name: internal-space}\nspec: {internalLoad: \"high\", range: 80, percentage: \"50\"}\n---\napiVersion: monitoring.lab.io/v1\nkind: Collector\nmetadata: {name: col-1}\nspec: {replicas: 2}\nEOF\n```\n\nCâu 3: `served: false` không gây lỗi khi apply, nhưng tạo object v1 sẽ báo không có tài nguyên đó: API server không phục vụ version này.\n\n</details>\n\n"
   },
-  "0026-networkpolicy": {
-   "id": "0026-networkpolicy",
+  "07-32-custom-controllers": {
+   "id": "07-32-custom-controllers",
    "kind": "lesson",
-   "num": "0026",
-   "title": "26 · NetworkPolicy",
-   "src": "lessons/0026-networkpolicy.md",
-   "html": "lessons/0026-networkpolicy.html",
+   "num": "07-32",
+   "title": "7.32 · Custom Controllers",
+   "src": "lessons/07-32-custom-controllers.md",
+   "html": "lessons/07-32-custom-controllers.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Namespace có policy podSelector: {}, policyTypes: [Ingress], không có mục ingress. Kết quả?",
+      "q": "Đã tạo CRD và một custom resource, nhưng không có gì khác xảy ra. Vì sao?",
       "options": [
-       "Mọi Pod trong namespace mở hoàn toàn",
-       "Chặn mọi lưu lượng vào mọi Pod trong namespace",
-       "Chặn mọi lưu lượng ra khỏi namespace",
-       "Policy không hợp lệ vì thiếu ingress"
+       "CRD sai scope",
+       "Chưa có controller cho loại đó",
+       "Thiếu RBAC",
+       "API server chưa restart"
       ],
       "answer": 1,
-      "why": "Mọi Pod bị chọn cho Ingress mà không có luật cho phép nào: default deny ingress. Egress không bị ảnh hưởng."
-     },
-     {
-      "q": "from có một phần tử chứa cả namespaceSelector team=ops và podSelector run=x. Ai vào được?",
-      "options": [
-       "Mọi Pod trong namespace team=ops",
-       "Mọi Pod run=x ở bất kỳ namespace nào",
-       "Pod run=x hoặc Pod trong namespace team=ops",
-       "Chỉ Pod run=x nằm trong namespace team=ops"
-      ],
-      "answer": 3,
-      "why": "Hai selector trong cùng một phần tử là AND. Lab 26b: Pod x vào được, Pod y cùng namespace thì bị chặn."
-     },
-     {
-      "q": "Bạn thêm default deny egress cho một Pod. wget http://web.np báo bad address. Vì sao?",
-      "options": [
-       "Egress chặn cả truy vấn DNS tới CoreDNS",
-       "Service web đã bị xoá khỏi namespace np",
-       "kube-proxy không còn luật cho Pod đó",
-       "Tên Service phải viết đầy đủ khi có policy"
-      ],
-      "answer": 0,
-      "why": "DNS cũng là lưu lượng ra (cổng 53 tới CoreDNS). Cần luật egress cho phép DNS."
+      "why": "CRD chỉ lưu dữ liệu; hành động là việc của controller."
      }
     ]
    },
-   "md": "# NetworkPolicy\n\nMặc định mọi Pod nói chuyện được với mọi Pod. NetworkPolicy là tường lửa theo nhãn: chọn một nhóm Pod, rồi liệt kê ai được gửi vào (ingress) và chúng được gửi ra đâu (egress). Một Pod đã bị policy nào chọn thì mọi thứ không được liệt kê đều bị chặn.\n\n**Từ đã biết:** label, selector, namespace, Service, DNS ([bài 4](0004-service-va-namespace.md)), CNI kindnet (bài 1b). **Từ mới:** NetworkPolicy, ingress, egress, `podSelector`, `namespaceSelector`, `ipBlock`, `policyTypes`, default deny. **Domain:** Services & Networking. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** viết được default deny, một luật cho phép theo nhãn Pod và namespace, và phân biệt chắc chắn AND với OR trong `from`.\n\n## 1. Ai thực thi\n\nNetworkPolicy chỉ là object; plugin mạng (CNI) mới thực thi. CNI không hỗ trợ thì policy được tạo nhưng không có tác dụng gì ([Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)). kindnet thực thi NetworkPolicy từ kind v0.24 ([kind v0.24.0](https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0)); Calico, Cilium cũng vậy; Flannel thì không.\n\n## 2. Cấu trúc\n\n```\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: db-allow-client\n  namespace: np\nspec:\n  podSelector:              # policy áp cho Pod nào (trong namespace của policy)\n    matchLabels:\n      app: db\n  policyTypes:\n  - Ingress                 # và/hoặc Egress\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          role: client\n    ports:\n    - protocol: TCP\n      port: 80\n```\n\n- `podSelector: {}` chọn mọi Pod trong namespace.\n- Một Pod chưa bị policy nào chọn: mở hoàn toàn. Đã bị chọn cho Ingress: chỉ nhận lưu lượng mà *một trong các* policy chọn nó cho phép. Các policy cộng dồn, không có luật \"cấm\".\n- Luật áp lên kết nối: chiều trả lời của một kết nối được phép thì tự được phép.\n\n## 3. Default deny\n\n```\nspec:\n  podSelector: {}\n  policyTypes:\n  - Ingress            # không có mục ingress: chặn mọi lưu lượng vào\n---\nspec:\n  podSelector: {}\n  policyTypes:\n  - Egress             # chặn mọi lưu lượng ra, kể cả DNS\n```\n\nChặn egress là chặn luôn truy vấn DNS tới CoreDNS: Pod không phân giải được tên Service nữa. Cho phép lại DNS bằng một luật egress tới cổng 53 UDP và TCP.\n\n## 4. AND hay OR\n\n```\n- from:\n  - namespaceSelector:\n      matchLabels: {team: ops}\n    podSelector:\n      matchLabels: {run: x}\n```\n\n```\n- from:\n  - namespaceSelector:\n      matchLabels: {team: ops}\n  - podSelector:\n      matchLabels: {run: x}\n```\n\n| Viết | Nghĩa |\n|---|---|\n|  | **AND**: một phần tử có cả hai selector. Chỉ Pod `run=x` *trong* namespace `team=ops`. |\n|  | **OR**: hai phần tử. Mọi Pod trong namespace `team=ops`, *hoặc* Pod `run=x` trong namespace của policy. |\n\nKhác nhau chỉ ở một dấu `-` trước `podSelector`. `podSelector` đứng một mình trong `from` chỉ chọn Pod cùng namespace với policy. `ipBlock` chọn theo dải IP (`cidr`, `except`), dùng cho đích ngoài cluster.\n\n## Mẹo phòng thi\n\n- Chép YAML mẫu từ trang Network Policies rồi sửa; đừng gõ từ đầu.\n- Đọc lại bằng `kubectl describe netpol`: nó viết ra \"Allowing ingress traffic ... From: ...\" bằng chữ, dễ thấy AND/OR sai.\n- Kiểm bằng Pod tạm có đúng nhãn: `kubectl run t --image=busybox:1.37 --labels=role=client --rm -i --restart=Never -- wget -qO- -T3 http://db.np`.\n- `namespaceSelector` chọn theo nhãn của namespace. Mọi namespace có sẵn nhãn `kubernetes.io/metadata.name=<tên>`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)** (25 phút): đọc kỹ \"Behavior of to and from selectors\" và các mẫu default deny. Trang được mở trong phòng thi.\n\n",
-   "pair": "0026b-networkpolicy-thuc-hanh"
+   "md": "# Custom controller\n\nCRD chỉ cho bạn chỗ lưu object mới. Custom controller là chương trình theo dõi các object đó qua API server (watch) và làm việc để thực tế khớp với khai báo: đúng vòng lặp của controller có sẵn ở bài 2.9.\n\n**Từ đã biết:** control loop ([2.2](02-02-cluster-architecture.md)), CRD ([7.30](07-30-custom-resource-definition.md)). **Từ mới:** custom controller, informer, reconcile. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** giải thích mối quan hệ CRD, custom resource, controller.\n\n## Ba mảnh\n\n| Mảnh | Là gì | Ví dụ |\n|---|---|---|\n| CRD | Định nghĩa loại object | `certificates.cert-manager.io` |\n| Custom resource | Một object của loại đó, khai trạng thái mong muốn | Certificate `web-tls` |\n| Controller | Chương trình (thường là Deployment) watch object, tạo hoặc sửa thứ khác | cert-manager xin chứng chỉ, ghi vào Secret |\n\nController viết bằng thư viện client (client-go, controller-runtime): informer giữ bản sao object trong bộ nhớ và báo khi có thay đổi, hàm reconcile so mong muốn với thực tế ([Custom controllers](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/#custom-controllers)). Viết controller không thuộc đề CKA; cài và dùng nó thì thuộc (Phần 12, Helm).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Custom Resources: Custom controllers](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/#custom-controllers)** (5 phút).\n\n"
   },
-  "0026b-networkpolicy-thuc-hanh": {
-   "id": "0026b-networkpolicy-thuc-hanh",
-   "kind": "lab",
-   "num": "0026b",
-   "title": "26b · NetworkPolicy: thực hành",
-   "src": "lessons/0026b-networkpolicy-thuc-hanh.md",
-   "html": "lessons/0026b-networkpolicy-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Ở bước 3, vì sao other không gọi được db dù chỉ có policy cho client?",
-      "options": [
-       "Policy db-allow-client có luật cấm role=other",
-       "db đã bị chọn bởi policy, nguồn không liệt kê bị chặn",
-       "other không có nhãn app nên mất mạng hẳn",
-       "kindnet chặn mọi Pod chạy busybox"
-      ],
-      "answer": 1,
-      "why": "NetworkPolicy không có luật cấm. Khi db bị một policy chọn cho Ingress, chỉ nguồn được liệt kê mới vào được."
-     },
-     {
-      "q": "Policy không ghi policyTypes nhưng có mục ingress. policyTypes mặc định là gì?",
-      "options": [
-       "Ingress và Egress",
-       "Không có, policy vô hiệu",
-       "Chỉ Egress",
-       "Ingress"
-      ],
-      "answer": 3,
-      "why": "Mặc định luôn có Ingress; Egress chỉ thêm vào nếu có mục egress."
-     },
-     {
-      "q": "Cách kiểm một câu NetworkPolicy chắc chắn nhất?",
-      "options": [
-       "Thử cả nguồn phải được phép lẫn nguồn phải bị chặn",
-       "Chỉ đọc lại YAML cho khớp đề bài",
-       "Xem cột POD-SELECTOR của kubectl get netpol",
-       "Khởi động lại CNI để áp policy mới"
-      ],
-      "answer": 0,
-      "why": "Một policy sai có thể mở quá nhiều hoặc chặn quá nhiều; chỉ thử hai chiều mới bắt được cả hai lỗi."
-     }
-    ]
-   },
-   "md": "# NetworkPolicy: thực hành\n\nHai ứng dụng `web` và `db` trong namespace `np`, ba Pod khách ở hai namespace. Bật default deny, mở dần từng đường, thử AND giữa namespace và Pod, rồi chặn egress và thấy DNS chết theo.\n\n**Từ đã biết:** NetworkPolicy, default deny, AND/OR, egress và DNS ([bài 26](0026-networkpolicy.md)). **Từ mới:** hàm shell nhỏ để thử kết nối. **Domain:** Services & Networking. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** `db` chỉ nhận `client` trong `np` và một Pod cụ thể ở namespace `ngoai`; mọi thứ khác bị chặn, đã kiểm bằng thử thật.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 26: một dấu `-` trước `podSelector` đổi AND thành gì? Ai thực thi NetworkPolicy?\n\n### Bước 1 · Dựng sân thử\n\n```\nmkdir -p ~/cka/m7 && cd ~/cka/m7\nkubectl create ns np\nkubectl -n np create deployment web --image=nginx:1.27; kubectl -n np expose deploy web --port=80\nkubectl -n np create deployment db --image=nginx:1.27; kubectl -n np expose deploy db --port=80\nkubectl -n np run client --image=busybox:1.37 --labels=role=client -- sleep 3600\nkubectl -n np run other --image=busybox:1.37 --labels=role=other -- sleep 3600\nkubectl create ns ngoai\nkubectl -n ngoai run x --image=busybox:1.37 -- sleep 3600\nkubectl -n np rollout status deploy/web; kubectl -n np rollout status deploy/db\nkubectl -n np wait --for=condition=Ready pod/client pod/other; kubectl -n ngoai wait --for=condition=Ready pod/x\nt(){ kubectl -n $1 exec $2 -- wget -qO- -T3 http://$3 >/dev/null 2>&1 && echo \"$1/$2 -> $3: OK\" || echo \"$1/$2 -> $3: CHAN\"; }\nt np client db; t np other db; t ngoai x db.np\n```\n\nMong đợi: ba dòng `OK`: chưa có policy, mọi Pod gọi được mọi Pod. Hàm `t` chỉ sống trong terminal này; mở terminal mới thì dán lại dòng định nghĩa.\n\nTôi đã xong bước 1\n\n### Bước 2 · Default deny ingress\n\n```\ncat > deny.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: default-deny-ingress\n  namespace: np\nspec:\n  podSelector: {}\n  policyTypes:\n  - Ingress\nEOF\nkubectl apply -f deny.yaml\nsleep 5; t np client db; t np client web; t ngoai x db.np\n```\n\nMong đợi: cả ba `CHAN`, kể cả `client` gọi `web` cùng namespace. Lưu ý: chính các Pod khách cũng nằm trong `np`, nhưng chặn ingress không cản chúng gửi ra.\n\nTôi đã xong bước 2\n\n### Bước 3 · Mở `db` cho `client`\n\n```\ncat > allow.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: db-allow-client\n  namespace: np\nspec:\n  podSelector:\n    matchLabels:\n      app: db\n  policyTypes:\n  - Ingress\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          role: client\n    ports:\n    - protocol: TCP\n      port: 80\nEOF\nkubectl apply -f allow.yaml\nsleep 5; t np client db; t np other db; t ngoai x db.np\nkubectl -n np describe netpol db-allow-client | sed -n '/Spec:/,$p'\n```\n\nMong đợi: `client -> db: OK`, `other -> db: CHAN`, `ngoai/x -> db.np: CHAN`. Describe đọc thành chữ: `PodSelector: app=db`, `Allowing ingress traffic: To Port: 80/TCP From: PodSelector: role=client`, `Not affecting egress traffic`.\n\nTôi đã xong bước 3\n\n### Bước 4 · AND giữa namespace và Pod\n\n```\nkubectl label ns ngoai team=ops\ncat > allow2.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: db-allow-ops-and\n  namespace: np\nspec:\n  podSelector:\n    matchLabels:\n      app: db\n  ingress:\n  - from:\n    - namespaceSelector:\n        matchLabels:\n          team: ops\n      podSelector:\n        matchLabels:\n          run: x\nEOF\nkubectl apply -f allow2.yaml\nkubectl -n ngoai run y --image=busybox:1.37 -- sleep 3600\nkubectl -n ngoai wait --for=condition=Ready pod/y\nsleep 3; t ngoai x db.np; t ngoai y db.np\n```\n\nMong đợi: `ngoai/x -> db.np: OK`, `ngoai/y -> db.np: CHAN`: cùng namespace `team=ops` nhưng `y` không có nhãn `run=x`. (`kubectl run` tự gắn nhãn `run=<tên>`.) Policy này không ghi `policyTypes`: có mục `ingress` nên mặc định là Ingress.\n\nTôi đã xong bước 4\n\n### Bước 5 · Tự làm: đổi sang OR (tự chấm)\n\nSửa `allow2.yaml`: thêm dấu `-` trước `podSelector` (để nó thành phần tử thứ hai của `from`), apply, thử lại x và y. Đoán trước kết quả.\n\nTự kiểm (giáo viên chưa chạy bước này): với OR, mọi Pod trong namespace `team=ops` vào được, nên cả `x` và `y` đều `OK`. Phần tử `podSelector` đứng riêng chỉ chọn Pod `run=x` trong namespace `np`. Trả lại AND trước khi sang bước 6.\n\nTôi đã xong bước 5\n\n### Bước 6 · Chặn egress, DNS chết theo\n\n```\ncat > egress.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: other-egress-deny\n  namespace: np\nspec:\n  podSelector:\n    matchLabels:\n      role: other\n  policyTypes:\n  - Egress\nEOF\nkubectl apply -f egress.yaml\nsleep 5; kubectl -n np exec other -- nslookup web.np; t np other web\nkubectl get netpol -n np\nkubectl delete ns np ngoai\n```\n\nMong đợi: `nslookup` thất bại (`command terminated with exit code 1`), `other -> web: CHAN`: không phân giải được tên, nên chưa tới được bước kết nối. `get netpol` liệt kê bốn policy với cột POD-SELECTOR (`<none>` cho default deny). Xoá namespace xoá luôn policy.\n\nTôi đã xong bước 6\n\n## Mẹo phòng thi\n\nĐề \"chỉ cho phép X gọi Y\" thường không đòi default deny: một policy chọn Y với luật cho X là đủ, vì Y đã bị chọn thì mọi nguồn khác tự bị chặn. Đọc kỹ đề có nói \"mọi lưu lượng khác bị chặn\" trên toàn namespace hay chỉ cho Y.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Declare Network Policy](https://kubernetes.io/docs/tasks/administer-cluster/declare-network-policy/)** (10 phút): bài task chính thức, cùng kiểu thử với Pod tạm.\n\n",
-   "pair": "0026-networkpolicy"
-  },
-  "0027-crd-va-operator": {
-   "id": "0027-crd-va-operator",
+  "07-33-operator-framework": {
+   "id": "07-33-operator-framework",
    "kind": "lesson",
-   "num": "0027",
-   "title": "27 · CRD, controller và operator",
-   "src": "lessons/0027-crd-va-operator.md",
-   "html": "lessons/0027-crd-va-operator.html",
+   "num": "07-33",
+   "title": "7.33 · Operator Framework",
+   "src": "lessons/07-33-operator-framework.md",
+   "html": "lessons/07-33-operator-framework.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Bạn tạo CRD và một custom resource, nhưng không có Pod nào được tạo ra. Vì sao?",
+      "q": "Operator khác một CRD đơn lẻ ở chỗ nào?",
       "options": [
-       "Schema của CRD đang thiếu trường replicas",
-       "CRD phải có scope Cluster mới tạo được Pod",
-       "Không có controller nào xử lý custom resource đó",
-       "API server cần khởi động lại sau khi thêm CRD"
-      ],
-      "answer": 2,
-      "why": "CRD chỉ cho API server lưu và phục vụ loại object mới. Hành động là việc của controller (operator)."
-     },
-     {
-      "q": "metadata.name của CRD với group example.com, plural widgets phải là gì?",
-      "options": [
-       "widgets.example.com",
-       "widget.example.com",
-       "example.com/widgets",
-       "Widget"
-      ],
-      "answer": 0,
-      "why": "Tên CRD bắt buộc dạng <plural>.<group>."
-     },
-     {
-      "q": "Xoá một CRD thì các custom resource của nó ra sao?",
-      "options": [
-       "Ở lại, chờ CRD được tạo lại",
-       "Chuyển sang namespace kube-system",
-       "Ở lại nhưng không đọc được nữa",
-       "Bị xoá theo cùng CRD"
-      ],
-      "answer": 3,
-      "why": "Lab 27b: sau khi xoá CRD, kubectl get ct báo server could not find the requested resource; dữ liệu cũng mất."
-     }
-    ]
-   },
-   "md": "# CRD, controller và operator\n\nKubernetes cho bạn thêm loại object mới mà không cần sửa API server: khai báo một CustomResourceDefinition, và API server phục vụ loại mới như Pod hay Service. Một mình CRD chỉ là chỗ lưu dữ liệu. Muốn nó làm gì đó thì cần một controller theo dõi nó; controller đóng gói tri thức vận hành một ứng dụng được gọi là operator.\n\n**Từ đã biết:** controller và control loop ([bài 2](0002-thanh-phan-cluster.md)), API group ([bài 23](0023-rbac.md)), `kubectl explain` ([bài 5](0005-imperative-va-declarative.md)). **Từ mới:** CustomResourceDefinition, custom resource, schema OpenAPI v3, controller tuỳ biến, operator, Operator Framework, OLM. **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** đọc một CRD và viết được custom resource đúng schema của nó; giải thích operator khác CRD ở chỗ nào.\n\n## 1. CustomResourceDefinition\n\nVí dụ chính thức ([Extend the Kubernetes API with CustomResourceDefinitions](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/)):\n\n```\napiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: crontabs.stable.example.com     # phải là <plural>.<group>\nspec:\n  group: stable.example.com\n  versions:\n    - name: v1\n      served: true\n      storage: true                     # đúng một version là storage\n      schema:\n        openAPIV3Schema:\n          type: object\n          properties:\n            spec:\n              type: object\n              properties:\n                cronSpec: {type: string}\n                image: {type: string}\n                replicas: {type: integer}\n  scope: Namespaced                     # hoặc Cluster\n  names:\n    plural: crontabs\n    singular: crontab\n    kind: CronTab\n    shortNames: [ct]\n```\n\n- Bản thân CRD không thuộc namespace; `scope` quyết định custom resource của nó có thuộc namespace không.\n- Schema là bắt buộc với `v1`. API server kiểm kiểu dữ liệu khi tạo object, và bỏ đi (prune) field không khai báo.\n- Sau khi CRD có condition `Established`, dùng kubectl như mọi loại khác: `kubectl get crontab`, `kubectl get ct`, `kubectl explain crontab.spec`.\n- Xoá CRD là xoá luôn mọi custom resource của nó.\n\n## 2. Controller và operator\n\nCustom resource cộng với một custom controller cho bạn một API khai báo: bạn ghi trạng thái mong muốn vào object, controller làm cho thế giới thật khớp với nó ([Custom Resources](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/)). Controller này là một client bình thường của API server, thường chạy như một Deployment, cần ServiceAccount và RBAC để đọc custom resource và tạo object khác.\n\n**Operator** là controller đóng gói tri thức vận hành của một ứng dụng cụ thể: dựng, sao lưu, nâng cấp, chuyển đổi dự phòng một cơ sở dữ liệu chẳng hạn ([Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)). Cài một operator thường là: cài CRD của nó, cài controller (Deployment + RBAC), rồi tạo custom resource.\n\n| Cách cài operator | Ghi chú |\n|---|---|\n| `kubectl apply -f` manifest của dự án | Đơn giản nhất; manifest gồm CRD, namespace, RBAC, Deployment |\n| Helm chart | Phổ biến nhất (module 12) |\n| OLM (Operator Lifecycle Manager) | Một operator để quản các operator khác. Bản v0 dùng `Subscription`, `ClusterServiceVersion`, `CatalogSource`, đang ở chế độ bảo trì; v1 dùng `ClusterExtension`, `ClusterCatalog` ([OLM](https://github.com/operator-framework/operator-lifecycle-manager)) |\n\nCông cụ viết operator mà docs liệt kê: kubebuilder, Operator Framework (Operator SDK), Kopf, kube-rs, Java Operator SDK, Metacontroller, shell-operator...\n\n## Mẹo phòng thi\n\n- Gặp CRD lạ: `kubectl get crd`, `kubectl explain <kind>.spec --recursive` cho biết field nào có, kiểu gì. Không cần đọc tài liệu của dự án.\n- `kubectl api-resources | grep <tên>` cho biết group, version, shortname, có thuộc namespace không.\n- Custom resource được tạo mà \"không có gì xảy ra\": controller của nó không chạy. Tìm Deployment của operator và đọc log.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)** (10 phút): ví dụ một operator làm gì, và cách triển khai nó.\n\n",
-   "pair": "0027b-crd-va-operator-thuc-hanh"
-  },
-  "0027b-crd-va-operator-thuc-hanh": {
-   "id": "0027b-crd-va-operator-thuc-hanh",
-   "kind": "lab",
-   "num": "0027b",
-   "title": "27b · CRD và custom resource: thực hành",
-   "src": "lessons/0027b-crd-va-operator-thuc-hanh.md",
-   "html": "lessons/0027b-crd-va-operator-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Object CronTab có field thừa tenLa: x không khai trong schema. API server làm gì?",
-      "options": [
-       "Từ chối object với lỗi Invalid value",
-       "Bỏ field đó đi (prune) rồi lưu object",
-       "Lưu nguyên, schema chỉ kiểm kiểu",
-       "Tạo thêm field tenLa vào schema"
+       "Operator không cần CRD",
+       "Operator kèm controller vận hành ứng dụng",
+       "Operator chỉ chạy trên cloud",
+       "Operator thay API server"
       ],
       "answer": 1,
-      "why": "Docs: với apiextensions v1, field không khai báo trong structural schema bị prune."
-     },
-     {
-      "q": "apiVersion của một CronTab trong lab là gì?",
-      "options": [
-       "apiextensions.k8s.io/v1",
-       "v1",
-       "crontabs.stable.example.com/v1",
-       "stable.example.com/v1"
-      ],
-      "answer": 3,
-      "why": "<group>/<version> của CRD. apiextensions.k8s.io/v1 là apiVersion của chính CRD."
-     },
-     {
-      "q": "GatewayClass cloud-provider-kind có ACCEPTED True. Điều đó cho biết gì?",
-      "options": [
-       "Có một controller đang chạy và đã nhận GatewayClass này",
-       "CRD gatewayclasses vừa được tạo xong",
-       "Người dùng đã kubectl approve GatewayClass",
-       "Mọi Gateway sẽ tự có IP ngoài"
-      ],
-      "answer": 0,
-      "why": "Trạng thái do controller ghi. CRD một mình không ghi status nào."
+      "why": "Operator = custom resource + controller mang kiến thức vận hành."
      }
     ]
    },
-   "md": "# CRD và custom resource: thực hành\n\nĐăng ký loại CronTab, tạo một CronTab, để schema từ chối một CronTab sai kiểu, gọi thẳng REST endpoint của nó, rồi xem CRD do cloud-provider-kind cài sẵn trên cluster.\n\n**Từ đã biết:** CRD, schema, controller, operator ([bài 27](0027-crd-va-operator.md)); cloud-provider-kind ([bài 4b](0004b-service-va-namespace-thuc-hanh.md)). **Từ mới:** `kubectl get --raw`. **Domain:** Cluster Architecture. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** loại object `CronTab` chạy trên cluster của bạn, và đã đọc CRD thật của Gateway API.\n\n**Đã chạy thử trên máy bạn (2026-11-25)**; \"Mong đợi\" là đầu ra thật, trừ bước 5.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 27: CRD có thuộc namespace không? Thiếu controller thì custom resource có tác dụng gì?\n\n### Bước 1 · Đăng ký CronTab\n\n```\nmkdir -p ~/cka/m7 && cd ~/cka/m7\ncat > crd.yaml <<'EOF'\napiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: crontabs.stable.example.com\nspec:\n  group: stable.example.com\n  versions:\n    - name: v1\n      served: true\n      storage: true\n      schema:\n        openAPIV3Schema:\n          type: object\n          properties:\n            spec:\n              type: object\n              properties:\n                cronSpec:\n                  type: string\n                image:\n                  type: string\n                replicas:\n                  type: integer\n  scope: Namespaced\n  names:\n    plural: crontabs\n    singular: crontab\n    kind: CronTab\n    shortNames:\n    - ct\nEOF\nkubectl apply -f crd.yaml\nkubectl get crd crontabs.stable.example.com\nkubectl api-resources | grep -i crontab\n```\n\nMong đợi: `crontabs.stable.example.com Namespaced v1(storage)`. api-resources: `crontabs ct stable.example.com/v1 true CronTab`: đứng ngang hàng với các loại có sẵn.\n\nTôi đã xong bước 1\n\n### Bước 2 · Tạo CronTab\n\n```\ncat > ct.yaml <<'EOF'\napiVersion: \"stable.example.com/v1\"\nkind: CronTab\nmetadata:\n  name: my-new-cron-object\nspec:\n  cronSpec: \"* * * * */5\"\n  image: my-awesome-cron-image\nEOF\nkubectl apply -f ct.yaml\nkubectl get ct\nkubectl get crontab my-new-cron-object -o yaml | sed -n '/^spec:/,$p'\nkubectl explain crontab.spec\n```\n\nMong đợi: `crontab.stable.example.com/my-new-cron-object created`; `get ct` liệt kê nó. YAML giữ đúng `cronSpec` và `image`. `explain` in `GROUP: stable.example.com`, `KIND: CronTab` và ba field `cronSpec <string>`, `image <string>`, `replicas <integer>` (`<no description>` vì schema không ghi mô tả). Không có Pod hay Job nào được tạo: chưa có controller.\n\nTôi đã xong bước 2\n\n### Bước 3 · Schema từ chối sai kiểu\n\n```\ncat > ct-bad.yaml <<'EOF'\napiVersion: \"stable.example.com/v1\"\nkind: CronTab\nmetadata:\n  name: sai-kieu\nspec:\n  replicas: \"ba\"\nEOF\nkubectl apply -f ct-bad.yaml\nkubectl get --raw /apis/stable.example.com/v1/namespaces/default/crontabs | head -c 200; echo\n```\n\nMong đợi: `The CronTab \"sai-kieu\" is invalid: spec.replicas: Invalid value: \"string\": spec.replicas in body must be of type integer: \"string\"`. REST endpoint trả JSON `{\"apiVersion\":\"stable.example.com/v1\",\"items\":[{\"apiVersion\":\"stable.example.com/v1\",\"kind\":\"CronTab\",...`: đúng đường `/apis/<group>/<version>/namespaces/<ns>/<plural>` như mọi API khác.\n\nTôi đã xong bước 3\n\n### Bước 4 · Xoá CRD\n\n```\nkubectl delete -f crd.yaml\nkubectl get ct\n```\n\nMong đợi: `customresourcedefinition.apiextensions.k8s.io \"crontabs.stable.example.com\" deleted`; rồi `Error from server (NotFound): Unable to list \"stable.example.com/v1, Resource=crontabs\": the server could not find the requested resource`. CronTab của bạn mất cùng CRD.\n\nTôi đã xong bước 4\n\n### Bước 5 · CRD thật trên cluster: Gateway API\n\ncloud-provider-kind (bài 4b) đóng vai một operator: nó cài CRD của Gateway API và có controller xử lý chúng.\n\n```\nkubectl get crd | grep gateway\nkubectl get gatewayclass\nkubectl explain gateway.spec.listeners | head -20\nkubectl api-resources --api-group=gateway.networking.k8s.io\n```\n\nMong đợi (bước này chưa chạy thử theo đúng thứ tự này; danh sách CRD đã thấy ở bài 4b): các CRD `gatewayclasses`, `gateways`, `httproutes`, `grpcroutes`, `referencegrants`, `backendtlspolicies`, `listenersets`, `tcproutes`, `tlsroutes`, `udproutes` thuộc `gateway.networking.k8s.io`. GatewayClass `cloud-provider-kind`, ACCEPTED `True`: controller đã nhận nó. Module 9 dùng các loại này.\n\nTôi đã xong bước 5\n\n## Mẹo phòng thi\n\nĐề cho CRD lạ, bảo tạo một object: `kubectl explain <kind> --recursive` rồi viết YAML theo cây đó; `apiVersion` lấy từ cột APIVERSION của `kubectl api-resources`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Extend the Kubernetes API with CustomResourceDefinitions](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/)** (25 phút): schema, validation bằng CEL (`x-kubernetes-validations`), nhiều version.\n\n",
-   "pair": "0027-crd-va-operator"
+   "md": "# Operator\n\nOperator là CRD cộng với controller, đóng gói kiến thức vận hành một ứng dụng cụ thể (cài, nâng cấp, sao lưu một database). Bạn cài operator một lần, rồi chỉ khai custom resource.\n\n**Từ đã biết:** CRD, custom controller ([7.30](07-30-custom-resource-definition.md), [7.32](07-32-custom-controllers.md)). **Từ mới:** operator, Operator Lifecycle Manager (OLM), OperatorHub. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** nhận ra một operator trên cluster và đọc được nó cài những CRD nào.\n\n## 1. Operator gồm gì\n\n\"Operators are software extensions to Kubernetes that make use of custom resources to manage applications and their components\" ([Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)). Một operator thường cài: các CRD, một Deployment chạy controller, ServiceAccount và RBAC cho nó.\n\n## 2. Cài thế nào\n\n- Helm chart của nhà cung cấp, hoặc `kubectl apply -f` manifest phát hành. Phần 12 cài cert-manager theo cách này.\n- Operator Lifecycle Manager (OLM): một operator để cài và nâng cấp các operator khác; danh mục ở OperatorHub.io ([OLM](https://github.com/operator-framework/operator-lifecycle-manager)).\n\n## Thử trên cluster\n\n```\nkubectl get crd | grep gateway       # CRD Gateway API do cloud-provider-kind cài (bài 1.1)\nkubectl api-resources --api-group=gateway.networking.k8s.io\n```\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)** (8 phút).\n\n"
   },
   "0028-volume-pv-pvc": {
    "id": "0028-volume-pv-pvc",
@@ -5375,34 +5451,72 @@ window.COURSE = {
   "lessons/06-10-working-with-etcdctl-and-etcdutl.html": "06-10-working-with-etcdctl-and-etcdutl",
   "lessons/06-11-lab-backup-and-restore-methods.md": "06-11-lab-backup-and-restore-methods",
   "lessons/06-11-lab-backup-and-restore-methods.html": "06-11-lab-backup-and-restore-methods",
-  "lessons/0021-xac-thuc-va-tls.md": "0021-xac-thuc-va-tls",
-  "lessons/0021-xac-thuc-va-tls.html": "0021-xac-thuc-va-tls",
-  "lessons/0021b-xac-thuc-va-tls-thuc-hanh.md": "0021b-xac-thuc-va-tls-thuc-hanh",
-  "lessons/0021b-xac-thuc-va-tls-thuc-hanh.html": "0021b-xac-thuc-va-tls-thuc-hanh",
-  "lessons/0022-certificates-api-va-kubeconfig.md": "0022-certificates-api-va-kubeconfig",
-  "lessons/0022-certificates-api-va-kubeconfig.html": "0022-certificates-api-va-kubeconfig",
-  "lessons/0022b-certificates-api-va-kubeconfig-thuc-hanh.md": "0022b-certificates-api-va-kubeconfig-thuc-hanh",
-  "lessons/0022b-certificates-api-va-kubeconfig-thuc-hanh.html": "0022b-certificates-api-va-kubeconfig-thuc-hanh",
-  "lessons/0023-rbac.md": "0023-rbac",
-  "lessons/0023-rbac.html": "0023-rbac",
-  "lessons/0023b-rbac-thuc-hanh.md": "0023b-rbac-thuc-hanh",
-  "lessons/0023b-rbac-thuc-hanh.html": "0023b-rbac-thuc-hanh",
-  "lessons/0024-serviceaccount.md": "0024-serviceaccount",
-  "lessons/0024-serviceaccount.html": "0024-serviceaccount",
-  "lessons/0024b-serviceaccount-thuc-hanh.md": "0024b-serviceaccount-thuc-hanh",
-  "lessons/0024b-serviceaccount-thuc-hanh.html": "0024b-serviceaccount-thuc-hanh",
-  "lessons/0025-image-va-securitycontext.md": "0025-image-va-securitycontext",
-  "lessons/0025-image-va-securitycontext.html": "0025-image-va-securitycontext",
-  "lessons/0025b-image-va-securitycontext-thuc-hanh.md": "0025b-image-va-securitycontext-thuc-hanh",
-  "lessons/0025b-image-va-securitycontext-thuc-hanh.html": "0025b-image-va-securitycontext-thuc-hanh",
-  "lessons/0026-networkpolicy.md": "0026-networkpolicy",
-  "lessons/0026-networkpolicy.html": "0026-networkpolicy",
-  "lessons/0026b-networkpolicy-thuc-hanh.md": "0026b-networkpolicy-thuc-hanh",
-  "lessons/0026b-networkpolicy-thuc-hanh.html": "0026b-networkpolicy-thuc-hanh",
-  "lessons/0027-crd-va-operator.md": "0027-crd-va-operator",
-  "lessons/0027-crd-va-operator.html": "0027-crd-va-operator",
-  "lessons/0027b-crd-va-operator-thuc-hanh.md": "0027b-crd-va-operator-thuc-hanh",
-  "lessons/0027b-crd-va-operator-thuc-hanh.html": "0027b-crd-va-operator-thuc-hanh",
+  "lessons/07-01-section-introduction.md": "07-01-section-introduction",
+  "lessons/07-01-section-introduction.html": "07-01-section-introduction",
+  "lessons/07-02-kubernetes-security-primitives.md": "07-02-kubernetes-security-primitives",
+  "lessons/07-02-kubernetes-security-primitives.html": "07-02-kubernetes-security-primitives",
+  "lessons/07-03-authentication.md": "07-03-authentication",
+  "lessons/07-03-authentication.html": "07-03-authentication",
+  "lessons/07-04-tls-introduction-and-basics.md": "07-04-tls-introduction-and-basics",
+  "lessons/07-04-tls-introduction-and-basics.html": "07-04-tls-introduction-and-basics",
+  "lessons/07-05-tls-in-kubernetes.md": "07-05-tls-in-kubernetes",
+  "lessons/07-05-tls-in-kubernetes.html": "07-05-tls-in-kubernetes",
+  "lessons/07-06-tls-certificate-creation.md": "07-06-tls-certificate-creation",
+  "lessons/07-06-tls-certificate-creation.html": "07-06-tls-certificate-creation",
+  "lessons/07-07-view-certificate-details.md": "07-07-view-certificate-details",
+  "lessons/07-07-view-certificate-details.html": "07-07-view-certificate-details",
+  "lessons/07-08-lab-view-certificates.md": "07-08-lab-view-certificates",
+  "lessons/07-08-lab-view-certificates.html": "07-08-lab-view-certificates",
+  "lessons/07-09-certificates-api.md": "07-09-certificates-api",
+  "lessons/07-09-certificates-api.html": "07-09-certificates-api",
+  "lessons/07-10-lab-certificates-api.md": "07-10-lab-certificates-api",
+  "lessons/07-10-lab-certificates-api.html": "07-10-lab-certificates-api",
+  "lessons/07-11-kubeconfig.md": "07-11-kubeconfig",
+  "lessons/07-11-kubeconfig.html": "07-11-kubeconfig",
+  "lessons/07-12-lab-kubeconfig.md": "07-12-lab-kubeconfig",
+  "lessons/07-12-lab-kubeconfig.html": "07-12-lab-kubeconfig",
+  "lessons/07-13-api-groups.md": "07-13-api-groups",
+  "lessons/07-13-api-groups.html": "07-13-api-groups",
+  "lessons/07-14-authorization.md": "07-14-authorization",
+  "lessons/07-14-authorization.html": "07-14-authorization",
+  "lessons/07-15-role-based-access-controls.md": "07-15-role-based-access-controls",
+  "lessons/07-15-role-based-access-controls.html": "07-15-role-based-access-controls",
+  "lessons/07-16-lab-role-based-access-controls.md": "07-16-lab-role-based-access-controls",
+  "lessons/07-16-lab-role-based-access-controls.html": "07-16-lab-role-based-access-controls",
+  "lessons/07-17-cluster-roles.md": "07-17-cluster-roles",
+  "lessons/07-17-cluster-roles.html": "07-17-cluster-roles",
+  "lessons/07-18-lab-cluster-roles.md": "07-18-lab-cluster-roles",
+  "lessons/07-18-lab-cluster-roles.html": "07-18-lab-cluster-roles",
+  "lessons/07-19-service-accounts.md": "07-19-service-accounts",
+  "lessons/07-19-service-accounts.html": "07-19-service-accounts",
+  "lessons/07-20-lab-service-accounts.md": "07-20-lab-service-accounts",
+  "lessons/07-20-lab-service-accounts.html": "07-20-lab-service-accounts",
+  "lessons/07-21-image-security.md": "07-21-image-security",
+  "lessons/07-21-image-security.html": "07-21-image-security",
+  "lessons/07-22-lab-image-security.md": "07-22-lab-image-security",
+  "lessons/07-22-lab-image-security.html": "07-22-lab-image-security",
+  "lessons/07-23-security-in-docker.md": "07-23-security-in-docker",
+  "lessons/07-23-security-in-docker.html": "07-23-security-in-docker",
+  "lessons/07-24-security-contexts.md": "07-24-security-contexts",
+  "lessons/07-24-security-contexts.html": "07-24-security-contexts",
+  "lessons/07-25-lab-security-contexts.md": "07-25-lab-security-contexts",
+  "lessons/07-25-lab-security-contexts.html": "07-25-lab-security-contexts",
+  "lessons/07-26-network-policy.md": "07-26-network-policy",
+  "lessons/07-26-network-policy.html": "07-26-network-policy",
+  "lessons/07-27-developing-network-policies.md": "07-27-developing-network-policies",
+  "lessons/07-27-developing-network-policies.html": "07-27-developing-network-policies",
+  "lessons/07-28-lab-network-policy.md": "07-28-lab-network-policy",
+  "lessons/07-28-lab-network-policy.html": "07-28-lab-network-policy",
+  "lessons/07-29-kubectx-and-kubens.md": "07-29-kubectx-and-kubens",
+  "lessons/07-29-kubectx-and-kubens.html": "07-29-kubectx-and-kubens",
+  "lessons/07-30-custom-resource-definition.md": "07-30-custom-resource-definition",
+  "lessons/07-30-custom-resource-definition.html": "07-30-custom-resource-definition",
+  "lessons/07-31-lab-custom-resource-definition.md": "07-31-lab-custom-resource-definition",
+  "lessons/07-31-lab-custom-resource-definition.html": "07-31-lab-custom-resource-definition",
+  "lessons/07-32-custom-controllers.md": "07-32-custom-controllers",
+  "lessons/07-32-custom-controllers.html": "07-32-custom-controllers",
+  "lessons/07-33-operator-framework.md": "07-33-operator-framework",
+  "lessons/07-33-operator-framework.html": "07-33-operator-framework",
   "lessons/0028-volume-pv-pvc.md": "0028-volume-pv-pvc",
   "lessons/0028-volume-pv-pvc.html": "0028-volume-pv-pvc",
   "lessons/0028b-volume-pv-pvc-thuc-hanh.md": "0028b-volume-pv-pvc-thuc-hanh",
