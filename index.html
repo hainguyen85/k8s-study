@@ -547,22 +547,36 @@ window.COURSE = {
   {
    "title": "15 · Other Topics",
    "items": [
-    "0044-jsonpath-va-custom-columns",
-    "0044b-jsonpath-thuc-hanh"
+    "15-01-jsonpath-prerequisites",
+    "15-02-jsonpath-in-kubernetes",
+    "15-03-lab-jsonpath",
+    "15-04-lab-advanced-kubectl-commands"
    ]
   },
   {
    "title": "16 · Lightning Labs",
    "items": [
-    "0045b-lightning-lab"
+    "16-01-lightning-lab"
    ]
   },
   {
    "title": "17 · Mock Exams",
    "items": [
-    "0046b-de-thu-1",
-    "0047b-de-thu-2",
-    "0048b-de-thu-3"
+    "17-01-mock-exam-guide",
+    "17-02-mock-exam-1",
+    "17-03-mock-exam-2",
+    "17-04-mock-exam-3"
+   ]
+  },
+  {
+   "title": "18 · Bonus Section",
+   "items": [
+    "18-01-bonus-lecture",
+    "18-02-frequently-asked-questions",
+    "18-03-more-certification-tips",
+    "18-04-conclusion",
+    "18-05-whats-next",
+    "18-06-kubernetes-updates-and-projects"
    ]
   },
   {
@@ -5340,103 +5354,219 @@ window.COURSE = {
    },
    "md": "# Sự cố mạng\n\nGọi một Service thất bại có bốn chỗ hay hỏng, kiểm theo thứ tự: Pod có trả lời trên Pod IP không; Service có endpoint không (selector, targetPort); DNS có phân giải tên không (CoreDNS); NetworkPolicy có chặn không. Mỗi bước loại một tầng.\n\n**Từ đã biết:** Service networking ([9.14](09-14-service-networking.md)), CoreDNS ([9.17](09-17-coredns-in-kubernetes.md)), NetworkPolicy ([7.26](07-26-network-policy.md)). **Từ mới:** thứ tự kiểm của Debug Services. **Domain:** Troubleshooting. Thời gian: khoảng 12 phút, thêm 20 phút luyện.\n\n**Sau bài này bạn có:** từ \"không gọi được Service\", tìm ra tầng hỏng trong bốn lệnh.\n\n## 1. Bốn bước\n\n```\nkubectl -n X get pods -l app=shop -o wide                  # 1. Pod chạy? lấy Pod IP\nkubectl -n X exec client -- wget -qO- -T3 http://<Pod IP>   #    Pod trả lời trên cổng thật?\nkubectl -n X get endpointslices -l kubernetes.io/service-name=shop   # 2. có endpoint? cổng đúng?\nkubectl -n X exec client -- nslookup shop.X.svc.cluster.local         # 3. DNS\nkubectl -n kube-system get pods -l k8s-app=kube-dns\nkubectl -n X get networkpolicy                             # 4. có policy chọn Pod đích?\n```\n\n| Kết quả | Tầng hỏng |\n|---|---|\n| Gọi Pod IP không được | Ứng dụng, hoặc NetworkPolicy chặn |\n| Pod IP được, ENDPOINTS rỗng | selector của Service không khớp label Pod |\n| Có endpoint nhưng cổng khác cổng ứng dụng nghe | `targetPort` sai |\n| Gọi ClusterIP được, gọi tên không được | DNS: CoreDNS không chạy hoặc sai tên namespace |\n\nNguồn: thứ tự kiểm của [Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/). busybox 1.37 `nslookup` không dùng search domain: thử tên đầy đủ (bài 9.18).\n\n## 2. Còn lại\n\n- kube-proxy: `kubectl -n kube-system get pods -l k8s-app=kube-proxy`, log của nó; Pod kube-proxy chết thì Service mới không có luật chuyển tiếp trên node đó.\n- CNI: node NotReady với lỗi mạng, Pod kẹt `ContainerCreating` với event về sandbox network: xem `/etc/cni/net.d` và Pod CNI (bài 9.11).\n\n## 3. Luyện\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/su-co/43-mang.sh 1      # một lỗi mạng trong namespace su-co-mang; thử 1 đến 4\nkubectl -n su-co-mang exec client -- wget -qO- -T3 http://shop\nbash scripts/su-co/43-mang.sh reset\n```\n\nBốn lỗi, mỗi lỗi một tầng trong bảng trên. Đừng đọc script trước.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)** (20 phút), [Debugging DNS Resolution](https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/).\n\n"
   },
-  "0044-jsonpath-va-custom-columns": {
-   "id": "0044-jsonpath-va-custom-columns",
+  "15-01-jsonpath-prerequisites": {
+   "id": "15-01-jsonpath-prerequisites",
    "kind": "lesson",
-   "num": "0044",
-   "title": "44 · JSONPath, custom-columns, sort-by",
-   "src": "lessons/0044-jsonpath-va-custom-columns.md",
-   "html": "lessons/0044-jsonpath-va-custom-columns.html",
+   "num": "15-01",
+   "title": "15.1 · JSONPath: Prerequisites",
+   "src": "lessons/15-01-jsonpath-prerequisites.md",
+   "html": "lessons/15-01-jsonpath-prerequisites.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Biểu thức nào in tên mọi Pod, mỗi tên một dòng?",
+      "q": "Đường đi nào lấy image của container tên log?",
       "options": [
-       "-o jsonpath='{.items[*].metadata.name}'",
-       "-o jsonpath='{range .items[*]}{.metadata.name}{\"\\n\"}{end}'",
-       "-o jsonpath='{.metadata.name[*]}'",
-       "-o jsonpath='{..items.name}'"
+       ".spec.containers.log.image",
+       ".spec.containers[?(@.name==\"log\")].image",
+       ".spec.log.image",
+       ".containers[1]"
       ],
       "answer": 1,
-      "why": "[*] in tất cả trên một dòng cách dấu cách; range ... {\"\\n\"} end in mỗi giá trị một dòng."
+      "why": "containers là danh sách; lọc phần tử theo name bằng ?(@.name==\"log\")."
      },
      {
-      "q": "Lấy IP nội bộ của node cka-worker. Biểu thức nào đúng?",
+      "q": ".spec.containers[*].name trả gì với Pod hai container nginx và log?",
       "options": [
-       "{.status.addresses.InternalIP}",
-       "{.status.addresses[InternalIP].address}",
-       "{.status.internalIP}",
-       "{.status.addresses[?(@.type==\"InternalIP\")].address}"
+       "nginx",
+       "nginx log",
+       "log",
+       "Lỗi"
       ],
-      "answer": 3,
-      "why": "addresses là danh sách các {type, address}; lọc bằng ?(@.type==\"InternalIP\") rồi lấy .address."
-     },
-     {
-      "q": "Muốn Pod có nhiều restart nhất. Cách nào?",
-      "options": [
-       "--sort-by='.status.containerStatuses[0].restartCount' rồi lấy dòng cuối",
-       "--sort-by=restarts rồi lấy dòng đầu",
-       "-o jsonpath='{max(.items[*].restartCount)}'",
-       "--sort-by=.metadata.restartCount rồi lấy dòng đầu"
-      ],
-      "answer": 0,
-      "why": "--sort-by nhận JSONPath, xếp tăng dần; lớn nhất ở cuối. JSONPath không có hàm max."
+      "answer": 1,
+      "why": "[*] lấy mọi phần tử; kubectl in các giá trị cách nhau dấu cách."
      }
     ]
    },
-   "md": "# JSONPath, custom-columns, sort-by\n\nNhiều câu thi chấm bằng một file: \"ghi tên các node và IP nội bộ vào /opt/...\". kubectl in được đúng field bạn cần mà không cần `jq`: JSONPath để lấy giá trị, custom-columns để kẻ bảng, `--sort-by` để xếp thứ tự.\n\n**Từ đã biết:** `-o jsonpath` đã dùng rải rác từ bài 3b, `-o yaml`, `kubectl explain` ([bài 5](0005-imperative-va-declarative.md)). **Từ mới:** JSONPath (`{}`, `[*]`, `range`/`end`, filter `?()`), `-o custom-columns`, `--sort-by`. **Domain:** mọi domain. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** viết được biểu thức lấy \"tên và IP nội bộ của mọi node, mỗi node một dòng\" không cần thử sai.\n\n## 1. Bắt đầu từ cấu trúc\n\nJSONPath đi theo cây JSON của object. Muốn biết đường đi: `kubectl get node X -o json` (hoặc `-o yaml`) và `kubectl explain node.status.addresses`. Lệnh `get` nhiều object trả về một List, nên đường bắt đầu bằng `.items[*]`.\n\n## 2. Cú pháp\n\nTheo [JSONPath Support](https://kubernetes.io/docs/reference/kubectl/jsonpath/):\n\n| Viết | Nghĩa |\n|---|---|\n| `{.metadata.name}` | Một field (mọi biểu thức nằm trong `{}`) |\n| `{.items[0].metadata.name}` | Phần tử đầu; `[-1]` là phần tử cuối |\n| `{.items[*].metadata.name}` | Mọi phần tử, cách nhau dấu cách |\n| `{..name}` | Mọi field `name` ở mọi tầng |\n| `{.status.addresses[?(@.type==\"InternalIP\")].address}` | Lọc phần tử theo điều kiện |\n| `{range .items[*]}{.metadata.name}{\"\\t\"}{.status.phase}{\"\\n\"}{end}` | Lặp, mỗi object một dòng |\n| `{.metadata.labels.kubernetes\\.io/hostname}` | Key có dấu chấm thì thoát bằng `\\.` |\n\nJSONPath của kubectl không hỗ trợ regex; cần lọc phức tạp thì `-o json | jq` (nếu máy có).\n\n## 3. custom-columns và sort-by\n\n```\nkubectl get pods -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName,IMAGE:.spec.containers[*].image\nkubectl get nodes -o custom-columns='NODE:.metadata.name,READY:.status.conditions[?(@.type==\"Ready\")].status'\nkubectl get pods --sort-by=.metadata.creationTimestamp\nkubectl get pods --sort-by='.status.containerStatuses[0].restartCount'\nkubectl get pv --sort-by=.spec.capacity.storage\n```\n\nNguồn: [kubectl Quick Reference](https://kubernetes.io/docs/reference/kubectl/quick-reference/). Biểu thức trong custom-columns và sort-by là JSONPath không có `{}`. `--sort-by` xếp tăng dần; cần lớn nhất thì lấy dòng cuối (`tail -1`).\n\n## Mẹo phòng thi\n\n- Luôn bọc biểu thức trong nháy đơn `'...'` để shell không đụng tới `$`, `[`, `*`.\n- Ghi file đúng định dạng đề yêu cầu: mỗi giá trị một dòng thì dùng `range ... {\"\\n\"} end`, không dùng `[*]` (ra một dòng cách bằng dấu cách).\n- `--no-headers` bỏ dòng tiêu đề của bảng thường và custom-columns.\n- Thử biểu thức trên một object trước (`get pod X -o jsonpath=...`), rồi mới đổi sang `.items[*]`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[JSONPath Support](https://kubernetes.io/docs/reference/kubectl/jsonpath/)** (10 phút): bảng cú pháp và ví dụ. Trang được mở trong phòng thi.\n\n",
-   "pair": "0044b-jsonpath-thuc-hanh"
+   "md": "# JSON và đường đi trong cây\n\nMỗi object Kubernetes là một cây JSON: map (khoá: giá trị) lồng nhau và danh sách. JSONPath là cách viết đường đi từ gốc tới một giá trị: dấu chấm đi vào map, ngoặc vuông chọn phần tử danh sách.\n\n**Từ đã biết:** YAML của Pod và Deployment (Phần 2). **Từ mới:** map, danh sách, đường đi, `[0]`, `[*]`, `[?()]`. **Domain:** mọi domain. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** viết đường đi tới image của container đầu tiên trong một Pod.\n\n## 1. Cây của một Pod\n\n```\n{\n  \"kind\": \"Pod\",\n  \"metadata\": {\"name\": \"web\", \"labels\": {\"app\": \"web\"}},\n  \"spec\": {\n    \"containers\": [\n      {\"name\": \"nginx\", \"image\": \"nginx:1.27\"},\n      {\"name\": \"log\",   \"image\": \"busybox:1.37\"}\n    ]\n  }\n}\n```\n\n| Đường đi | Kết quả |\n|---|---|\n| `.metadata.name` | `web` |\n| `.spec.containers[0].image` | `nginx:1.27` |\n| `.spec.containers[*].name` | `nginx log` |\n| `.spec.containers[?(@.name==\"log\")].image` | `busybox:1.37` |\n| `..image` | Mọi khoá `image` ở mọi tầng |\n\n`@` là phần tử đang xét trong bộ lọc `?()`. Cú pháp theo [JSONPath Support](https://kubernetes.io/docs/reference/kubectl/jsonpath/).\n\n## 2. Tìm đường đi\n\n```\nkubectl get pod web -o json | less        # xem cây thật\nkubectl explain pod.spec.containers       # tên và kiểu của từng field\n```\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[JSONPath Support](https://kubernetes.io/docs/reference/kubectl/jsonpath/)** (10 phút).\n\n"
   },
-  "0044b-jsonpath-thuc-hanh": {
-   "id": "0044b-jsonpath-thuc-hanh",
-   "kind": "lab",
-   "num": "0044b",
-   "title": "44b · JSONPath: thực hành",
-   "src": "lessons/0044b-jsonpath-thuc-hanh.md",
-   "html": "lessons/0044b-jsonpath-thuc-hanh.html",
-   "quizzes": {},
-   "md": "# JSONPath: thực hành\n\nTám câu \"ghi ra file\" theo kiểu đề thi, trên cluster `cka`. Tự viết biểu thức trước, rồi mới mở đáp án ở cuối trang.\n\n**Cần có:** cluster `cka` ([bài 1b](0001b-phong-lab-kind-tren-wsl.md)), metrics-server cho câu 8 ([bài 12b](0012b-giam-sat-va-log-thuc-hanh.md)). **Domain:** mọi domain. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** thư mục `~/cka/44` với tám file kết quả, mỗi file khớp định dạng đề yêu cầu.\n\n**Đã chạy thử** (2026-11-26) trên cluster kind 3 node v1.37.0. Tên node, IP và số Pod của bạn sẽ khác.\n\n## Chuẩn bị\n\n```\nmkdir -p ~/cka/44 && cd ~/cka/44\nkubectl create ns json-lab\nkubectl -n json-lab create deploy web --image=nginx:1.27 --replicas=3\nkubectl -n json-lab create deploy cache --image=redis:7\nkubectl -n json-lab run once --image=busybox:1.37 --restart=Never -- sh -c 'exit 1'\nkubectl -n json-lab rollout status deploy/web\n```\n\n## Câu hỏi\n\n1. Ghi tên mọi node vào `nodes.txt`, mỗi tên một dòng.\n2. Ghi `<tên node> <InternalIP>` của mọi node vào `node-ip.txt`, mỗi node một dòng, cách bằng dấu cách.\n3. Ghi phiên bản kubelet của node control plane vào `kubelet.txt` (chỉ chuỗi phiên bản, ví dụ `v1.37.0`).\n4. Ghi tên các Pod trong `json-lab` có `status.phase` là `Failed` vào `failed.txt`.\n5. In bảng có cột `POD`, `NODE`, `IMAGE` cho mọi Pod trong `json-lab`, không có dòng tiêu đề, vào `pods.txt`.\n6. Ghi mọi image khác nhau mà Pod trong toàn cluster đang dùng vào `images.txt`, sắp xếp, không trùng.\n7. Ghi tên Pod được tạo gần nhất trong `kube-system` vào `newest.txt`.\n8. Ghi tên Pod dùng nhiều CPU nhất trong `kube-system` vào `top-cpu.txt`.\n\n## Tự kiểm\n\n```\ncd ~/cka/44 && for f in *.txt; do echo \"== $f\"; cat \"$f\"; done\n```\n\nMỗi file chỉ chứa giá trị, không có dòng tiêu đề, không có dấu cách thừa cuối dòng. `nodes.txt` trên cluster `cka` có đúng 3 dòng.\n\n## Dọn dẹp\n\n```\nkubectl delete ns json-lab\n```\n\n## Mẹo phòng thi\n\n- In ra màn hình trước, nhìn đúng rồi mới thêm `> file`.\n- Đề ghi đường dẫn tuyệt đối (`/opt/...`) thì ghi đúng chỗ đó, trên đúng máy đề chỉ.\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\n# 1\nkubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{\"\\n\"}{end}' > nodes.txt\n#   hoặc: kubectl get nodes --no-headers -o custom-columns=:.metadata.name > nodes.txt\n\n# 2\nkubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{\" \"}{.status.addresses[?(@.type==\"InternalIP\")].address}{\"\\n\"}{end}' > node-ip.txt\n\n# 3\nkubectl get node cka-control-plane -o jsonpath='{.status.nodeInfo.kubeletVersion}' > kubelet.txt\n\n# 4\nkubectl -n json-lab get pods --field-selector=status.phase=Failed -o jsonpath='{range .items[*]}{.metadata.name}{\"\\n\"}{end}' > failed.txt\n\n# 5\nkubectl -n json-lab get pods --no-headers -o custom-columns=POD:.metadata.name,NODE:.spec.nodeName,IMAGE:.spec.containers[*].image > pods.txt\n\n# 6\nkubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.image}{\"\\n\"}{end}{end}' | sort -u > images.txt\n\n# 7\nkubectl -n kube-system get pods --sort-by=.metadata.creationTimestamp --no-headers -o custom-columns=:.metadata.name | tail -1 > newest.txt\n\n# 8\nkubectl -n kube-system top pod --no-headers --sort-by=cpu | head -1 | awk '{print $1}' > top-cpu.txt\n```\n\nCâu 3: biểu thức không có `{\"\\n\"}` nên file không có ký tự xuống dòng ở cuối; thường vẫn được chấm đúng, nhưng đề ghi \"mỗi giá trị một dòng\" thì thêm `{\"\\n\"}`. Câu 4: `--field-selector` lọc phía server và chỉ hỗ trợ một số field; `status.phase` là một trong số đó. Cách khác: `{.items[?(@.status.phase==\"Failed\")].metadata.name}`. Câu 6: `[*]` không đủ, vì Pod có nhiều container; `range` lồng hai lớp in mỗi image một dòng. Câu 8: `kubectl top --sort-by=cpu` xếp giảm dần, nên lấy dòng đầu (khác `get --sort-by` xếp tăng dần).\n\n</details>\n\n",
-   "pair": "0044-jsonpath-va-custom-columns"
+  "15-02-jsonpath-in-kubernetes": {
+   "id": "15-02-jsonpath-in-kubernetes",
+   "kind": "lesson",
+   "num": "15-02",
+   "title": "15.2 · JSON Path in Kubernetes",
+   "src": "lessons/15-02-jsonpath-in-kubernetes.md",
+   "html": "lessons/15-02-jsonpath-in-kubernetes.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Đề: \"ghi tên mọi node vào file, mỗi dòng một tên\". Biểu thức nào đúng?",
+      "options": [
+       "'{.items[*].metadata.name}'",
+       "'{range .items[*]}{.metadata.name}{\"\\n\"}{end}'",
+       "'{.metadata.name}'",
+       "'{..name}'"
+      ],
+      "answer": 1,
+      "why": "[*] in mọi tên trên một dòng; range kèm {\"\\n\"} in mỗi tên một dòng."
+     },
+     {
+      "q": "Muốn Pod có restartCount lớn nhất. Cách nhanh nhất?",
+      "options": [
+       "--sort-by restartCount rồi tail -1",
+       "--sort-by restartCount rồi head -1",
+       "jsonpath với max()",
+       "kubectl top pods"
+      ],
+      "answer": 0,
+      "why": "--sort-by xếp tăng dần; giá trị lớn nhất ở dòng cuối."
+     }
+    ]
+   },
+   "md": "# JSONPath, custom-columns, sort-by trong kubectl\n\nkubectl in đúng field bạn cần mà không cần jq: `-o jsonpath` để lấy giá trị, `-o custom-columns` để kẻ bảng, `--sort-by` để xếp thứ tự. Lệnh get nhiều object trả một List, nên đường đi bắt đầu bằng `.items[*]`.\n\n**Từ đã biết:** đường đi JSON ([15.1](15-01-jsonpath-prerequisites.md)). **Từ mới:** `{range}...{end}`, `{\"\\n\"}`, `-o custom-columns`, `--sort-by`, `--no-headers`. **Domain:** mọi domain. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** viết \"tên và IP nội bộ của mọi node, mỗi node một dòng\" không cần thử sai.\n\n## 1. -o jsonpath\n\n```\nkubectl get nodes -o jsonpath='{.items[*].metadata.name}'                 # một dòng, cách bằng dấu cách\nkubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.status.addresses[?(@.type==\"InternalIP\")].address}{\"\\n\"}{end}'\nkubectl get node cka-worker -o jsonpath='{.metadata.labels.kubernetes\\.io/hostname}'   # khoá có dấu chấm: \\.\nkubectl config view -o jsonpath='{.contexts[?(@.name==\"kind-cka\")].context.user}'\n```\n\n- Biểu thức nằm trong `{}`; chuỗi in ra nằm trong nháy kép: `{\"\\t\"}`, `{\"\\n\"}`.\n- Mỗi giá trị một dòng thì dùng `range ... {\"\\n\"} {end}`, không dùng `[*]`.\n- Không hỗ trợ regex; lọc phức tạp thì `-o json | jq` nếu máy có ([JSONPath Support](https://kubernetes.io/docs/reference/kubectl/jsonpath/)).\n\n## 2. custom-columns và sort-by\n\n```\nkubectl get pods -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName,IMAGE:.spec.containers[*].image\nkubectl get nodes -o custom-columns='NODE:.metadata.name,READY:.status.conditions[?(@.type==\"Ready\")].status'\nkubectl get pods --sort-by=.metadata.creationTimestamp\nkubectl get pv --sort-by=.spec.capacity.storage\nkubectl get pods --sort-by='.status.containerStatuses[0].restartCount' | tail -1    # nhiều lần khởi động lại nhất\n```\n\nBiểu thức của custom-columns và sort-by là JSONPath không có `{}`. `--sort-by` xếp tăng dần.\n\n## Mẹo phòng thi\n\n- Bọc biểu thức trong nháy đơn để shell không đụng `$`, `[`, `*`.\n- Thử trên một object trước (`get pod X -o jsonpath=...`), rồi đổi sang `.items[*]`.\n- `--no-headers` bỏ dòng tiêu đề khi đề không cần.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[JSONPath Support](https://kubernetes.io/docs/reference/kubectl/jsonpath/)** (10 phút; trang mở được trong phòng thi), [kubectl Quick Reference](https://kubernetes.io/docs/reference/kubectl/quick-reference/).\n\n"
   },
-  "0045b-lightning-lab": {
-   "id": "0045b-lightning-lab",
+  "15-03-lab-jsonpath": {
+   "id": "15-03-lab-jsonpath",
    "kind": "lab",
-   "num": "0045b",
-   "title": "45b · Lightning lab",
-   "src": "lessons/0045b-lightning-lab.md",
-   "html": "lessons/0045b-lightning-lab.html",
+   "num": "15-03",
+   "title": "15.3 · Lab: JSONPath",
+   "src": "lessons/15-03-lab-jsonpath.md",
+   "html": "lessons/15-03-lab-jsonpath.html",
    "quizzes": {},
-   "md": "# Lightning lab\n\nNăm câu, 30 phút, mỗi câu 20%. Mục đích là tốc độ: mỗi câu nên xong dưới 6 phút. Nếu chưa đạt 80% trong 30 phút, ôn lại bài 5b trước khi làm đề thử.\n\n**Cần có:** cluster `cka`. **Domain:** Workloads, Networking, Cluster Architecture, Troubleshooting. Thời gian: 30 phút.\n\n**Đã chạy thử** (2026-11-26) trên cluster kind tạm: chuẩn bị rồi chấm ngay cho 0%; chạy lời giải mẫu rồi chấm cho 100%. Nếu một câu bạn làm đúng mà bị chấm 0, báo giáo viên: script chấm chỉ kiểm một cách làm.\n\n## Bắt đầu\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/de-thu/lightning.sh chuan-bi\nbash scripts/de-thu/lightning.sh cham\nbash scripts/de-thu/lightning.sh don-dep\n```\n\n## Câu hỏi\n\n1. Trong namespace `lightning`: Pod `nhanh` image `nginx:1.27` có nhãn `tier=web`, mở ra ngoài bằng Service NodePort cố định `30090`.\n2. ServiceAccount `ci` trong `lightning` được xem (không sửa) mọi Pod ở mọi namespace.\n3. Deployment `sau` trong `lightning` (nginx:1.27, 2 bản) không bao giờ chạy trên `cka-worker`.\n4. Deployment `cham` trong `lightning` có 2 bản nhưng không bản nào sẵn sàng. Sửa.\n5. Ghi mọi image mà các Pod trong `kube-system` đang dùng vào `~/cka/de-thu/images.txt`: mỗi dòng một image, không trùng, sắp xếp theo thứ tự chữ cái.\n\n## Gợi ý (chỉ đọc khi đã hết giờ)\n\n1. `kubectl run --labels`; `kubectl create service nodeport ... --node-port=30090` đặt selector `app=<tên>`: sửa cho khớp nhãn `tier=web` (bài 4b).\n2. ClusterRole có sẵn `view` và một *ClusterRoleBinding* (bài 23).\n3. Node affinity `NotIn` trên `kubernetes.io/hostname` (bài 7).\n4. `kubectl describe` một Pod, đọc readinessProbe (bài 16).\n5. JSONPath `range` lồng hai lớp (Pod, container), rồi `sort -u` (bài 44).\n\n## Lời giải mẫu\n\nChỉ đọc sau khi đã chấm. Lời giải nằm trong hàm `giai()` của script, mỗi câu vài lệnh:\n\n```\nsed -n '/^giai()/,/^}/p' scripts/de-thu/lightning.sh\n```\n\nSo cách của bạn với lời giải: cách khác mà vẫn được điểm là bình thường. Muốn làm lại từ đầu: `don-dep` rồi `chuan-bi`.\n\n"
+   "md": "# Lab: JSONPath ghi ra file\n\nNăm câu, mỗi câu ghi một kết quả ra file. Script chấm chạy biểu thức đúng và so từng dòng với file của bạn.\n\n**Từ đã biết:** JSONPath, custom-columns, sort-by ([15.2](15-02-jsonpath-in-kubernetes.md)). **Domain:** mọi domain. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5. Chấm bỏ qua dấu cách cuối dòng và dòng trống.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/15-03.sh chuan-bi\n```\n\n## Đề\n\nMọi file nằm trong `~/cka/lab/`.\n\n1. `15-03-nodes.txt`: tên mọi node, trên một dòng, cách bằng dấu cách.\n2. `15-03-images.txt`: image của mọi container của mọi Pod trong `kube-system`, trên một dòng.\n3. `15-03-os.txt`: mỗi node một dòng: tên node, một dấu tab, OS image của node.\n4. `15-03-user.txt`: tên user của context `kind-cka` trong kubeconfig.\n5. `15-03-pods.txt`: các Pod trong `lab-jp`, xếp theo thời điểm tạo, hai cột tiêu đề `NAME` và `IMAGE` (image của container đầu).\n\n## Chấm và dọn\n\n```\nbash scripts/lab/15-03.sh kiem-tra\nbash scripts/lab/15-03.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ncd ~/cka/lab\nkubectl get nodes -o jsonpath='{.items[*].metadata.name}' > 15-03-nodes.txt\nkubectl -n kube-system get pods -o jsonpath='{.items[*].spec.containers[*].image}' > 15-03-images.txt\nkubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.status.nodeInfo.osImage}{\"\\n\"}{end}' > 15-03-os.txt\nkubectl config view -o jsonpath='{.contexts[?(@.name==\"kind-cka\")].context.user}' > 15-03-user.txt\nkubectl -n lab-jp get pods --sort-by=.metadata.creationTimestamp \\\n  -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image > 15-03-pods.txt\ncat 15-03-os.txt 15-03-pods.txt\n```\n\nCâu 5: thứ tự tạo là `cache`, `web`, `api`, khác thứ tự tên.\n\n</details>\n\n"
   },
-  "0046b-de-thu-1": {
-   "id": "0046b-de-thu-1",
+  "15-04-lab-advanced-kubectl-commands": {
+   "id": "15-04-lab-advanced-kubectl-commands",
    "kind": "lab",
-   "num": "0046b",
-   "title": "46b · Đề thử 1",
-   "src": "lessons/0046b-de-thu-1.md",
-   "html": "lessons/0046b-de-thu-1.html",
+   "num": "15-04",
+   "title": "15.4 · Lab: Advanced Kubectl Commands",
+   "src": "lessons/15-04-lab-advanced-kubectl-commands.md",
+   "html": "lessons/15-04-lab-advanced-kubectl-commands.html",
    "quizzes": {},
-   "md": "# Đề thử 1\n\n15 câu, 120 phút, trên cluster `cka`. Mỗi câu ghi trọng số; đậu từ 66%. Chỉ được mở kubernetes.io, helm.sh/docs và gateway-api.sigs.k8s.io. Script chấm tự động cho điểm ngay sau khi bạn làm xong.\n\n**Cần có:** cluster `cka` chạy đủ 3 node, metrics-server (bài 12b), cloud-provider-kind (bài 4b), `etcdctl` trên control plane (bài 20b). **Domain:** cả 5. Thời gian: 120 phút làm, 10 phút chấm.\n\n**Đã chạy thử** (2026-11-26) trên cluster kind tạm: chuẩn bị rồi chấm ngay cho 0%; chạy lời giải mẫu rồi chấm cho 100%. Nếu một câu bạn làm đúng mà bị chấm 0, báo giáo viên: script chấm chỉ kiểm một cách làm.\n\n## Bắt đầu\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nkubectl config use-context kind-cka\nbash scripts/de-thu/de-1.sh chuan-bi\n# ... làm bài ...\nbash scripts/de-thu/de-1.sh cham\nbash scripts/de-thu/de-1.sh don-dep    # khi xong hẳn\n```\n\n## Câu hỏi\n\n1. **(6%)** Tạo namespace `m1-app`. Trong đó tạo Deployment `api` image `nginx:1.27`, 3 bản, và Service ClusterIP `api` cổng 80 trỏ vào nó.\n2. **(6%)** Nâng `api` lên `nginx:1.28`. Ghi lý do thay đổi `len 1.28` để nó hiện ở cột CHANGE-CAUSE của `kubectl rollout history`.\n3. **(6%)** Gắn nhãn `disk=ssd` cho node `cka-worker`. Tạo Pod `cache` trong `m1-app` image `redis:7`, request `100m` CPU và `64Mi` memory, limit `128Mi` memory, chỉ được chạy trên node có `disk=ssd`.\n4. **(7%)** Đặt taint `dedicated=batch:NoSchedule` lên `cka-worker2`. Tạo Pod `batch-job` trong `m1-app` (image `busybox:1.37`, lệnh `sleep 3600`) chạy trên `cka-worker2`.\n5. **(7%)** Trong `m1-app`: ConfigMap `app-cfg` với `LOG_LEVEL=debug`, Secret `app-secret` với `PASSWORD=s3cret`. Pod `cfg-reader` (busybox, `sleep 3600`) có biến môi trường `LOG_LEVEL` lấy từ ConfigMap và `PASSWORD` lấy từ Secret.\n6. **(7%)** Tạo PV `pv-m1`: 1Gi, `ReadWriteOnce`, StorageClass `manual-m1`, hostPath `/tmp/m1`. Tạo PVC `pvc-m1` trong `m1-app` xin 500Mi bind vào nó. Pod `writer` (busybox, `sleep 3600`) gắn PVC ở `/data`.\n7. **(6%)** Trong `m1-app`: ServiceAccount `deployer` được `get`, `list`, `create` Deployment trong namespace này, không hơn.\n8. **(7%)** NetworkPolicy `api-allow-frontend` trong `m1-app`: Pod `app=api` chỉ nhận lưu lượng TCP 80 từ Pod có nhãn `role=frontend` cùng namespace.\n9. **(7%)** Sao lưu etcd của cluster vào `/opt/m1-etcd.db` trên node `cka-control-plane`.\n10. **(8%)** Deployment `broken-web` trong `m1-trouble` không có Pod nào sẵn sàng. Sửa để có 2/2 sẵn sàng.\n11. **(8%)** Service `frontend` trong `m1-trouble` không dẫn tới Pod nào. Sửa Service (không sửa Deployment).\n12. **(6%)** HPA cho `api`: CPU 50%, tối thiểu 2, tối đa 5 bản.\n13. **(6%)** Ingress `api-ing` trong `m1-app`: host `api.m1.lab`, path `/` kiểu `Prefix`, tới Service `api` cổng 80.\n14. **(6%)** Ghi tên mọi node của cluster vào `~/cka/de-thu/de-1-nodes.txt` (trong WSL), mỗi dòng một tên, không có gì khác.\n15. **(7%)** Chạy static Pod `static-busy` (image `busybox:1.37`, lệnh `sleep 3600`) trên node `cka-worker`.\n\n## Sau khi chấm\n\nCâu sai: đọc lại bài tương ứng (câu 1–2: bài 3, 13; 3–4: bài 7, 8; 5: bài 14; 6: bài 28; 7: bài 23–24; 8: bài 26; 9: bài 20; 10–11: bài 40, 43; 12: bài 17; 13: bài 34; 14: bài 44; 15: bài 9), rồi chạy `cham` lại. Ghi lại thời gian bạn dùng cho từng câu: câu nào quá 10 phút là câu cần luyện thêm.\n\n## Mẹo phòng thi\n\nĐọc lướt hết 15 câu trước, làm câu nhanh trước (1, 2, 7, 12, 13, 14), để câu dài (6, 9, 15) và câu sửa lỗi (10, 11) sau. Câu nào kẹt quá 8 phút thì bỏ qua, quay lại sau.\n\n## Lời giải mẫu\n\nChỉ đọc sau khi đã chấm. Lời giải nằm trong hàm `giai()` của script, mỗi câu vài lệnh:\n\n```\nsed -n '/^giai()/,/^}/p' scripts/de-thu/de-1.sh\n```\n\nSo cách của bạn với lời giải: cách khác mà vẫn được điểm là bình thường. Muốn làm lại từ đầu: `don-dep` rồi `chuan-bi`.\n\n"
+   "md": "# Lab: lệnh kubectl nâng cao\n\nXếp PV theo dung lượng, lọc Pod theo trạng thái bằng `--field-selector`, tìm Pod có event Warning, sinh YAML bằng `--dry-run=client` mà không tạo gì, và tra field bằng `kubectl explain`.\n\n**Từ đã biết:** JSONPath, custom-columns ([15.2](15-02-jsonpath-in-kubernetes.md)), lệnh imperative ([2.26](02-26-imperative-vs-declarative.md)). **Từ mới:** `--field-selector`, `kubectl api-resources`. **Domain:** mọi domain. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## 1. Các lệnh\n\n```\nkubectl get pods --field-selector status.phase=Running\nkubectl get events --field-selector type=Warning\nkubectl get pods -A --field-selector spec.nodeName=cka-worker\nkubectl get pv --sort-by=.spec.capacity.storage -o custom-columns=NAME:.metadata.name,CAPACITY:.spec.capacity.storage\nkubectl create deployment x --image=nginx:1.27 --dry-run=client -o yaml > x.yaml\nkubectl explain pod.spec.containers.command\nkubectl api-resources --namespaced=false         # loại resource không thuộc namespace\n```\n\n`--field-selector` chỉ nhận một số field, khác nhau theo loại resource ([Field Selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/)). `kubectl get all` chỉ gồm vài loại hay dùng, không gồm ConfigMap, Secret, PV...\n\n## 2. Lab\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/15-04.sh chuan-bi\n```\n\nFile ghi vào `~/cka/lab/`; câu 3, 5 ghi vào `~/cka/lab/15-04.txt`.\n\n1. `15-04-pv.txt`: các PV có nhãn `lab=15-04`, xếp theo dung lượng tăng dần, hai cột tiêu đề `NAME`, `CAPACITY`.\n2. `15-04-running.txt`: tên các Pod đang Running trong `lab-adv`, mỗi dòng một tên.\n3. Pod nào trong `lab-adv` có event Warning?\n4. `15-04-gen.yaml`: YAML của Deployment `gen`, image `nginx:1.27`, 3 bản sao. Không tạo nó trong cluster.\n5. Field nào của container ghi đè ENTRYPOINT của image?\n\n```\nbash scripts/lab/15-04.sh kiem-tra\nbash scripts/lab/15-04.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ncd ~/cka/lab\nkubectl get pv -l lab=15-04 --sort-by=.spec.capacity.storage \\\n  -o custom-columns=NAME:.metadata.name,CAPACITY:.spec.capacity.storage > 15-04-pv.txt      # 1: b, c, a\nkubectl -n lab-adv get pods --field-selector status.phase=Running \\\n  -o jsonpath='{range .items[*]}{.metadata.name}{\"\\n\"}{end}' > 15-04-running.txt          # 2: web, cache\nkubectl -n lab-adv get events --field-selector type=Warning                               # 3: report (image không có)\nkubectl create deployment gen --image=nginx:1.27 --replicas=3 --dry-run=client -o yaml > 15-04-gen.yaml   # 4\nkubectl explain pod.spec.containers.command | head -8                                      # 5: command\nprintf '3=report\\n5=command\\n' > 15-04.txt\n```\n\nCâu 2: Pod `once` đã chạy xong (`Succeeded`), Pod `report` còn `Pending` vì không kéo được image; cả hai không Running.\n\n</details>\n\n"
   },
-  "0047b-de-thu-2": {
-   "id": "0047b-de-thu-2",
+  "16-01-lightning-lab": {
+   "id": "16-01-lightning-lab",
    "kind": "lab",
-   "num": "0047b",
-   "title": "47b · Đề thử 2",
-   "src": "lessons/0047b-de-thu-2.md",
-   "html": "lessons/0047b-de-thu-2.html",
+   "num": "16-01",
+   "title": "16.1 · Lightning Lab",
+   "src": "lessons/16-01-lightning-lab.md",
+   "html": "lessons/16-01-lightning-lab.html",
    "quizzes": {},
-   "md": "# Đề thử 2\n\n15 câu, 120 phút, cluster `cka`. Đề này nặng về bảo mật, lập lịch, lưu trữ, và có một thành phần control plane bị hỏng sẵn.\n\n**Cần có:** cluster `cka`, metrics-server, cloud-provider-kind, Helm 4. **Domain:** cả 5. Thời gian: 120 phút.\n\n**Đã chạy thử** (2026-11-26) trên cluster kind tạm: chuẩn bị rồi chấm ngay cho 0%; chạy lời giải mẫu rồi chấm cho 100%. Nếu một câu bạn làm đúng mà bị chấm 0, báo giáo viên: script chấm chỉ kiểm một cách làm.\n\n## Bắt đầu\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/de-thu/de-2.sh chuan-bi\nbash scripts/de-thu/de-2.sh cham\nbash scripts/de-thu/de-2.sh don-dep\n```\n\n## Câu hỏi\n\n1. **(7%)** Cấp chứng chỉ client cho user `lan` (group `dev`) qua CertificateSigningRequest tên `lan` và duyệt nó. Cho `lan` quyền `get` và `list` Pod trong namespace `m2`.\n2. **(6%)** Tạo ClusterRole `node-viewer` (get, list, watch node) và cấp nó cho mọi thành viên group `ops`.\n3. **(7%)** Deployment `sidecar-app` trong `m2`: container chính `app` image `nginx:1.27`, và một native sidecar `log-agent` (busybox, `sleep 36000`).\n4. **(6%)** Pod `init-demo` trong `m2` kẹt ở trạng thái init. Làm nó chạy mà không sửa Pod.\n5. **(7%)** Deployment `probe-app` trong `m2` (nginx:1.27): readiness probe HTTP `GET /` cổng 80, liveness probe TCP cổng 80.\n6. **(6%)** PriorityClass `critical-batch` giá trị 100000. Pod `pc-pod` (nginx:1.27) trong `m2` dùng nó.\n7. **(7%)** Namespace `m2-quota`: container không khai limit memory thì nhận mặc định `256Mi`; namespace tối đa 5 Pod.\n8. **(7%)** Đưa `cka-worker2` vào bảo trì: không nhận Pod mới, và không còn Pod nào của ReplicaSet chạy trên đó.\n9. **(7%)** Gateway `m2-gw` (class `cloud-provider-kind`, HTTP cổng 80) và HTTPRoute `m2-route` trong `m2`: host `shop.m2.lab` tới Service `shop` cổng 80. Route phải được Gateway chấp nhận.\n10. **(7%)** Service `db-external` trong `m2` để Pod gọi tên này thì tới `db.example.com`.\n11. **(7%)** StorageClass `fast-retain` (provisioner `rancher.io/local-path`, giữ lại ổ khi xoá PVC, chỉ cấp khi có Pod dùng). PVC `data-m2` 1Gi trong `m2` dùng nó; Pod `data-user` (busybox, `sleep 3600`) gắn PVC đó và chạy.\n12. **(6%)** Pod `secure-pod` trong `m2` (busybox, `sleep 3600`): chạy với UID 1000, cấm chạy root, root filesystem chỉ đọc, bỏ mọi capability.\n13. **(7%)** Pod mới trong cluster không được xếp lịch. Tìm và sửa.\n14. **(6%)** Dùng Helm cài chart `podinfo` phiên bản `6.17.0` thành release `pi` trong namespace `m2-helm` với 2 bản.\n15. **(7%)** Ghi tên Pod dùng nhiều memory nhất trong `kube-system` vào `~/cka/de-thu/de-2-top.txt`.\n\n## Sau khi chấm\n\nBài tương ứng: 1: bài 22–23; 2: 23; 3–4: 15; 5: 16; 6: 9; 7: 8; 8: 18; 9: 35; 10: 4, 32; 11: 29; 12: 25; 13: 41; 14: 38; 15: 12. Gợi ý: câu 13 nên làm đầu tiên, vì mọi câu tạo Pod khác phụ thuộc vào nó; câu 8 làm trước các câu tạo Pod đơn lẻ, vì `drain --force` xoá Pod không có controller.\n\n## Lời giải mẫu\n\nChỉ đọc sau khi đã chấm. Lời giải nằm trong hàm `giai()` của script, mỗi câu vài lệnh:\n\n```\nsed -n '/^giai()/,/^}/p' scripts/de-thu/de-2.sh\n```\n\nSo cách của bạn với lời giải: cách khác mà vẫn được điểm là bình thường. Muốn làm lại từ đầu: `don-dep` rồi `chuan-bi`.\n\n"
+   "md": "# Lightning lab\n\nNăm câu, 30 phút, mỗi câu 20%. Mục đích là tốc độ: mỗi câu nên xong dưới 6 phút. Chưa đạt 80% trong 30 phút thì ôn lại lệnh imperative (bài 2.26) trước khi làm đề thử.\n\n**Cần có:** cluster `cka`. **Domain:** Workloads, Networking, Cluster Architecture, Troubleshooting. Thời gian: 30 phút.\n\n**Chạy trên:** kind (script chấm cần cluster kind tên `cka`; cluster khác thì đặt `CLUSTER=<tên>`).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm ngay cho 0%; chạy lời giải mẫu rồi chấm cho 100%. Câu bạn làm đúng mà bị chấm 0 thì báo giáo viên: script chấm chỉ kiểm một cách làm.\n\n## Bắt đầu\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/de-thu/lightning.sh chuan-bi\n# bấm giờ 30 phút, làm xong thì:\nbash scripts/de-thu/lightning.sh cham\nbash scripts/de-thu/lightning.sh don-dep\n```\n\n## Câu hỏi\n\n1. Trong namespace `lightning`: Pod `nhanh` image `nginx:1.27` có nhãn `tier=web`, mở ra ngoài bằng Service NodePort cố định `30090`.\n2. ServiceAccount `ci` trong `lightning` được xem (không sửa) mọi Pod ở mọi namespace.\n3. Deployment `sau` trong `lightning` (nginx:1.27, 2 bản) không bao giờ chạy trên `cka-worker`.\n4. Deployment `cham` trong `lightning` có 2 bản nhưng không bản nào sẵn sàng. Sửa.\n5. Ghi mọi image mà các Pod trong `kube-system` đang dùng vào `~/cka/de-thu/images.txt`: mỗi dòng một image, không trùng, xếp theo thứ tự chữ cái.\n\n## Gợi ý (chỉ đọc khi đã hết giờ)\n\n1. `kubectl run --labels`; `kubectl create service nodeport ... --node-port=30090` đặt selector `app=<tên>`, sửa cho khớp `tier=web` ([2.21](02-21-services-clusterip.md), [2.23](02-23-lab-services.md)).\n2. ClusterRole có sẵn `view` và một ClusterRoleBinding ([7.17](07-17-cluster-roles.md)).\n3. Node affinity `NotIn` trên `kubernetes.io/hostname` ([3.9](03-09-node-affinity.md)).\n4. `kubectl describe` một Pod, đọc readinessProbe ([5.17](05-17-self-healing-applications.md)).\n5. JSONPath `range` lồng hai lớp (Pod, container), rồi `sort -u` ([15.2](15-02-jsonpath-in-kubernetes.md)).\n\n## Lời giải mẫu\n\nChỉ đọc sau khi đã chấm. Lời giải nằm trong hàm `giai()` của script:\n\n```\nsed -n '/^giai()/,/^}/p' scripts/de-thu/lightning.sh\n```\n\nCách khác mà vẫn được điểm là bình thường. Làm lại từ đầu: `don-dep` rồi `chuan-bi`.\n\n"
   },
-  "0048b-de-thu-3": {
-   "id": "0048b-de-thu-3",
+  "17-01-mock-exam-guide": {
+   "id": "17-01-mock-exam-guide",
+   "kind": "lesson",
+   "num": "17-01",
+   "title": "17.1 · Mock Exam: Guide & Strategy",
+   "src": "lessons/17-01-mock-exam-guide.md",
+   "html": "lessons/17-01-mock-exam-guide.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Đề có một câu \"Pod mới không được xếp lịch\". Nên làm lúc nào?",
+      "options": [
+       "Cuối cùng",
+       "Sớm, trước các câu tạo Pod",
+       "Bỏ qua luôn",
+       "Sau câu JSONPath"
+      ],
+      "answer": 1,
+      "why": "Khi scheduler hỏng, mọi câu tạo Pod khác đều không đạt cho tới khi sửa xong."
+     }
+    ]
+   },
+   "md": "# Đề thử: cách làm và chiến lược\n\nBa đề thử, mỗi đề 15 câu trong 120 phút, chấm tự động bằng script, đậu từ 66% như đề thật. Làm mỗi đề trong một lần ngồi, bấm giờ, chỉ mở các trang được phép mở trong phòng thi.\n\n**Từ đã biết:** thông số bài thi ([1.2](01-02-certification.md)), lightning lab ([16.1](16-01-lightning-lab.md)). **Domain:** cả năm domain. Thời gian: khoảng 5 phút đọc.\n\n**Sau bài này bạn có:** một kế hoạch cho 120 phút: làm câu nào trước, bỏ câu nào khi kẹt.\n\n## 1. Cách chạy một đề\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/de-thu/de-1.sh chuan-bi     # tạo namespace, object hỏng, sự cố sẵn\nbash scripts/de-thu/de-1.sh cham         # chấm, in điểm từng câu\nbash scripts/de-thu/de-1.sh don-dep      # trả cluster về như cũ\nsed -n '/^giai()/,/^}/p' scripts/de-thu/de-1.sh    # lời giải mẫu, đọc sau khi chấm\n```\n\nĐề 2 và 3 gây sự cố control plane và worker node; luôn chạy `don-dep` trước khi làm lab khác. Ba đề cần cluster kind (vào node bằng `docker exec`); cluster khác tên `cka` thì đặt `CLUSTER=<tên>`.\n\n## 2. Chiến lược 120 phút\n\n1. 10 phút đầu: đọc lướt cả 15 câu, đánh dấu câu nhanh (tạo object bằng lệnh imperative, RBAC, HPA, JSONPath).\n2. Câu sự cố cluster làm sớm: các câu tạo Pod khác phụ thuộc vào nó.\n3. Làm câu nhanh trước, câu dài sau. Câu nào quá 8 phút thì ghi số câu ra giấy và bỏ qua.\n4. 15 phút cuối: quay lại câu đã bỏ; kiểm lại namespace và tên của mọi object đã tạo.\n\n## 3. Thói quen của phòng thi\n\n- Đầu mỗi câu: đổi đúng context hoặc `ssh` đúng máy mà câu chỉ định.\n- Sinh YAML bằng `--dry-run=client -o yaml`, không gõ từ đầu.\n- Sửa manifest static Pod: sao lưu ra ngoài `/etc/kubernetes/manifests`.\n- Kiểm mỗi câu bằng đúng điều đề hỏi (gọi thử Service, `auth can-i`, `get` lại object).\n\nĐạt dưới 66% ở một đề: xem bảng điểm, đọc lại bài của câu sai (mỗi đề có danh sách bài tương ứng), làm lại đề sau vài ngày.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[LF: Important Instructions CKA and CKAD](https://docs.linuxfoundation.org/tc-docs/certification/tips-cka-and-ckad)** (15 phút).\n\n"
+  },
+  "17-02-mock-exam-1": {
+   "id": "17-02-mock-exam-1",
    "kind": "lab",
-   "num": "0048b",
-   "title": "48b · Đề thử 3",
-   "src": "lessons/0048b-de-thu-3.md",
-   "html": "lessons/0048b-de-thu-3.html",
+   "num": "17-02",
+   "title": "17.2 · Mock Exam 1",
+   "src": "lessons/17-02-mock-exam-1.md",
+   "html": "lessons/17-02-mock-exam-1.html",
    "quizzes": {},
-   "md": "# Đề thử 3\n\n15 câu, 120 phút, cluster `cka`. Đề khó nhất: hai sự cố cluster cùng lúc, admission policy, Pod Security, CRD, NetworkPolicy egress, resize tại chỗ.\n\n**Cần có:** cluster `cka`, metrics-server. **Domain:** cả 5. Thời gian: 120 phút.\n\n**Đã chạy thử** (2026-11-26) trên cluster kind tạm: chuẩn bị rồi chấm ngay cho 0%; chạy lời giải mẫu rồi chấm cho 100%. Nếu một câu bạn làm đúng mà bị chấm 0, báo giáo viên: script chấm chỉ kiểm một cách làm.\n\n## Bắt đầu\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/de-thu/de-3.sh chuan-bi     # tạo thư mục ~/cka/de-thu/de-3\nbash scripts/de-thu/de-3.sh cham\nbash scripts/de-thu/de-3.sh don-dep\n```\n\n## Câu hỏi\n\n1. **(7%)** Tạo Deployment mới thì không có Pod nào xuất hiện. Tìm và sửa.\n2. **(7%)** Node `cka-worker2` NotReady. Sửa cho nó Ready lại, và vẫn Ready sau khi node khởi động lại.\n3. **(7%)** Deployment `rollout-app` trong `m3` đang kẹt ở một bản nâng cấp hỏng. Đưa nó về bản chạy được ngay trước đó (3/3 sẵn sàng).\n4. **(6%)** Đổi chiến lược của `rollout-app` để khi nâng cấp không bao giờ có Pod dư (maxSurge 0) và mỗi lần thay đúng một Pod.\n5. **(6%)** Pod `logger` trong `m3` có in một dòng lỗi. Lưu log của nó vào `~/cka/de-thu/de-3/loi.txt`.\n6. **(7%)** Thư mục `~/cka/de-thu/de-3/kustomize` có base và overlay `m3`. Sửa overlay để mọi object vào namespace `m3`, có tiền tố tên `m3-`, Deployment có 2 bản; rồi áp overlay.\n7. **(7%)** Từ nay, Deployment trong namespace `m3` không được tạo hay sửa với quá 4 bản. Dùng ValidatingAdmissionPolicy.\n8. **(7%)** Tạo namespace `m3-secure` áp Pod Security mức `restricted` (enforce). Chạy được Pod `hop-le` (busybox, `sleep 3600`) trong đó.\n9. **(6%)** Tạo CRD `backups.lab.example.com` (group `lab.example.com`, version `v1`, kind `Backup`, namespaced, có field `spec.schedule` kiểu string). Tạo Backup `nightly` trong `m3` với `schedule: \"0 2 * * *\"`.\n10. **(8%)** Mọi Pod trong `m3` chỉ được gửi lưu lượng ra tới DNS (cổng 53) và tới Pod `app=db` trong namespace `m3-db` cổng 80.\n11. **(6%)** Trên `cka-control-plane`, ghi lệnh join cho một worker mới vào `/root/join.sh`.\n12. **(6%)** HPA `hpa-app` trong `m3` cho `rollout-app` (CPU 70%, 1–4 bản) với cửa sổ ổn định khi giảm là 60 giây.\n13. **(6%)** Tạo Pod `resize-me` trong `m3` (image `registry.k8s.io/pause:3.10`, request CPU `200m`, memory `64Mi`, limit CPU `1`, memory `64Mi`), rồi nâng request CPU lên `500m` mà container không restart.\n14. **(7%)** Ghi tên và QoS class của mọi Pod trong `m3` vào `~/cka/de-thu/de-3/qos.txt`, mỗi dòng `<tên> <QoS>`. Làm câu này cuối cùng.\n15. **(7%)** Tạo ServiceAccount `ci-bot` trong `m3` và lưu một token của nó vào `~/cka/de-thu/de-3/token.txt`.\n\n## Sau khi chấm\n\nBài tương ứng: 1: bài 41; 2: 42; 3–4: 13; 5: 12; 6: 39; 7: 11; 8: 11, 25; 9: 27; 10: 26; 11: 37; 12: 17; 13: 17; 14: 44, 8; 15: 24. Câu 1 và 2 nên làm đầu tiên.\n\n## Lời giải mẫu\n\nChỉ đọc sau khi đã chấm. Lời giải nằm trong hàm `giai()` của script, mỗi câu vài lệnh:\n\n```\nsed -n '/^giai()/,/^}/p' scripts/de-thu/de-3.sh\n```\n\nSo cách của bạn với lời giải: cách khác mà vẫn được điểm là bình thường. Muốn làm lại từ đầu: `don-dep` rồi `chuan-bi`.\n\n"
+   "md": "# Đề thử 1\n\n15 câu, 120 phút, trên cluster `cka`. Mỗi câu ghi trọng số; đậu từ 66%. Chỉ mở kubernetes.io, helm.sh/docs và gateway-api.sigs.k8s.io.\n\n**Từ đã biết:** cách chạy đề ([17.1](17-01-mock-exam-guide.md)). **Domain:** cả năm. Thời gian: 120 phút.\n\n**Chạy trên:** kind (cần vào node control plane và worker).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm ngay cho 0%; chạy lời giải mẫu rồi chấm cho 100%. Câu bạn làm đúng mà bị chấm 0 thì báo giáo viên.\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/de-thu/de-1.sh chuan-bi\nbash scripts/de-thu/de-1.sh cham\nbash scripts/de-thu/de-1.sh don-dep\n```\n\n## Câu hỏi\n\n1. **(6%)** Tạo namespace `m1-app`. Trong đó tạo Deployment `api` image `nginx:1.27`, 3 bản, và Service ClusterIP `api` cổng 80 trỏ vào nó.\n2. **(6%)** Nâng `api` lên `nginx:1.28`. Ghi lý do thay đổi `len 1.28` để nó hiện ở cột CHANGE-CAUSE của `kubectl rollout history`.\n3. **(6%)** Gắn nhãn `disk=ssd` cho node `cka-worker`. Tạo Pod `cache` trong `m1-app` image `redis:7`, request `100m` CPU và `64Mi` memory, limit `128Mi` memory, chỉ chạy trên node có `disk=ssd`.\n4. **(7%)** Đặt taint `dedicated=batch:NoSchedule` lên `cka-worker2`. Tạo Pod `batch-job` trong `m1-app` (image `busybox:1.37`, lệnh `sleep 3600`) chạy trên `cka-worker2`.\n5. **(7%)** Trong `m1-app`: ConfigMap `app-cfg` với `LOG_LEVEL=debug`, Secret `app-secret` với `PASSWORD=s3cret`. Pod `cfg-reader` (busybox, `sleep 3600`) có biến `LOG_LEVEL` lấy từ ConfigMap và `PASSWORD` lấy từ Secret.\n6. **(7%)** Tạo PV `pv-m1`: 1Gi, `ReadWriteOnce`, StorageClass `manual-m1`, hostPath `/tmp/m1`. Tạo PVC `pvc-m1` trong `m1-app` xin 500Mi bind vào nó. Pod `writer` (busybox, `sleep 3600`) gắn PVC ở `/data`.\n7. **(6%)** Trong `m1-app`: ServiceAccount `deployer` được `get`, `list`, `create` Deployment trong namespace này, không hơn.\n8. **(7%)** NetworkPolicy `api-allow-frontend` trong `m1-app`: Pod `app=api` chỉ nhận lưu lượng TCP 80 từ Pod có nhãn `role=frontend` cùng namespace.\n9. **(7%)** Sao lưu etcd của cluster vào `/opt/m1-etcd.db` trên node `cka-control-plane`.\n10. **(8%)** Deployment `broken-web` trong `m1-trouble` không có Pod nào sẵn sàng. Sửa để có 2/2 sẵn sàng.\n11. **(8%)** Service `frontend` trong `m1-trouble` không dẫn tới Pod nào. Sửa Service (không sửa Deployment).\n12. **(6%)** HPA cho `api`: CPU 50%, tối thiểu 2, tối đa 5 bản.\n13. **(6%)** Ingress `api-ing` trong `m1-app`: host `api.m1.lab`, path `/` kiểu `Prefix`, tới Service `api` cổng 80.\n14. **(6%)** Ghi tên mọi node của cluster vào `~/cka/de-thu/de-1-nodes.txt` (trong WSL), mỗi dòng một tên, không có gì khác.\n15. **(7%)** Chạy static Pod `static-busy` (image `busybox:1.37`, lệnh `sleep 3600`) trên node `cka-worker`.\n\n## Sau khi chấm\n\nCâu sai thì đọc lại bài tương ứng rồi chạy `cham` lại:\n\n| Câu | Bài |\n|---|---|\n| 1–2 | [2.18](02-18-deployments.md), [5.2](05-02-rolling-updates-and-rollbacks.md) |\n| 3–4 | [3.9](03-09-node-affinity.md), [3.6](03-06-taints-and-tolerations.md), [3.12](03-12-resource-requirements-and-limits.md) |\n| 5 | [5.8](05-08-configmaps.md), [5.10](05-10-secrets.md) |\n| 6 | [8.6](08-06-persistent-volumes.md), [8.8](08-08-using-pvcs-in-pods.md) |\n| 7 | [7.15](07-15-role-based-access-controls.md), [7.19](07-19-service-accounts.md) |\n| 8 | [7.26](07-26-network-policy.md) |\n| 9 | [6.9](06-09-backup-and-restore-methods.md) |\n| 10–11 | [14.2](14-02-application-failure.md), [14.8](14-08-network-troubleshooting.md) |\n| 12 | [5.19](05-19-horizontal-pod-autoscaler.md) |\n| 13 | [9.19](09-19-ingress.md) |\n| 14 | [15.2](15-02-jsonpath-in-kubernetes.md) |\n| 15 | [3.16](03-16-static-pods.md) |\n\n## Mẹo phòng thi\n\nĐọc lướt hết 15 câu trước, làm câu nhanh trước (1, 2, 7, 12, 13, 14), để câu dài (6, 9, 15) và câu sửa lỗi (10, 11) sau.\n\n## Lời giải mẫu\n\n```\nsed -n '/^giai()/,/^}/p' scripts/de-thu/de-1.sh\n```\n\n"
+  },
+  "17-03-mock-exam-2": {
+   "id": "17-03-mock-exam-2",
+   "kind": "lab",
+   "num": "17-03",
+   "title": "17.3 · Mock Exam 2",
+   "src": "lessons/17-03-mock-exam-2.md",
+   "html": "lessons/17-03-mock-exam-2.html",
+   "quizzes": {},
+   "md": "# Đề thử 2\n\n15 câu, 120 phút, cluster `cka`. Đề này nặng về bảo mật, lập lịch, lưu trữ, và có một thành phần control plane bị hỏng sẵn.\n\n**Từ đã biết:** đề thử 1 ([17.2](17-02-mock-exam-1.md)). **Domain:** cả năm. Thời gian: 120 phút.\n\n**Chạy trên:** kind (cần vào node control plane và worker; câu 9 cần cloud-provider-kind đang chạy).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm ngay cho 0%; chạy lời giải mẫu rồi chấm cho 100%. Câu bạn làm đúng mà bị chấm 0 thì báo giáo viên.\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/de-thu/de-2.sh chuan-bi\nbash scripts/de-thu/de-2.sh cham\nbash scripts/de-thu/de-2.sh don-dep\n```\n\n## Câu hỏi\n\n1. **(7%)** Cấp chứng chỉ client cho user `lan` (group `dev`) qua CertificateSigningRequest tên `lan` và duyệt nó. Cho `lan` quyền `get` và `list` Pod trong namespace `m2`.\n2. **(6%)** Tạo ClusterRole `node-viewer` (get, list, watch node) và cấp nó cho mọi thành viên group `ops`.\n3. **(7%)** Deployment `sidecar-app` trong `m2`: container chính `app` image `nginx:1.27`, và một native sidecar `log-agent` (busybox, `sleep 36000`).\n4. **(6%)** Pod `init-demo` trong `m2` kẹt ở trạng thái init. Làm nó chạy mà không sửa Pod.\n5. **(7%)** Deployment `probe-app` trong `m2` (nginx:1.27): readiness probe HTTP `GET /` cổng 80, liveness probe TCP cổng 80.\n6. **(6%)** PriorityClass `critical-batch` giá trị 100000. Pod `pc-pod` (nginx:1.27) trong `m2` dùng nó.\n7. **(7%)** Namespace `m2-quota`: container không khai limit memory thì nhận mặc định `256Mi`; namespace tối đa 5 Pod.\n8. **(7%)** Đưa `cka-worker2` vào bảo trì: không nhận Pod mới, và không còn Pod nào của ReplicaSet chạy trên đó.\n9. **(7%)** Gateway `m2-gw` (class `cloud-provider-kind`, HTTP cổng 80) và HTTPRoute `m2-route` trong `m2`: host `shop.m2.lab` tới Service `shop` cổng 80. Route phải được Gateway chấp nhận.\n10. **(7%)** Service `db-external` trong `m2` để Pod gọi tên này thì tới `db.example.com`.\n11. **(7%)** StorageClass `fast-retain` (provisioner `rancher.io/local-path`, giữ lại ổ khi xoá PVC, chỉ cấp khi có Pod dùng). PVC `data-m2` 1Gi trong `m2` dùng nó; Pod `data-user` (busybox, `sleep 3600`) gắn PVC đó và chạy.\n12. **(6%)** Pod `secure-pod` trong `m2` (busybox, `sleep 3600`): chạy với UID 1000, cấm chạy root, root filesystem chỉ đọc, bỏ mọi capability.\n13. **(7%)** Pod mới trong cluster không được xếp lịch. Tìm và sửa.\n14. **(6%)** Dùng Helm cài chart `podinfo` phiên bản `6.17.0` thành release `pi` trong namespace `m2-helm` với 2 bản.\n15. **(7%)** Ghi tên Pod dùng nhiều memory nhất trong `kube-system` vào `~/cka/de-thu/de-2-top.txt`.\n\n## Sau khi chấm\n\n| Câu | Bài |\n|---|---|\n| 1–2 | [7.9](07-09-certificates-api.md), [7.15](07-15-role-based-access-controls.md), [7.17](07-17-cluster-roles.md) |\n| 3–4 | [5.13](05-13-multi-container-pods.md), [5.15](05-15-initcontainers.md) |\n| 5 | [5.17](05-17-self-healing-applications.md) |\n| 6 | [3.18](03-18-priority-classes.md) |\n| 7 | [3.12](03-12-resource-requirements-and-limits.md) |\n| 8 | [6.2](06-02-os-upgrades.md) |\n| 9 | [9.23](09-23-practical-guide-to-gateway-api.md) |\n| 10 | [2.20](02-20-services.md), [9.14](09-14-service-networking.md) |\n| 11 | [8.10](08-10-storage-class.md) |\n| 12 | [7.24](07-24-security-contexts.md) |\n| 13 | [14.4](14-04-control-plane-failure.md) |\n| 14 | [12.6](12-06-working-with-helm-basics.md) |\n| 15 | [4.2](04-02-monitor-cluster-components.md) |\n\nCâu 13 nên làm đầu tiên, vì mọi câu tạo Pod khác phụ thuộc vào nó. Câu 8 làm trước các câu tạo Pod đơn lẻ, vì `drain --force` xoá Pod không có controller.\n\n## Lời giải mẫu\n\n```\nsed -n '/^giai()/,/^}/p' scripts/de-thu/de-2.sh\n```\n\n"
+  },
+  "17-04-mock-exam-3": {
+   "id": "17-04-mock-exam-3",
+   "kind": "lab",
+   "num": "17-04",
+   "title": "17.4 · Mock Exam 3",
+   "src": "lessons/17-04-mock-exam-3.md",
+   "html": "lessons/17-04-mock-exam-3.html",
+   "quizzes": {},
+   "md": "# Đề thử 3\n\n15 câu, 120 phút, cluster `cka`. Đề khó nhất: hai sự cố cluster cùng lúc, admission policy, Pod Security, CRD, NetworkPolicy egress, resize tại chỗ.\n\n**Từ đã biết:** đề thử 2 ([17.3](17-03-mock-exam-2.md)). **Domain:** cả năm. Thời gian: 120 phút.\n\n**Chạy trên:** kind (cần vào node control plane và worker).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm ngay cho 0%; chạy lời giải mẫu rồi chấm cho 100%. Câu bạn làm đúng mà bị chấm 0 thì báo giáo viên.\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/de-thu/de-3.sh chuan-bi\nbash scripts/de-thu/de-3.sh cham\nbash scripts/de-thu/de-3.sh don-dep\n```\n\n## Câu hỏi\n\n1. **(7%)** Tạo Deployment mới thì không có Pod nào xuất hiện. Tìm và sửa.\n2. **(7%)** Node `cka-worker2` NotReady. Sửa cho nó Ready lại, và vẫn Ready sau khi node khởi động lại.\n3. **(7%)** Deployment `rollout-app` trong `m3` đang kẹt ở một bản nâng cấp hỏng. Đưa nó về bản chạy được ngay trước đó (3/3 sẵn sàng).\n4. **(6%)** Đổi chiến lược của `rollout-app` để khi nâng cấp không bao giờ có Pod dư (maxSurge 0) và mỗi lần thay đúng một Pod.\n5. **(6%)** Pod `logger` trong `m3` có in một dòng lỗi. Lưu log của nó vào `~/cka/de-thu/de-3/loi.txt`.\n6. **(7%)** Thư mục `~/cka/de-thu/de-3/kustomize` có base và overlay `m3`. Sửa overlay để mọi object vào namespace `m3`, có tiền tố tên `m3-`, Deployment có 2 bản; rồi áp overlay.\n7. **(7%)** Từ nay, Deployment trong namespace `m3` không được tạo hay sửa với quá 4 bản. Dùng ValidatingAdmissionPolicy.\n8. **(7%)** Tạo namespace `m3-secure` áp Pod Security mức `restricted` (enforce). Chạy được Pod `hop-le` (busybox, `sleep 3600`) trong đó.\n9. **(6%)** Tạo CRD `backups.lab.example.com` (group `lab.example.com`, version `v1`, kind `Backup`, namespaced, có field `spec.schedule` kiểu string). Tạo Backup `nightly` trong `m3` với `schedule: \"0 2 * * *\"`.\n10. **(8%)** Mọi Pod trong `m3` chỉ được gửi lưu lượng ra tới DNS (cổng 53) và tới Pod `app=db` trong namespace `m3-db` cổng 80.\n11. **(6%)** Trên `cka-control-plane`, ghi lệnh join cho một worker mới vào `/root/join.sh`.\n12. **(6%)** HPA `hpa-app` trong `m3` cho `rollout-app` (CPU 70%, 1–4 bản) với cửa sổ ổn định khi giảm là 60 giây.\n13. **(6%)** Tạo Pod `resize-me` trong `m3` (image `registry.k8s.io/pause:3.10`, request CPU `200m`, memory `64Mi`, limit CPU `1`, memory `64Mi`), rồi nâng request CPU lên `500m` mà container không restart.\n14. **(7%)** Ghi tên và QoS class của mọi Pod trong `m3` vào `~/cka/de-thu/de-3/qos.txt`, mỗi dòng `<tên> <QoS>`. Làm câu này cuối cùng.\n15. **(7%)** Tạo ServiceAccount `ci-bot` trong `m3` và lưu một token của nó vào `~/cka/de-thu/de-3/token.txt`.\n\n## Sau khi chấm\n\n| Câu | Bài |\n|---|---|\n| 1 | [14.4](14-04-control-plane-failure.md) |\n| 2 | [14.6](14-06-worker-node-failure.md) |\n| 3–4 | [5.2](05-02-rolling-updates-and-rollbacks.md) |\n| 5 | [4.4](04-04-managing-application-logs.md) |\n| 6 | [13.11](13-11-overlays.md) |\n| 7–8 | [3.23](03-23-validating-and-mutating-admission-controllers.md), [7.24](07-24-security-contexts.md) |\n| 9 | [7.30](07-30-custom-resource-definition.md) |\n| 10 | [7.27](07-27-developing-network-policies.md) |\n| 11 | [11.1](11-01-deployment-with-kubeadm-introduction.md) |\n| 12 | [5.19](05-19-horizontal-pod-autoscaler.md) |\n| 13 | [5.21](05-21-in-place-resize-of-pods.md) |\n| 14 | [15.2](15-02-jsonpath-in-kubernetes.md), [3.12](03-12-resource-requirements-and-limits.md) |\n| 15 | [7.19](07-19-service-accounts.md) |\n\nCâu 1 và 2 nên làm đầu tiên.\n\n## Lời giải mẫu\n\n```\nsed -n '/^giai()/,/^}/p' scripts/de-thu/de-3.sh\n```\n\n"
+  },
+  "18-01-bonus-lecture": {
+   "id": "18-01-bonus-lecture",
+   "kind": "lesson",
+   "num": "18-01",
+   "title": "18.1 · Bonus Lecture",
+   "src": "lessons/18-01-bonus-lecture.md",
+   "html": "lessons/18-01-bonus-lecture.html",
+   "quizzes": {},
+   "md": "# Ôn lại khoá này thế nào\n\nXong 17 phần, phần việc còn lại là giữ kỹ năng không phai cho tới ngày thi. Cách hiệu quả nhất: làm lại lab cũ không nhìn đáp án, xen kẽ nhiều phần, cách nhau vài ngày.\n\n**Domain:** cả năm. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** một lịch ôn hai tuần trước ngày thi.\n\n## Lịch ôn gợi ý\n\n| Ngày | Việc |\n|---|---|\n| Mỗi ngày | Hai lab cũ của hai phần khác nhau, bấm giờ, chạy `chuan-bi` rồi `kiem-tra` mà không mở trang bài |\n| Mỗi 3 ngày | Một lab sự cố (14.3, 14.5, 14.7) hoặc một lỗi trong `scripts/su-co/` |\n| Tuần cuối | Đề thử 1, 2, 3 (Phần 17), mỗi đề một ngày; đề nào dưới 80% thì làm lại sau 2 ngày |\n\nMọi lab của khoá chạy lại được: `bash scripts/lab/PP-BB.sh chuan-bi`. Lab có `giai` thì `don-dep` rồi `chuan-bi` để làm lại từ đầu.\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[CNCF curriculum](https://github.com/cncf/curriculum)**: đối chiếu lần cuối trước khi thi.\n\n"
+  },
+  "18-02-frequently-asked-questions": {
+   "id": "18-02-frequently-asked-questions",
+   "kind": "lesson",
+   "num": "18-02",
+   "title": "18.2 · Frequently Asked Questions",
+   "src": "lessons/18-02-frequently-asked-questions.md",
+   "html": "lessons/18-02-frequently-asked-questions.html",
+   "quizzes": {},
+   "md": "# Câu hỏi hay gặp về CKA\n\nCKA là bài thi thực hành trên terminal, không có lập trình, không có trắc nghiệm. Các con số (điểm đậu, thời gian, hiệu lực) có thể đổi; đối chiếu trang chính thức của Linux Foundation trước khi đăng ký.\n\n**Từ đã biết:** thông số bài thi ([1.2](01-02-certification.md)). Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** trả lời được năm câu hỏi dưới đây không cần tra.\n\n**Có phải viết code không?** Không. Bạn thao tác cluster bằng kubectl, YAML và lệnh Linux (systemctl, journalctl, crictl). **Được mở tài liệu không?** Có: kubernetes.io/docs, kubernetes.io/blog, helm.sh/docs, và với CKA có thêm gateway-api.sigs.k8s.io ([Resources allowed](https://docs.linuxfoundation.org/tc-docs/certification/certification-resources-allowed)). **Điểm đậu, thời gian?** 66%, 2 giờ, khoảng 15–20 câu. **Thi lại được không?** Một lần thi lại trong 12 tháng kể từ ngày mua, trừ gói không kèm thi lại. **Chứng chỉ có hiệu lực bao lâu?** 2 năm ([trang CKA](https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/), đọc 2026-11-29). **Phải thuộc apiVersion không?** Không cần: `kubectl explain <kind>` in VERSION, và `--dry-run=client -o yaml` sinh khung đúng. **Editor nào?** Bạn sẽ sửa YAML liên tục trong terminal. Chọn vim hoặc nano, luyện tới mức không phải nghĩ, và kiểm bằng `which` đầu giờ thi.\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[LF: FAQ CKA và CKAD](https://docs.linuxfoundation.org/tc-docs/certification/faq-cka-ckad)** (10 phút).\n\n"
+  },
+  "18-03-more-certification-tips": {
+   "id": "18-03-more-certification-tips",
+   "kind": "lesson",
+   "num": "18-03",
+   "title": "18.3 · More Certification Tips",
+   "src": "lessons/18-03-more-certification-tips.md",
+   "html": "lessons/18-03-more-certification-tips.html",
+   "quizzes": {},
+   "md": "# Mẹo cho ngày thi\n\nPhần lớn điểm mất oan đến từ ba việc: làm đúng việc trên sai context, không kiểm lại kết quả, và kẹt quá lâu ở một câu. Ba thói quen dưới đây chặn cả ba.\n\n**Từ đã biết:** chiến lược đề thử ([17.1](17-01-mock-exam-guide.md)). Thời gian: khoảng 4 phút.\n\n**Sau bài này bạn có:** một bộ alias gõ được từ trí nhớ trong 30 giây đầu giờ thi.\n\n## 1. 30 giây đầu\n\n```\nexport do=\"--dry-run=client -o yaml\"      # k create deploy x --image=nginx $do > x.yaml\nexport now=\"--force --grace-period 0\"     # chỉ dùng cho Pod lab; xoá cưỡng bức có thể làm mất dữ liệu\nalias k=kubectl                           # máy thi đã có sẵn k và autocompletion\n```\n\n## 2. Mỗi câu\n\n1. Chạy lệnh đổi context hoặc `ssh` mà câu cho sẵn, trước mọi thứ khác.\n2. Sinh YAML bằng `$do`, sửa, `apply`.\n3. Kiểm bằng đúng điều đề hỏi: `get` lại, gọi thử Service, `auth can-i`.\n4. Quá 8 phút: ghi số câu, bỏ qua.\n\n## 3. Bộ lệnh cứu cánh\n\n```\nkubectl explain pod.spec.containers.securityContext     # quên cấu trúc\nkubectl get events -A --sort-by=.lastTimestamp | tail   # chưa biết cái gì hỏng\ncrictl ps -a; crictl logs <id>                          # API server hoặc node lỗi\njournalctl -u kubelet --no-pager | tail                  # node NotReady\n```\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[kubectl Quick Reference](https://kubernetes.io/docs/reference/kubectl/quick-reference/)** (10 phút).\n\n"
+  },
+  "18-04-conclusion": {
+   "id": "18-04-conclusion",
+   "kind": "lesson",
+   "num": "18-04",
+   "title": "18.4 · Conclusion",
+   "src": "lessons/18-04-conclusion.md",
+   "html": "lessons/18-04-conclusion.html",
+   "quizzes": {},
+   "md": "# Tổng kết\n\nKhoá đi qua 17 phần theo năm domain của CKA v1.37, với lab chạy thật trên cluster kind ở máy bạn. Phần còn lại là đặt lịch thi khi đề thử 3 ổn định trên 80%, và áp kỹ năng vào hai cluster dev của bạn.\n\nThời gian: khoảng 2 phút.\n\n**Sau bài này bạn có:** biết bước tiếp theo của mình.\n\n| Domain | Điểm | Phần |\n|---|---|---|\n| Troubleshooting | 30% | 4, 14, và mọi lab |\n| Cluster Architecture, Installation & Configuration | 25% | 2, 6, 7, 10, 11, 12, 13 |\n| Services & Networking | 20% | 2, 7, 9 |\n| Workloads & Scheduling | 15% | 2, 3, 5 |\n| Storage | 10% | 8 |\n\nCòn hai lab chưa chạy thử được trên máy giáo viên: VPA (5.23, cần cài VPA) và các lab máy ảo (6.8, 11.2–11.4, cần sudo). Khi bạn làm chúng, dán mọi lỗi để cùng sửa.\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Trang CKA của Linux Foundation](https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/)**: đăng ký thi.\n\n"
+  },
+  "18-05-whats-next": {
+   "id": "18-05-whats-next",
+   "kind": "lesson",
+   "num": "18-05",
+   "title": "18.5 · What's Next?",
+   "src": "lessons/18-05-whats-next.md",
+   "html": "lessons/18-05-whats-next.html",
+   "quizzes": {},
+   "md": "# Sau CKA\n\nCKA mở đường cho CKS (bảo mật, đòi đã đậu CKA). CKAD đi về phía phát triển ứng dụng trên Kubernetes. Năm chứng chỉ Kubernetes của CNCF cộng CKNE tạo thành danh hiệu Kubestronaut. Với mục tiêu của bạn, bước thực tế nhất là Argo CD trên hai cluster dev.\n\nThời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** chọn được một chứng chỉ hoặc một dự án tiếp theo.\n\n| Chứng chỉ | Hình thức | Điều kiện |\n|---|---|---|\n| KCNA, KCSA | Trắc nghiệm, 90 phút | Không |\n| CKAD | Thực hành, 2 giờ, Kubernetes v1.37 | Không |\n| CKS | Thực hành, 2 giờ | Đã đậu CKA |\n\nNguồn: trang [CKS](https://training.linuxfoundation.org/certification/certified-kubernetes-security-specialist/), [CKAD](https://training.linuxfoundation.org/certification/certified-kubernetes-application-developer-ckad/) (đọc 2026-11-29). Kubestronaut: CKA, CKAD, CKS, KCNA, KCSA và CKNE; CKNE bắt buộc từ 2027-02-15.\n\n## Hướng thực hành\n\n- Argo CD trên hai cluster dev: một base Kustomize, mỗi cluster một overlay (Phần 13), Argo CD đồng bộ từ Git (mission cũ trong `backup/`).\n- Dựng lại cluster kubeadm có HA trên VM (Phần 10, 11) và tập nâng cấp (6.8).\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Kubestronaut program](https://training.linuxfoundation.org/resources/kubestronaut-program/)**.\n\n"
+  },
+  "18-06-kubernetes-updates-and-projects": {
+   "id": "18-06-kubernetes-updates-and-projects",
+   "kind": "lesson",
+   "num": "18-06",
+   "title": "18.6 · Kubernetes Update & Project Videos",
+   "src": "lessons/18-06-kubernetes-updates-and-projects.md",
+   "html": "lessons/18-06-kubernetes-updates-and-projects.html",
+   "quizzes": {},
+   "md": "# Theo kịp phiên bản mới\n\nKubernetes ra một minor mới khoảng mỗi 4 tháng; đề CKA đổi theo bản minor mới nhất sau vài tuần. Ba nơi cần theo dõi: trang Releases, bài blog release của từng bản, và repo chương trình CKA của CNCF.\n\n**Từ đã biết:** chính sách phát hành ([6.4](06-04-kubernetes-releases-and-versioning.md), [6.5](06-05-kubernetes-releases-and-support-policy.md)). Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** biết đọc mục nào của release note trước khi nâng cấp.\n\n| Nguồn | Đọc gì |\n|---|---|\n| [kubernetes.io/releases](https://kubernetes.io/releases/) | Bản nào còn được hỗ trợ, ngày hết hỗ trợ |\n| [kubernetes.io/blog](https://kubernetes.io/blog/) | Bài release của từng minor: tính năng lên GA, bị deprecate, bị xoá |\n| CHANGELOG trên GitHub | Mục \"Urgent Upgrade Notes\" trước khi nâng cấp |\n| [cncf/curriculum](https://github.com/cncf/curriculum) | Chương trình CKA theo phiên bản |\n\nVí dụ trong khoá: Ingress NGINX nghỉ hưu 2026-03-24 được ghi trong bài release v1.36 (bài 9.19); kubeadm v1.37 xoá cấu hình `v1beta3` (bài 11.1).\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Kubernetes Releases](https://kubernetes.io/releases/)**.\n\n"
   },
   "ref-chan-doan": {
    "id": "ref-chan-doan",
@@ -5870,18 +6000,36 @@ window.COURSE = {
   "lessons/14-07-lab-worker-node-failure.html": "14-07-lab-worker-node-failure",
   "lessons/14-08-network-troubleshooting.md": "14-08-network-troubleshooting",
   "lessons/14-08-network-troubleshooting.html": "14-08-network-troubleshooting",
-  "lessons/0044-jsonpath-va-custom-columns.md": "0044-jsonpath-va-custom-columns",
-  "lessons/0044-jsonpath-va-custom-columns.html": "0044-jsonpath-va-custom-columns",
-  "lessons/0044b-jsonpath-thuc-hanh.md": "0044b-jsonpath-thuc-hanh",
-  "lessons/0044b-jsonpath-thuc-hanh.html": "0044b-jsonpath-thuc-hanh",
-  "lessons/0045b-lightning-lab.md": "0045b-lightning-lab",
-  "lessons/0045b-lightning-lab.html": "0045b-lightning-lab",
-  "lessons/0046b-de-thu-1.md": "0046b-de-thu-1",
-  "lessons/0046b-de-thu-1.html": "0046b-de-thu-1",
-  "lessons/0047b-de-thu-2.md": "0047b-de-thu-2",
-  "lessons/0047b-de-thu-2.html": "0047b-de-thu-2",
-  "lessons/0048b-de-thu-3.md": "0048b-de-thu-3",
-  "lessons/0048b-de-thu-3.html": "0048b-de-thu-3",
+  "lessons/15-01-jsonpath-prerequisites.md": "15-01-jsonpath-prerequisites",
+  "lessons/15-01-jsonpath-prerequisites.html": "15-01-jsonpath-prerequisites",
+  "lessons/15-02-jsonpath-in-kubernetes.md": "15-02-jsonpath-in-kubernetes",
+  "lessons/15-02-jsonpath-in-kubernetes.html": "15-02-jsonpath-in-kubernetes",
+  "lessons/15-03-lab-jsonpath.md": "15-03-lab-jsonpath",
+  "lessons/15-03-lab-jsonpath.html": "15-03-lab-jsonpath",
+  "lessons/15-04-lab-advanced-kubectl-commands.md": "15-04-lab-advanced-kubectl-commands",
+  "lessons/15-04-lab-advanced-kubectl-commands.html": "15-04-lab-advanced-kubectl-commands",
+  "lessons/16-01-lightning-lab.md": "16-01-lightning-lab",
+  "lessons/16-01-lightning-lab.html": "16-01-lightning-lab",
+  "lessons/17-01-mock-exam-guide.md": "17-01-mock-exam-guide",
+  "lessons/17-01-mock-exam-guide.html": "17-01-mock-exam-guide",
+  "lessons/17-02-mock-exam-1.md": "17-02-mock-exam-1",
+  "lessons/17-02-mock-exam-1.html": "17-02-mock-exam-1",
+  "lessons/17-03-mock-exam-2.md": "17-03-mock-exam-2",
+  "lessons/17-03-mock-exam-2.html": "17-03-mock-exam-2",
+  "lessons/17-04-mock-exam-3.md": "17-04-mock-exam-3",
+  "lessons/17-04-mock-exam-3.html": "17-04-mock-exam-3",
+  "lessons/18-01-bonus-lecture.md": "18-01-bonus-lecture",
+  "lessons/18-01-bonus-lecture.html": "18-01-bonus-lecture",
+  "lessons/18-02-frequently-asked-questions.md": "18-02-frequently-asked-questions",
+  "lessons/18-02-frequently-asked-questions.html": "18-02-frequently-asked-questions",
+  "lessons/18-03-more-certification-tips.md": "18-03-more-certification-tips",
+  "lessons/18-03-more-certification-tips.html": "18-03-more-certification-tips",
+  "lessons/18-04-conclusion.md": "18-04-conclusion",
+  "lessons/18-04-conclusion.html": "18-04-conclusion",
+  "lessons/18-05-whats-next.md": "18-05-whats-next",
+  "lessons/18-05-whats-next.html": "18-05-whats-next",
+  "lessons/18-06-kubernetes-updates-and-projects.md": "18-06-kubernetes-updates-and-projects",
+  "lessons/18-06-kubernetes-updates-and-projects.html": "18-06-kubernetes-updates-and-projects",
   "reference/chan-doan.md": "ref-chan-doan",
   "reference/chan-doan.html": "ref-chan-doan",
   "reference/kubectl-phong-thi.md": "ref-kubectl-phong-thi",
