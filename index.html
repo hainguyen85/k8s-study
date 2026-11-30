@@ -517,8 +517,18 @@ window.COURSE = {
   {
    "title": "13 · Kustomize Basics",
    "items": [
-    "0039-kustomize",
-    "0039b-kustomize-thuc-hanh"
+    "13-01-kustomize-problem-statement",
+    "13-02-kustomize-vs-helm",
+    "13-03-kustomize-installation",
+    "13-04-kustomization-yaml",
+    "13-05-kustomize-output",
+    "13-06-managing-directories",
+    "13-07-common-transformers",
+    "13-08-image-transformers",
+    "13-09-patches-intro",
+    "13-10-patches-dictionary-and-list",
+    "13-11-overlays",
+    "13-12-components"
    ]
   },
   {
@@ -4846,99 +4856,295 @@ window.COURSE = {
    "quizzes": {},
    "md": "# Vòng đời release: upgrade, history, rollback\n\nMỗi `upgrade` và `rollback` tạo một revision mới; `history` liệt kê chúng; `rollback` quay về một revision cũ bằng cách tạo revision mới. Bẫy lớn nhất: upgrade mà không nói gì về values thì values cũ bị bỏ.\n\n**Từ đã biết:** đặt giá trị ([12.7](12-07-customizing-chart-parameters.md)), release Secret ([12.4](12-04-helm-components.md)). **Từ mới:** `helm upgrade`, `--reuse-values`, `--reset-then-reuse-values`, `helm history`, `helm rollback`. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (cần mạng để tải chart).\n\n**Đã chạy thử** trên cluster kind v1.37 với Helm v4.3.2: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5. Đầu ra trong phần 1 là bản thật.\n\n## 1. Ba cách xử lý values khi upgrade\n\nRelease `web` cài với `--set replicaCount=2`. Upgrade chỉ đặt `ui.message`:\n\n```\n$ helm upgrade web podinfo-lab/podinfo --version 6.16.0 -n demo2 --set ui.message=\"xin chao\"\n$ kubectl -n demo2 get deploy web-podinfo -o jsonpath='{.spec.replicas}'\n1\n$ helm get values web -n demo2\nUSER-SUPPLIED VALUES:\nui:\n  message: xin chao\n```\n\n| Cờ | Values của lần trước | Mặc định của chart mới |\n|---|---|---|\n| (không cờ) | Bỏ | Dùng |\n| `--reuse-values` | Giữ | Không dùng: chart mới thêm khoá thì có thể lỗi |\n| `--reset-then-reuse-values` | Giữ | Dùng, rồi ghép values cũ lên trên |\n\nKhi chạy thử, nâng podinfo 6.15.0 lên 6.17.0 bằng `--reuse-values` lỗi: `executing \"podinfo/templates/tests/spiffe.yaml\" at <.Values.spiffe.enabled>: nil pointer evaluating interface {}.enabled`. Chart 6.17.0 có khoá `spiffe` mới, mà values cũ không có. Đổi chart version thì dùng `--reset-then-reuse-values` (mô tả của cờ trong `helm upgrade --help`, [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/)).\n\n## 2. Lab\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/12-08.sh chuan-bi     # release app: podinfo 6.15.0, replicaCount=2, namespace lab-life\n```\n\nCâu 4–5: ghi vào `~/cka/lab/12-08.txt`.\n\n1. Đặt `ui.message` của `app` thành `phien ban 2`, vẫn chart 6.15.0, vẫn 2 bản sao.\n2. Nâng `app` lên chart 6.17.0, giữ cả hai giá trị trên.\n3. Quay `app` về revision 1.\n4. Lúc này `app` có bao nhiêu revision trong history?\n5. Secret lưu revision 2 của `app` tên gì?\n\n```\nbash scripts/lab/12-08.sh kiem-tra\nbash scripts/lab/12-08.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nhelm -n lab-life upgrade app podinfo-lab/podinfo --version 6.15.0 --reuse-values --set ui.message=\"phien ban 2\"   # 1\nhelm -n lab-life upgrade app podinfo-lab/podinfo --version 6.17.0 --reset-then-reuse-values                       # 2\nhelm -n lab-life rollback app 1                                                                                   # 3\nhelm -n lab-life history app          # 4: đếm số dòng revision; làm đúng một lần mỗi câu thì là 4\nkubectl -n lab-life get secret -l owner=helm,name=app    # 5: sh.helm.release.v1.app.v2\n```\n\nCâu 3: rollback không xoá revision; nó tạo revision mới với DESCRIPTION `Rollback to 1`, giống `kubectl rollout undo`.\n\n</details>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[helm upgrade](https://helm.sh/docs/helm/helm_upgrade/)** (10 phút), [helm rollback](https://helm.sh/docs/helm/helm_rollback/).\n\n"
   },
-  "0039-kustomize": {
-   "id": "0039-kustomize",
+  "13-01-kustomize-problem-statement": {
+   "id": "13-01-kustomize-problem-statement",
    "kind": "lesson",
-   "num": "0039",
-   "title": "39 · Kustomize: base, overlay, patch, component",
-   "src": "lessons/0039-kustomize.md",
-   "html": "lessons/0039-kustomize.html",
+   "num": "13-01",
+   "title": "13.1 · Kustomize: Problem Statement & Ideology",
+   "src": "lessons/13-01-kustomize-problem-statement.md",
+   "html": "lessons/13-01-kustomize-problem-statement.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "configMapGenerator sinh ConfigMap app-cfg-<hash>. Đổi một literal thì chuyện gì xảy ra khi apply?",
+      "q": "File base của Kustomize khác template của Helm ở điểm nào?",
       "options": [
-       "ConfigMap cũ được sửa tại chỗ, Pod không đổi",
-       "Lỗi vì tên ConfigMap bị trùng",
-       "ConfigMap mới tên khác, Deployment trỏ sang nó và rollout",
-       "Kustomize bỏ qua thay đổi vì đã có hash"
-      ],
-      "answer": 2,
-      "why": "Hash tính theo nội dung; tên mới làm template của Deployment đổi, nên Pod được tạo lại với cấu hình mới."
-     },
-     {
-      "q": "Overlay dev có resources: [../../base]. Base có cần biết gì về dev không?",
-      "options": [
-       "Không, base độc lập, apply thẳng được",
-       "Có, base phải liệt kê mọi overlay",
-       "Có, base phải có namePrefix trống",
-       "Không, nhưng base phải là chart Helm"
-      ],
-      "answer": 0,
-      "why": "Chiều tham chiếu chỉ từ overlay về base. Base là YAML thường, kubectl apply -k base vẫn chạy."
-     },
-     {
-      "q": "Patch nào hợp nhất để \"đặt replicas của Deployment web thành 5\" mà không viết lại YAML?",
-      "options": [
-       "configMapGenerator với REPLICAS=5",
-       "namePrefix: replicas-5-",
-       "images với newTag: \"5\"",
-       "Field replicas hoặc một patch JSON 6902 replace /spec/replicas"
-      ],
-      "answer": 3,
-      "why": "replicas là transformer chuyên cho việc này; JSON 6902 cũng làm được. Ba cách còn lại không đụng spec.replicas."
-     }
-    ]
-   },
-   "md": "# Kustomize: base, overlay, patch, component\n\nKustomize sửa YAML thường mà không dùng template: một bộ manifest gốc (base), và mỗi môi trường là một lớp chồng (overlay) chỉ ghi phần khác. Nó có sẵn trong kubectl: `kubectl kustomize` để xem, `kubectl apply -k` để áp.\n\n**Từ đã biết:** Deployment, ConfigMap, label ([bài 3](0003-pod-replicaset-deployment.md), [bài 14](0014-cau-hinh-ung-dung.md)), `kubectl apply` ([bài 5](0005-imperative-va-declarative.md)), Helm ([bài 38](0038-helm.md)). **Từ mới:** `kustomization.yaml`, resources, base, overlay, transformer (`namePrefix`, `namespace`, `labels`, `images`, `replicas`), patch (strategic merge, JSON 6902), generator, component. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** đọc một overlay và nói được YAML cuối cùng khác base ở đâu, trước khi chạy lệnh.\n\n## 1. Vấn đề và cách giải\n\nKustomize \"lets you customize raw, template-free YAML files for multiple purposes, leaving the original YAML untouched and usable as is\" ([kustomize README](https://github.com/kubernetes-sigs/kustomize)). Khác Helm: không có chỗ trống `{{ }}`; base là YAML hợp lệ, apply thẳng được. Nó có trong kubectl từ v1.14 ([Declarative Management of Kubernetes Objects Using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)).\n\n```\nkubectl kustomize ./overlays/dev        # in YAML cuối cùng, không đụng cluster\nkubectl apply -k ./overlays/dev         # tạo hoặc cập nhật\nkubectl delete -k ./overlays/dev\n```\n\n## 2. `kustomization.yaml`\n\n```\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:              # file YAML, thư mục có kustomization, hoặc URL\n- deployment.yaml\n- service.yaml\nnamespace: shop         # gán namespace cho mọi object\nnamePrefix: dev-        # thêm tiền tố vào tên\nlabels:\n- pairs:\n    team: data\n  includeSelectors: true\nimages:                 # đổi image mà không sửa YAML\n- name: nginx\n  newTag: \"1.28\"\nreplicas:\n- name: web\n  count: 2\nconfigMapGenerator:     # sinh ConfigMap, tên có đuôi hash\n- name: app-cfg\n  literals:\n  - CHE_DO=dev\n```\n\n- **Transformer** đổi mọi object: `namespace`, `namePrefix`/`nameSuffix`, `labels` (`commonLabels` cũ vẫn chạy), `commonAnnotations`, `images`, `replicas`.\n- **Generator** (`configMapGenerator`, `secretGenerator`) sinh ConfigMap/Secret với đuôi hash theo nội dung, và tự sửa mọi chỗ tham chiếu tới nó. Đổi nội dung là đổi tên, nên Deployment tự rollout.\n- `namePrefix` đổi tên mọi object, và Kustomize sửa luôn các tham chiếu nó biết (tên ConfigMap trong Deployment, tên Service trong Ingress...). Tên nằm trong chuỗi tự do, như một biến môi trường chứa tên Service, thì nó không đụng tới.\n\n## 3. Base và overlay\n\n```\napp/\n├── base/\n│   ├── deployment.yaml\n│   ├── service.yaml\n│   └── kustomization.yaml       # resources: [deployment.yaml, service.yaml]\n└── overlays/\n    ├── dev/kustomization.yaml   # resources: [../../base] + namePrefix, replicas...\n    └── prod/kustomization.yaml\n```\n\nOverlay ghi `resources: - ../../base` rồi thêm thay đổi. Base không biết gì về overlay.\n\n## 4. Patch\n\nField `patches` (thay cho `patchesStrategicMerge`/`patchesJson6902` cũ) nhận hai loại:\n\n```\npatches:\n- path: tang-bo-nho.yaml            # strategic merge: một mảnh YAML có kind + name\n- target:                           # JSON 6902: danh sách thao tác\n    kind: Deployment\n    name: web\n  patch: |-\n    - op: replace\n      path: /spec/replicas\n      value: 5\n```\n\nStrategic merge ghép mảnh YAML vào object cùng `kind` và `name`; danh sách `containers` được ghép theo `name` của container. JSON 6902 chỉ đúng đường dẫn và thao tác (`add`, `replace`, `remove`).\n\n## 5. Component\n\nMột phần cấu hình dùng lại được cho nhiều overlay (vd \"bật giám sát\"), khai `kind: Component` với `apiVersion: kustomize.config.k8s.io/v1alpha1`; overlay kéo vào bằng `components: - ../../components/monitoring`. Khác base: component được áp lên *kết quả* của overlay, nên patch trong nó thấy object của base.\n\n## 6. Helm hay Kustomize\n\n|  | Helm | Kustomize |\n|---|---|---|\n| Cách sửa | Template + values | Patch trên YAML thường |\n| Đóng gói, phiên bản, rollback | Có (chart, release, revision) | Không: chỉ sinh YAML |\n| Hợp với | Cài phần mềm của bên khác (chart có sẵn) | Biến thể theo môi trường của YAML của mình |\n\n## Mẹo phòng thi\n\n- Luôn `kubectl kustomize <dir>` trước `apply -k`: xem đúng YAML sắp áp.\n- Không nhớ field: `kubectl kustomize` báo lỗi khá rõ; tra mẫu trên trang Kustomization của kubernetes.io (được mở trong phòng thi).\n- `kubectl apply -k` nhận thư mục, không nhận file: trỏ vào thư mục chứa `kustomization.yaml`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Declarative Management of Kubernetes Objects Using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)** (30 phút): generator, transformer, patch, base và overlay, với ví dụ chạy được.\n\n",
-   "pair": "0039b-kustomize-thuc-hanh"
-  },
-  "0039b-kustomize-thuc-hanh": {
-   "id": "0039b-kustomize-thuc-hanh",
-   "kind": "lab",
-   "num": "0039b",
-   "title": "39b · Kustomize: thực hành",
-   "src": "lessons/0039b-kustomize-thuc-hanh.md",
-   "html": "lessons/0039b-kustomize-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Patch trong overlay prod nhắm name: web, nhưng kết quả là prod-web. Patch có tác dụng không?",
-      "options": [
-       "Không, phải nhắm prod-web",
-       "Có, patch nhắm tên gốc trong base",
-       "Chỉ có tác dụng với JSON 6902",
-       "Có, nhưng tạo thêm một Deployment web"
+       "Base phải viết bằng JSON",
+       "Base là YAML hợp lệ, áp thẳng được",
+       "Base chỉ chứa ConfigMap",
+       "Base nằm trong cluster"
       ],
       "answer": 1,
-      "why": "Lab: replicas 5 và memory 256Mi có trên prod-web. Patch được áp lên object theo tên gốc trước khi namePrefix đổi tên."
-     },
-     {
-      "q": "Đổi literal của configMapGenerator rồi apply -k. ConfigMap cũ?",
-      "options": [
-       "Bị xoá tự động",
-       "Được sửa tại chỗ",
-       "Bị đổi tên thành tên mới",
-       "Vẫn còn, apply không dọn"
-      ],
-      "answer": 3,
-      "why": "Lab: hai ConfigMap dev-app-cfg-... cùng tồn tại. apply chỉ tạo/sửa object có trong output."
-     },
-     {
-      "q": "Component khác overlay ở chỗ nào?",
-      "options": [
-       "Component là mảnh dùng lại, được áp lên kết quả của overlay kéo nó vào",
-       "Component thay thế hoàn toàn base",
-       "Component chỉ chứa ConfigMap",
-       "Component phải được apply riêng bằng kubectl"
-      ],
-      "answer": 0,
-      "why": "kind: Component được kéo vào bằng components:, và patch của nó thấy object của base/overlay (lab: annotation trên prod-web)."
+      "why": "Kustomize không có chỗ trống {{ }}; base là manifest bình thường."
      }
     ]
    },
-   "md": "# Kustomize: thực hành\n\nMột base, hai overlay (dev đổi image, số bản, nhãn, ConfigMap; prod thêm patch strategic merge, patch JSON 6902 và một component), áp dev, đổi ConfigMap để thấy hash đổi, và render một base từ URL.\n\n**Từ đã biết:** base, overlay, transformer, generator, patch, component ([bài 39](0039-kustomize.md)). **Từ mới:** `behavior: merge` của generator. **Domain:** Cluster Architecture. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** cây thư mục `app/` với base, hai overlay, một component, và đã áp dev lên cluster.\n\n**Đã chạy thử trên máy bạn (2026-11-26)**; \"Mong đợi\" là đầu ra thật. Đuôi hash sẽ giống nếu nội dung giống.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 39: overlay tham chiếu base bằng field nào? Generator làm gì với tên ConfigMap?\n\n### Bước 1 · Base\n\n```\nmkdir -p ~/cka/m12 && cd ~/cka/m12\nmkdir -p app/base app/overlays/dev app/overlays/prod app/components/giam-sat\nkubectl create deployment web --image=nginx:1.27 --dry-run=client -o yaml > app/base/deployment.yaml\nkubectl create service clusterip web --tcp=80:80 --dry-run=client -o yaml > app/base/service.yaml\nsed -i 's/^        resources: {}$/        resources: {}\\n        envFrom:\\n        - configMapRef:\\n            name: app-cfg/' app/base/deployment.yaml\ncat > app/base/kustomization.yaml <<'EOF'\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n- deployment.yaml\n- service.yaml\nconfigMapGenerator:\n- name: app-cfg\n  literals:\n  - CHE_DO=base\nEOF\nkubectl kustomize app/base | grep -E \"^kind:|  name:|image:|CHE_DO\"\n```\n\nMong đợi: ba object. ConfigMap tên `app-cfg-c28m4hdf8b` (đuôi hash), `CHE_DO: base`. Trong Deployment, tham chiếu `configMapRef` đã tự đổi thành `name: app-cfg-c28m4hdf8b`, dù file gốc ghi `app-cfg`.\n\nTôi đã xong bước 1\n\n### Bước 2 · Overlay dev: transformer\n\n```\ncat > app/overlays/dev/kustomization.yaml <<'EOF'\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n- ../../base\nnamespace: dev\nnamePrefix: dev-\nlabels:\n- pairs:\n    moi-truong: dev\nimages:\n- name: nginx\n  newTag: \"1.28\"\nreplicas:\n- name: web\n  count: 2\nconfigMapGenerator:\n- name: app-cfg\n  behavior: merge\n  literals:\n  - CHE_DO=dev\nEOF\nkubectl kustomize app/overlays/dev | grep -E \"^kind:|^  name:|namespace:|image:|replicas:|moi-truong|CHE_DO\"\n```\n\nMong đợi: mọi object có `namespace: dev`, nhãn `moi-truong: dev`, tên có tiền tố: `dev-web`, `dev-app-cfg-528bgcckdg` (hash khác vì nội dung khác). `CHE_DO: dev`, `replicas: 2`, `image: nginx:1.28`. Base không đổi gì.\n\nTôi đã xong bước 2\n\n### Bước 3 · Overlay prod: patch và component\n\n```\ncat > app/overlays/prod/tang-tai-nguyen.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  template:\n    spec:\n      containers:\n      - name: nginx\n        resources:\n          limits:\n            memory: 256Mi\nEOF\ncat > app/components/giam-sat/kustomization.yaml <<'EOF'\napiVersion: kustomize.config.k8s.io/v1alpha1\nkind: Component\npatches:\n- target:\n    kind: Deployment\n  patch: |-\n    - op: add\n      path: /spec/template/metadata/annotations\n      value:\n        prometheus.io/scrape: \"true\"\nEOF\ncat > app/overlays/prod/kustomization.yaml <<'EOF'\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n- ../../base\nnamespace: prod\nnamePrefix: prod-\npatches:\n- path: tang-tai-nguyen.yaml\n- target:\n    kind: Deployment\n    name: web\n  patch: |-\n    - op: replace\n      path: /spec/replicas\n      value: 5\ncomponents:\n- ../../components/giam-sat\nEOF\nkubectl kustomize app/overlays/prod | grep -E \"^kind:|^  name:|replicas:|memory:|prometheus|image:\"\n```\n\nMong đợi: `prod-web` có `replicas: 5` (JSON 6902), `memory: 256Mi` (strategic merge: ghép vào đúng container `nginx`), annotation `prometheus.io/scrape: \"true\"` (component), image vẫn `nginx:1.27`. Patch nhắm `name: web`, tên trong base, dù kết quả là `prod-web`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Áp dev, đổi cấu hình\n\n```\nkubectl create ns dev\nkubectl apply -k app/overlays/dev\nkubectl -n dev rollout status deploy/dev-web\nkubectl -n dev get deploy,cm,svc\nP=$(kubectl -n dev get pod -l app=web -o jsonpath='{.items[0].metadata.name}'); kubectl -n dev exec $P -- printenv CHE_DO\nsed -i 's/CHE_DO=dev/CHE_DO=dev2/' app/overlays/dev/kustomization.yaml\nkubectl apply -k app/overlays/dev\nkubectl -n dev get cm\n```\n\nMong đợi: `configmap/dev-app-cfg-528bgcckdg created`, `service/dev-web created`, `deployment.apps/dev-web created`; Pod in `dev`. Đổi literal: `configmap/dev-app-cfg-f9g9ggmb62 created`, `deployment.apps/dev-web configured` (Deployment trỏ tên mới, nên rollout). Nhưng ConfigMap cũ `dev-app-cfg-528bgcckdg` vẫn nằm đó: `apply` không dọn object không còn trong output.\n\nTôi đã xong bước 4\n\n### Bước 5 · Base từ URL, dọn dẹp\n\n```\nkubectl kustomize \"https://github.com/kubernetes-sigs/kustomize//examples/helloWorld?ref=v3.3.1\" | grep \"^kind:\"\nkubectl delete -k app/overlays/dev\nkubectl delete ns dev\n```\n\nMong đợi: `kind: ConfigMap`, `kind: Service`, `kind: Deployment`: kustomize tải thư mục từ Git và render, giống cách nhiều dự án phát hành manifest cài đặt. `delete -k` xoá Service và Deployment trong output hiện tại; ConfigMap cũ mất cùng namespace.\n\nTôi đã xong bước 5\n\n## Mẹo phòng thi\n\nĐề \"áp kustomization trong /opt/x\": `kubectl kustomize /opt/x` để xem, rồi `kubectl apply -k /opt/x`. Namespace trong output phải tồn tại trước (hoặc có object Namespace trong resources).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Kustomize: kustomization reference](https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/)** (tham khảo): mọi field của `kustomization.yaml`; trang này không được mở trong phòng thi, nên học mẫu trên kubernetes.io.\n\n",
-   "pair": "0039-kustomize"
+   "md": "# Kustomize giải quyết gì\n\nCùng một ứng dụng chạy ở dev, staging, prod, khác nhau vài chỗ: số bản sao, image, namespace. Chép ba bộ YAML thì sửa một chỗ phải sửa ba lần. Kustomize giữ một bộ YAML gốc (base) và cho mỗi môi trường một lớp chồng (overlay) chỉ ghi phần khác.\n\n**Từ đã biết:** Deployment, `kubectl apply` ([2.27](02-27-kubectl-apply.md)), Helm ([12.1](12-01-helm-introduction.md)). **Từ mới:** Kustomize, base, overlay. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** nói được vì sao Kustomize không cần template.\n\n## 1. Vấn đề\n\n| Môi trường | Bản sao | Image |\n|---|---|---|\n| dev | 1 | nginx:1.28 |\n| prod | 5 | nginx:1.27 |\n\nHai thư mục YAML gần giống nhau sẽ lệch nhau dần: sửa base ở một chỗ, quên chỗ kia.\n\n## 2. Ý tưởng\n\nKustomize \"lets you customize raw, template-free YAML files for multiple purposes, leaving the original YAML untouched and usable as is\" ([kustomize README](https://github.com/kubernetes-sigs/kustomize)).\n\n- **Base:** YAML thường, hợp lệ, `kubectl apply` được ngay.\n- **Overlay:** trỏ tới base và ghi thay đổi (bản sao, image, namespace, patch).\n- Kết quả là YAML cuối cùng; Kustomize không cài, không nhớ gì trong cluster.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[kustomize README](https://github.com/kubernetes-sigs/kustomize)** (5 phút).\n\n"
+  },
+  "13-02-kustomize-vs-helm": {
+   "id": "13-02-kustomize-vs-helm",
+   "kind": "lesson",
+   "num": "13-02",
+   "title": "13.2 · Kustomize vs Helm",
+   "src": "lessons/13-02-kustomize-vs-helm.md",
+   "html": "lessons/13-02-kustomize-vs-helm.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Muốn quay lui về bản trước bằng một lệnh, công cụ nào có sẵn khả năng này?",
+      "options": [
+       "Kustomize",
+       "Helm",
+       "Cả hai",
+       "Không cái nào"
+      ],
+      "answer": 1,
+      "why": "Helm lưu release theo revision và có helm rollback; Kustomize chỉ sinh YAML."
+     }
+    ]
+   },
+   "md": "# Kustomize hay Helm\n\nHelm đóng gói và quản lý vòng đời: chart, release, revision, rollback. Kustomize chỉ biến đổi YAML: đọc file, ghi ra YAML mới. Hai thứ hay dùng chung: cài phần mềm bên ngoài bằng Helm, quản lý YAML của mình bằng Kustomize.\n\n**Từ đã biết:** Helm (Phần 12), ý tưởng Kustomize ([13.1](13-01-kustomize-problem-statement.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 4 phút.\n\n**Sau bài này bạn có:** chọn đúng công cụ cho hai tình huống: cài cert-manager, và giữ manifest của mình cho dev và prod.\n\n|  | Helm | Kustomize |\n|---|---|---|\n| Cách sửa | Template + values | Biến đổi và patch trên YAML thường |\n| Đóng gói, phiên bản | Chart có `version`, repository | Không; chỉ là thư mục |\n| Lịch sử, rollback | Release, revision, `helm rollback` | Không; Kustomize không lưu gì trong cluster |\n| Cài đặt | CLI `helm` riêng | Có sẵn trong kubectl: `kubectl kustomize`, `kubectl apply -k` |\n| Hợp với | Phần mềm của bên khác (chart có sẵn) | Biến thể theo môi trường của YAML của mình |\n\nArgo CD dùng cả hai: nó render chart bằng `helm template` và render thư mục Kustomize, rồi tự áp kết quả.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Declarative Management of Kubernetes Objects Using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)** (30 phút).\n\n"
+  },
+  "13-03-kustomize-installation": {
+   "id": "13-03-kustomize-installation",
+   "kind": "lesson",
+   "num": "13-03",
+   "title": "13.3 · Installation & Setup",
+   "src": "lessons/13-03-kustomize-installation.md",
+   "html": "lessons/13-03-kustomize-installation.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Phòng thi chỉ có kubectl. Lệnh nào in YAML cuối cùng của thư mục /opt/app?",
+      "options": [
+       "kustomize build /opt/app",
+       "kubectl kustomize /opt/app",
+       "kubectl apply -f /opt/app",
+       "helm template /opt/app"
+      ],
+      "answer": 1,
+      "why": "kubectl có Kustomize bên trong; kustomize build cần CLI riêng."
+     }
+    ]
+   },
+   "md": "# Kustomize có sẵn trong kubectl\n\nkubectl có Kustomize bên trong: `kubectl kustomize <thư mục>` in YAML, `kubectl apply -k <thư mục>` áp nó. Bản CLI `kustomize` riêng chỉ cần khi muốn bản mới hơn hoặc lệnh `kustomize edit`.\n\n**Từ đã biết:** Kustomize vs Helm ([13.2](13-02-kustomize-vs-helm.md)). **Từ mới:** `kubectl kustomize`, `-k`, CLI `kustomize`. **Domain:** Cluster Architecture. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** biết bản Kustomize trong kubectl của bạn.\n\n**Đã chạy thử** trong WSL của bạn: kubectl v1.37.2 có Kustomize v5.8.1; CLI `kustomize` riêng chưa cài.\n\n```\n$ kubectl version --client\nClient Version: v1.37.2\nKustomize Version: v5.8.1\n```\n\nKustomize có trong kubectl từ v1.14 ([Managing objects using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)).\n\n## CLI riêng (tuỳ chọn)\n\n```\ncurl -s \"https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh\" | bash\nsudo mv kustomize /usr/local/bin/\nkustomize version\nkustomize build overlays/dev        # giống kubectl kustomize overlays/dev\nkustomize edit fix                  # đổi field cũ (commonLabels...) sang field mới\n```\n\nNguồn: [Install Kustomize](https://kubectl.docs.kubernetes.io/installation/kustomize/). Lệnh `kustomize edit fix` được nhắc trong cảnh báo của chính kubectl khi gặp field cũ (bài 13.7).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Managing objects using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)** (đoạn mở đầu).\n\n"
+  },
+  "13-04-kustomization-yaml": {
+   "id": "13-04-kustomization-yaml",
+   "kind": "lesson",
+   "num": "13-04",
+   "title": "13.4 · The kustomization.yaml File",
+   "src": "lessons/13-04-kustomization-yaml.md",
+   "html": "lessons/13-04-kustomization-yaml.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Thư mục có deployment.yaml, service.yaml, ingress.yaml; resources chỉ ghi hai file đầu. kubectl kustomize in ra mấy object?",
+      "options": [
+       "1",
+       "2",
+       "3",
+       "Lỗi thiếu file"
+      ],
+      "answer": 1,
+      "why": "Kustomize chỉ đọc những gì có trong resources."
+     },
+     {
+      "q": "Đổi literal trong configMapGenerator rồi apply -k. Tên ConfigMap thế nào?",
+      "options": [
+       "Giữ nguyên",
+       "Đổi đuôi hash, Deployment trỏ tên mới",
+       "Bị xoá",
+       "Thêm số phiên bản -v2"
+      ],
+      "answer": 1,
+      "why": "Hash tính theo nội dung; Kustomize sửa luôn tham chiếu, nên Pod được tạo lại với cấu hình mới."
+     }
+    ]
+   },
+   "md": "# File kustomization.yaml\n\nMỗi thư mục Kustomize có một file `kustomization.yaml`. Nó liệt kê tài nguyên đầu vào (`resources`), rồi các biến đổi áp lên chúng (namespace, tên, nhãn, image, patch). Kustomize đọc file này và in YAML cuối cùng.\n\n**Từ đã biết:** `kubectl kustomize` ([13.3](13-03-kustomize-installation.md)). **Từ mới:** `resources`, transformer, generator. **Domain:** Cluster Architecture. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** đọc một `kustomization.yaml` và nói mỗi dòng làm gì.\n\n```\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:              # đầu vào: file YAML, thư mục có kustomization, hoặc URL\n- deployment.yaml\n- service.yaml\nnamespace: shop         # transformer: gán namespace cho mọi object\nnamePrefix: dev-        # transformer: thêm tiền tố vào tên\nimages:                 # transformer: đổi image mà không sửa deployment.yaml\n- name: nginx\n  newTag: \"1.28\"\nconfigMapGenerator:     # generator: sinh ConfigMap, tên có đuôi hash\n- name: app-cfg\n  literals:\n  - CHE_DO=dev\n```\n\n- **resources:** chỉ liệt kê file mà Kustomize sẽ đọc; file không có trong danh sách thì bị bỏ qua.\n- **Transformer:** sửa object có sẵn (bài 13.7, 13.8). **Patch:** sửa một chỗ cụ thể (bài 13.9, 13.10).\n- **Generator:** sinh ConfigMap hoặc Secret có đuôi hash theo nội dung, và tự sửa mọi chỗ tham chiếu tới nó. Đổi nội dung là đổi tên, nên Deployment tự rollout.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Managing objects using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)** (30 phút).\n\n"
+  },
+  "13-05-kustomize-output": {
+   "id": "13-05-kustomize-output",
+   "kind": "lesson",
+   "num": "13-05",
+   "title": "13.5 · Kustomize Output & apiVersion/Kind",
+   "src": "lessons/13-05-kustomize-output.md",
+   "html": "lessons/13-05-kustomize-output.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "kubectl apply -k nhận đối số gì?",
+      "options": [
+       "File kustomization.yaml",
+       "Thư mục chứa kustomization.yaml",
+       "Tên một Deployment",
+       "URL của chart"
+      ],
+      "answer": 1,
+      "why": "-k trỏ vào thư mục; kubectl tự tìm kustomization.yaml trong đó."
+     },
+     {
+      "q": "Đổi nội dung ConfigMap sinh bởi generator rồi apply -k. ConfigMap cũ thì sao?",
+      "options": [
+       "Bị xoá tự động",
+       "Vẫn còn trong namespace",
+       "Bị đổi tên",
+       "Bị gộp vào cái mới"
+      ],
+      "answer": 1,
+      "why": "apply chỉ tạo và cập nhật; object không còn trong output không bị xoá."
+     }
+    ]
+   },
+   "md": "# Xem, áp và gỡ bằng Kustomize\n\n`kubectl kustomize` chỉ in YAML, không đụng cluster. `kubectl apply -k` áp YAML đó. `kubectl delete -k` xoá những gì có trong YAML hiện tại. Dòng `apiVersion` và `kind` của `kustomization.yaml` có thể bỏ, nhưng nên ghi.\n\n**Từ đã biết:** `kustomization.yaml` ([13.4](13-04-kustomization-yaml.md)). **Từ mới:** `apply -k`, `delete -k`, `kind: Kustomization`. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** áp một thư mục Kustomize và biết cái gì không bị dọn.\n\n**Đã chạy thử** với kubectl v1.37.2: `kustomization.yaml` không có `apiVersion`, `kind` vẫn render được; hành vi ConfigMap cũ dưới đây là bản thật.\n\n## 1. Ba lệnh\n\n```\nkubectl kustomize overlays/dev                       # in YAML\nkubectl kustomize overlays/dev | kubectl apply -f -  # tương đương apply -k\nkubectl apply -k overlays/dev\nkubectl delete -k overlays/dev\n```\n\n`-k` nhận thư mục chứa `kustomization.yaml`, không nhận tên file.\n\n## 2. Cái apply không dọn\n\nKhi chạy thử: đổi literal của configMapGenerator rồi `apply -k` lần hai tạo `dev-app-cfg-f9g9ggmb62` và Deployment trỏ sang nó, nhưng ConfigMap cũ `dev-app-cfg-528bgcckdg` vẫn nằm trong namespace. `apply` không xoá object không còn trong output; `delete -k` cũng chỉ xoá object trong output hiện tại.\n\n## 3. apiVersion và kind\n\n```\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\n```\n\nThiếu hai dòng này Kustomize vẫn chạy (đã thử). Component (bài 13.12) thì khác: phải ghi `apiVersion: kustomize.config.k8s.io/v1alpha1`, `kind: Component`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Managing objects using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)**.\n\n"
+  },
+  "13-06-managing-directories": {
+   "id": "13-06-managing-directories",
+   "kind": "lab",
+   "num": "13-06",
+   "title": "13.6 · Managing Directories",
+   "src": "lessons/13-06-managing-directories.md",
+   "html": "lessons/13-06-managing-directories.html",
+   "quizzes": {},
+   "md": "# Lab: quản lý nhiều thư mục\n\nManifest chia theo thư mục (db/, api/, cache/). Mỗi thư mục có `kustomization.yaml` riêng; thư mục gốc chỉ trỏ tới ba thư mục con. Một lệnh `kubectl apply -k` ở gốc áp tất cả.\n\n**Từ đã biết:** `resources`, `apply -k` ([13.4](13-04-kustomization-yaml.md), [13.5](13-05-kustomize-output.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/4, làm theo đáp án cho 4/4.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/13-06.sh chuan-bi\ncd ~/cka/lab/13-06/k8s && find . -type f\n```\n\n## Đề\n\n1. Trong mỗi thư mục `db/`, `api/`, `cache/`: tạo `kustomization.yaml` liệt kê hai file của thư mục đó.\n2. Tạo `k8s/kustomization.yaml` chỉ trỏ tới ba thư mục con (không liệt kê file `.yaml`).\n3. Mọi object đặt namespace `lab-kdir`, khai ở file gốc.\n4. Áp cả cây bằng một lệnh.\n\n## Chấm và dọn\n\n```\nbash /mnt/d/Workspace/study/k8s-argo/scripts/lab/13-06.sh kiem-tra\nbash /mnt/d/Workspace/study/k8s-argo/scripts/lab/13-06.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ncd ~/cka/lab/13-06/k8s\nfor d in db api cache; do printf 'resources:\\n- deployment.yaml\\n- service.yaml\\n' > $d/kustomization.yaml; done   # 1\ncat > kustomization.yaml <<'EOF'\nnamespace: lab-kdir\nresources:\n- db\n- api\n- cache\nEOF\nkubectl kustomize . | grep -E '^kind:|namespace:'     # 6 object, đều lab-kdir\nkubectl apply -k .                                    # 4\nkubectl -n lab-kdir get deploy\n```\n\nTrỏ tới thư mục con thay vì liệt kê từng file: thêm file mới vào `db/` chỉ cần sửa `db/kustomization.yaml`.\n\n</details>\n\n"
+  },
+  "13-07-common-transformers": {
+   "id": "13-07-common-transformers",
+   "kind": "lesson",
+   "num": "13-07",
+   "title": "13.7 · Common Transformers",
+   "src": "lessons/13-07-common-transformers.md",
+   "html": "lessons/13-07-common-transformers.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "labels với includeSelectors để mặc định thêm nhãn vào đâu của Deployment?",
+      "options": [
+       "metadata.labels, selector và template",
+       "Chỉ metadata.labels",
+       "Chỉ template",
+       "Chỉ selector"
+      ],
+      "answer": 1,
+      "why": "Khi chạy thử, chỉ 1 chỗ có nhãn: metadata.labels. includeSelectors: true mới thêm vào selector và template."
+     },
+     {
+      "q": "namePrefix: dev- làm gì với configMapRef trỏ tới app-cfg trong Deployment?",
+      "options": [
+       "Giữ nguyên app-cfg",
+       "Đổi thành dev-app-cfg",
+       "Xoá tham chiếu",
+       "Báo lỗi"
+      ],
+      "answer": 1,
+      "why": "Kustomize biết configMapRef là tham chiếu tên, nên sửa theo tên mới."
+     }
+    ]
+   },
+   "md": "# Transformer chung\n\nTransformer chung sửa mọi object trong kết quả: `namespace`, `namePrefix` và `nameSuffix`, `labels`, `commonAnnotations`. Đổi tên thì Kustomize sửa luôn các tham chiếu nó biết.\n\n**Từ đã biết:** `kustomization.yaml` ([13.4](13-04-kustomization-yaml.md)), label và selector ([3.4](03-04-labels-and-selectors.md)). **Từ mới:** `namePrefix`, `nameSuffix`, `labels`, `includeSelectors`, `commonAnnotations`. **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** biết `labels` thêm nhãn vào đâu, và vì sao `commonLabels` báo cảnh báo.\n\n**Đã chạy thử** với kubectl v1.37.2 (Kustomize v5.8.1) trên một Deployment: số đếm và cảnh báo dưới đây là bản thật.\n\n## 1. Bốn transformer\n\n```\nnamespace: shop\nnamePrefix: dev-\nnameSuffix: -v2\ncommonAnnotations:\n  owner: team-a\nlabels:\n- pairs:\n    team: shop\n  includeSelectors: false    # mặc định\n```\n\n`namePrefix` đổi tên mọi object và sửa tham chiếu Kustomize biết (tên ConfigMap trong Deployment, tên Service trong Ingress). Tên nằm trong chuỗi tự do, như biến môi trường chứa tên Service, thì không được sửa.\n\n## 2. labels, includeSelectors, commonLabels\n\n| Cách khai | Số chỗ có `team: a` trong một Deployment |\n|---|---|\n| `labels` (mặc định) | 1: chỉ `metadata.labels` |\n| `labels` + `includeSelectors: true` | 3: metadata, selector, template |\n| `commonLabels` (cũ) | 3, kèm cảnh báo |\n\n```\n# Warning: 'commonLabels' is deprecated. Please use 'labels' instead. Run 'kustomize edit fix' to update your Kustomization automatically.\n```\n\nThêm nhãn vào selector của Deployment đã chạy thì apply lỗi, vì selector không đổi được. Vì vậy `labels` mặc định không đụng selector.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Setting cross-cutting fields](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#setting-cross-cutting-fields)** (10 phút).\n\n"
+  },
+  "13-08-image-transformers": {
+   "id": "13-08-image-transformers",
+   "kind": "lab",
+   "num": "13-08",
+   "title": "13.8 · Image Transformers",
+   "src": "lessons/13-08-image-transformers.md",
+   "html": "lessons/13-08-image-transformers.html",
+   "quizzes": {},
+   "md": "# Lab: transformer và image\n\nField `images` đổi image theo tên, không sửa file Deployment: `newTag` đổi tag, `newName` đổi tên image. Lab này dùng nó cùng các transformer chung của bài 13.7.\n\n**Từ đã biết:** transformer chung ([13.7](13-07-common-transformers.md)). **Từ mới:** `images`, `newTag`, `newName`, `digest`. **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## 1. images\n\n```\nimages:\n- name: nginx          # khớp tên image trong YAML (không kèm tag)\n  newName: httpd       # tuỳ chọn: đổi tên\n  newTag: \"2.4\"        # tuỳ chọn: đổi tag; hoặc digest: sha256:...\n```\n\nKhi chạy thử, mẫu trên đổi `nginx:1.27` thành `httpd:2.4`; container `busybox:1.37` cùng Pod không đổi. Ghi tag trong ngoặc kép: viết `newTag: 1.28` không ngoặc thì YAML đọc là số, và khi chạy thử kubectl báo `json: cannot unmarshal number into Go struct field Image.images.newTag of type string`.\n\n## 2. Lab\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/13-08.sh chuan-bi\ncd ~/cka/lab/13-08/app && cat kustomization.yaml\n```\n\nChỉ sửa `kustomization.yaml`:\n\n1. Mọi object có nhãn `team: shop` (dùng `labels`, không dùng `commonLabels`).\n2. Mọi object có annotation `owner: team-a`.\n3. Tên có tiền tố `shop-`; namespace `lab-ktrans`.\n4. Image `nginx` thành `nginx:1.28`; `deployment.yaml` giữ nguyên `nginx:1.27`.\n5. Áp thư mục lên cluster.\n\n```\nbash /mnt/d/Workspace/study/k8s-argo/scripts/lab/13-08.sh kiem-tra\nbash /mnt/d/Workspace/study/k8s-argo/scripts/lab/13-08.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ncat >> kustomization.yaml <<'EOF'\nnamespace: lab-ktrans\nnamePrefix: shop-\nlabels:\n- pairs:\n    team: shop\ncommonAnnotations:\n  owner: team-a\nimages:\n- name: nginx\n  newTag: \"1.28\"\nEOF\nkubectl kustomize . | grep -E '^  name:|namespace:|team:|owner:|image:'\nkubectl apply -k .\nkubectl -n lab-ktrans get deploy shop-web -o wide\n```\n\n</details>\n\n"
+  },
+  "13-09-patches-intro": {
+   "id": "13-09-patches-intro",
+   "kind": "lesson",
+   "num": "13-09",
+   "title": "13.9 · Patches: Intro & Types",
+   "src": "lessons/13-09-patches-intro.md",
+   "html": "lessons/13-09-patches-intro.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Patch nào cần ghi rõ đường dẫn như /spec/replicas?",
+      "options": [
+       "Strategic merge",
+       "JSON 6902",
+       "Cả hai",
+       "Không cái nào"
+      ],
+      "answer": 1,
+      "why": "JSON 6902 là danh sách op + path; strategic merge là mảnh YAML ghép theo cấu trúc."
+     }
+    ]
+   },
+   "md": "# Patch: sửa một chỗ cụ thể\n\nTransformer sửa mọi object theo cùng một kiểu. Patch sửa một chỗ của một object: tăng bộ nhớ cho một container, đổi số bản sao của một Deployment. Field `patches` nhận hai loại: strategic merge (một mảnh YAML) và JSON 6902 (danh sách thao tác).\n\n**Từ đã biết:** transformer ([13.7](13-07-common-transformers.md)). **Từ mới:** `patches`, strategic merge patch, JSON 6902 patch, `target`, `op`. **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** viết cùng một thay đổi bằng hai loại patch.\n\n**Đã chạy thử** với kubectl v1.37.2: field cũ `patchesStrategicMerge` vẫn chạy nhưng in cảnh báo (bên dưới).\n\n## 1. Strategic merge\n\n```\n# so-ban.yaml: một mảnh YAML có apiVersion, kind, name\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  replicas: 3\n\n# kustomization.yaml\npatches:\n- path: so-ban.yaml\n```\n\nKustomize tìm object cùng kind và name, rồi ghép mảnh YAML vào.\n\n## 2. JSON 6902\n\n```\npatches:\n- target:\n    kind: Deployment\n    name: web\n  patch: |-\n    - op: replace          # add, remove, replace, move, copy, test\n      path: /spec/replicas\n      value: 3\n```\n\nChỉ đúng đường dẫn và thao tác. `target` chọn object (theo kind, name, namespace, label selector). Patch có thể nằm trong file riêng: `- path: so-ban.yaml` kèm `target`.\n\n## 3. Field cũ\n\n```\n# Warning: 'patchesStrategicMerge' is deprecated. Please use 'patches' instead. Run 'kustomize edit fix' to update your Kustomization automatically.\n```\n\nTài liệu cũ dùng `patchesStrategicMerge` và `patchesJson6902`; cả hai thay bằng `patches`.\n\nPatch nhắm tên trong base (`web`), kể cả khi overlay có `namePrefix` và tên cuối là `prod-web`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Customizing (patches)](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#customizing)** (10 phút).\n\n"
+  },
+  "13-10-patches-dictionary-and-list": {
+   "id": "13-10-patches-dictionary-and-list",
+   "kind": "lesson",
+   "num": "13-10",
+   "title": "13.10 · Patches: Dictionary & List",
+   "src": "lessons/13-10-patches-dictionary-and-list.md",
+   "html": "lessons/13-10-patches-dictionary-and-list.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Strategic merge patch có containers: [{name: nginx, image: nginx:1.28}]. Container log của base ra sao?",
+      "options": [
+       "Bị xoá",
+       "Giữ nguyên",
+       "Bị đổi image",
+       "Báo lỗi"
+      ],
+      "answer": 1,
+      "why": "Danh sách containers được ghép theo name; container không nhắc tới giữ nguyên."
+     },
+     {
+      "q": "JSON 6902: path nào thêm một container vào cuối danh sách?",
+      "options": [
+       "/spec/template/spec/containers/0",
+       "/spec/template/spec/containers/-",
+       "/spec/template/spec/containers",
+       "/spec/containers/last"
+      ],
+      "answer": 1,
+      "why": "Dấu - ở cuối path nghĩa là sau phần tử cuối (RFC 6902)."
+     }
+    ]
+   },
+   "md": "# Patch trên map và trên danh sách\n\nVới map (vd `labels`), strategic merge thêm hoặc đổi khoá, và xoá khoá bằng `null`. Với danh sách `containers`, nó ghép theo `name` của container: trùng tên thì sửa, tên mới thì thêm, `$patch: delete` thì xoá. JSON 6902 dùng chỉ số: `/containers/0`, và `/-` để thêm vào cuối.\n\n**Từ đã biết:** hai loại patch ([13.9](13-09-patches-intro.md)). **Từ mới:** xoá khoá bằng `null`, `$patch: delete`, chỉ số danh sách. **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** thêm, sửa, xoá một container bằng mỗi loại patch.\n\n**Đã chạy thử** với kubectl v1.37.2 trên Deployment `web` có hai container `nginx` (nginx:1.27) và `log` (busybox:1.37): mọi kết quả dưới đây là bản thật.\n\n## 1. Map\n\n```\n# thêm nhãn tier vào template, đổi replicas\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels: {tier: fe}          # kết quả: app: web, tier: fe\n# xoá khoá\n      labels: {app: null}         # kết quả: labels: {}\n```\n\n## 2. Danh sách: strategic merge\n\n```\nspec:\n  template:\n    spec:\n      containers:\n      - name: nginx               # trùng tên: chỉ đổi image\n        image: nginx:1.28\n      - name: sidecar             # tên mới: thêm vào\n        image: busybox:1.37\n# kết quả: nginx (nginx:1.28), sidecar, log\n\n      containers:\n      - name: log\n        $patch: delete            # kết quả: chỉ còn nginx\n```\n\n## 3. Danh sách: JSON 6902\n\n```\n- op: replace\n  path: /spec/template/spec/containers/0/image\n  value: nginx:1.28\n- op: remove\n  path: /spec/template/spec/containers/1       # log\n- op: add\n  path: /spec/template/spec/containers/-       # thêm vào cuối\n  value: {name: sidecar, image: busybox:1.37}\n# kết quả: nginx (nginx:1.28), sidecar\n```\n\nJSON 6902 dựa vào vị trí: base đổi thứ tự container là patch sửa nhầm container. Strategic merge dựa vào tên nên an toàn hơn với danh sách có `name`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Update API Objects in Place Using kubectl patch](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/update-api-object-kubectl-patch/)** (15 phút; giải thích strategic merge trên danh sách), [RFC 6902](https://datatracker.ietf.org/doc/html/rfc6902).\n\n"
+  },
+  "13-11-overlays": {
+   "id": "13-11-overlays",
+   "kind": "lab",
+   "num": "13-11",
+   "title": "13.11 · Overlays",
+   "src": "lessons/13-11-overlays.md",
+   "html": "lessons/13-11-overlays.html",
+   "quizzes": {},
+   "md": "# Lab: base và overlay dev, prod\n\nBase chứa YAML chung. Overlay ghi `resources: - ../../base` rồi thêm thay đổi riêng của môi trường. Base không biết gì về overlay. Lab này dựng overlay dev (transformer, generator merge) và prod (hai loại patch, một component).\n\n**Từ đã biết:** transformer, patch ([13.8](13-08-image-transformers.md), [13.10](13-10-patches-dictionary-and-list.md)). **Từ mới:** overlay, `behavior: merge` của generator. **Domain:** Cluster Architecture. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5. ConfigMap sinh ra: `dev-app-cfg-528bgcckdg`, `prod-app-cfg-c28m4hdf8b`.\n\n## Cấu trúc\n\n```\napp/\n├── base/                  deployment.yaml, service.yaml, kustomization.yaml (configMapGenerator app-cfg: CHE_DO=base)\n├── components/giam-sat/   kustomization.yaml (kind: Component, thêm annotation prometheus.io/scrape)\n└── overlays/\n    ├── dev/               bạn viết\n    └── prod/              bạn viết\n```\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/13-11.sh chuan-bi\ncd ~/cka/lab/13-11/app\n```\n\n## Đề\n\n1. `overlays/dev`: namespace `lab-dev`, tiền tố `dev-`, 2 bản sao, ConfigMap `app-cfg` có `CHE_DO=dev` (ghép vào generator của base). Áp nó.\n2. `overlays/prod`: namespace `lab-prod`, tiền tố `prod-`, 3 bản sao bằng patch JSON 6902.\n3. prod: container `nginx` giới hạn bộ nhớ `256Mi` bằng patch strategic merge.\n4. prod: dùng component `components/giam-sat`. Áp prod.\n5. Không sửa gì trong `base/`.\n\n```\nbash /mnt/d/Workspace/study/k8s-argo/scripts/lab/13-11.sh kiem-tra\nbash /mnt/d/Workspace/study/k8s-argo/scripts/lab/13-11.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\ncat > overlays/dev/kustomization.yaml <<'EOF'\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n- ../../base\nnamespace: lab-dev\nnamePrefix: dev-\nreplicas:\n- name: web\n  count: 2\nconfigMapGenerator:\n- name: app-cfg\n  behavior: merge\n  literals:\n  - CHE_DO=dev\nEOF\ncat > overlays/prod/bo-nho.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  template:\n    spec:\n      containers:\n      - name: nginx\n        resources:\n          limits:\n            memory: 256Mi\nEOF\ncat > overlays/prod/so-ban.yaml <<'EOF'\n- op: replace\n  path: /spec/replicas\n  value: 3\nEOF\ncat > overlays/prod/kustomization.yaml <<'EOF'\napiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n- ../../base\nnamespace: lab-prod\nnamePrefix: prod-\npatches:\n- path: bo-nho.yaml\n- path: so-ban.yaml\n  target:\n    kind: Deployment\n    name: web\ncomponents:\n- ../../components/giam-sat\nEOF\nkubectl kustomize overlays/prod | grep -E '^  name:|replicas:|memory:|prometheus'\nkubectl apply -k overlays/dev && kubectl apply -k overlays/prod\n```\n\nCâu 1: thiếu `behavior: merge` thì khi chạy thử Kustomize báo `... Name:\"app-cfg\" ... exists; can not use behavior: 'unspecified', behavior must be merge or replace`. Patch nhắm `name: web`, tên trong base, dù tên cuối là `prod-web`.\n\n</details>\n\n"
+  },
+  "13-12-components": {
+   "id": "13-12-components",
+   "kind": "lesson",
+   "num": "13-12",
+   "title": "13.12 · Components",
+   "src": "lessons/13-12-components.md",
+   "html": "lessons/13-12-components.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "dev và prod cùng cần sidecar giám sát; staging thì không. Đặt sidecar ở đâu?",
+      "options": [
+       "Trong base",
+       "Trong một component, dev và prod kéo vào",
+       "Chép patch vào cả hai overlay",
+       "Trong configMapGenerator"
+      ],
+      "answer": 1,
+      "why": "Base sẽ áp cho cả staging; chép patch thì phải sửa hai nơi. Component là tính năng bật cho từng overlay."
+     }
+    ]
+   },
+   "md": "# Component: phần cấu hình dùng lại\n\nComponent là một gói thay đổi bật hoặc tắt được (vd \"bật giám sát\", \"dùng database ngoài\") mà nhiều overlay cùng kéo vào. Nó khai `kind: Component` và được áp lên kết quả của overlay, nên patch trong nó nhìn thấy object của base.\n\n**Từ đã biết:** overlay ([13.11](13-11-overlays.md)). **Từ mới:** `kind: Component`, `v1alpha1`, `components`. **Domain:** Cluster Architecture. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** phân biệt khi nào dùng base, overlay, component.\n\n**Đã chạy thử** trong lab 13.11: component `giam-sat` thêm annotation vào `prod-web`.\n\n## 1. Viết và dùng\n\n```\n# components/giam-sat/kustomization.yaml\napiVersion: kustomize.config.k8s.io/v1alpha1\nkind: Component\npatches:\n- target:\n    kind: Deployment\n  patch: |-\n    - op: add\n      path: /spec/template/metadata/annotations\n      value:\n        prometheus.io/scrape: \"true\"\n\n# overlays/prod/kustomization.yaml\nresources:\n- ../../base\ncomponents:\n- ../../components/giam-sat\n```\n\n## 2. Base, overlay, component\n\n|  | Base | Overlay | Component |\n|---|---|---|---|\n| Kind | Kustomization | Kustomization | Component (`v1alpha1`) |\n| Dùng bằng | `resources` | Áp trực tiếp | `components` |\n| Chứa | Object chung | Thay đổi của một môi trường | Một tính năng bật/tắt, dùng cho nhiều overlay |\n\nComponent có thể có cả `resources`, generator và patch. Khác một base thứ hai: base nạp qua `resources` tạo object độc lập, còn component sửa được object mà overlay đã nạp ([Components](https://kubectl.docs.kubernetes.io/guides/config_management/components/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Kustomize: Components](https://kubectl.docs.kubernetes.io/guides/config_management/components/)** (10 phút).\n\n"
   },
   "0040-su-co-ung-dung": {
    "id": "0040-su-co-ung-dung",
@@ -5806,10 +6012,30 @@ window.COURSE = {
   "lessons/12-07-customizing-chart-parameters.html": "12-07-customizing-chart-parameters",
   "lessons/12-08-lifecycle-management-with-helm.md": "12-08-lifecycle-management-with-helm",
   "lessons/12-08-lifecycle-management-with-helm.html": "12-08-lifecycle-management-with-helm",
-  "lessons/0039-kustomize.md": "0039-kustomize",
-  "lessons/0039-kustomize.html": "0039-kustomize",
-  "lessons/0039b-kustomize-thuc-hanh.md": "0039b-kustomize-thuc-hanh",
-  "lessons/0039b-kustomize-thuc-hanh.html": "0039b-kustomize-thuc-hanh",
+  "lessons/13-01-kustomize-problem-statement.md": "13-01-kustomize-problem-statement",
+  "lessons/13-01-kustomize-problem-statement.html": "13-01-kustomize-problem-statement",
+  "lessons/13-02-kustomize-vs-helm.md": "13-02-kustomize-vs-helm",
+  "lessons/13-02-kustomize-vs-helm.html": "13-02-kustomize-vs-helm",
+  "lessons/13-03-kustomize-installation.md": "13-03-kustomize-installation",
+  "lessons/13-03-kustomize-installation.html": "13-03-kustomize-installation",
+  "lessons/13-04-kustomization-yaml.md": "13-04-kustomization-yaml",
+  "lessons/13-04-kustomization-yaml.html": "13-04-kustomization-yaml",
+  "lessons/13-05-kustomize-output.md": "13-05-kustomize-output",
+  "lessons/13-05-kustomize-output.html": "13-05-kustomize-output",
+  "lessons/13-06-managing-directories.md": "13-06-managing-directories",
+  "lessons/13-06-managing-directories.html": "13-06-managing-directories",
+  "lessons/13-07-common-transformers.md": "13-07-common-transformers",
+  "lessons/13-07-common-transformers.html": "13-07-common-transformers",
+  "lessons/13-08-image-transformers.md": "13-08-image-transformers",
+  "lessons/13-08-image-transformers.html": "13-08-image-transformers",
+  "lessons/13-09-patches-intro.md": "13-09-patches-intro",
+  "lessons/13-09-patches-intro.html": "13-09-patches-intro",
+  "lessons/13-10-patches-dictionary-and-list.md": "13-10-patches-dictionary-and-list",
+  "lessons/13-10-patches-dictionary-and-list.html": "13-10-patches-dictionary-and-list",
+  "lessons/13-11-overlays.md": "13-11-overlays",
+  "lessons/13-11-overlays.html": "13-11-overlays",
+  "lessons/13-12-components.md": "13-12-components",
+  "lessons/13-12-components.html": "13-12-components",
   "lessons/0040-su-co-ung-dung.md": "0040-su-co-ung-dung",
   "lessons/0040-su-co-ung-dung.html": "0040-su-co-ung-dung",
   "lessons/0040b-su-co-ung-dung-thuc-hanh.md": "0040b-su-co-ung-dung-thuc-hanh",
