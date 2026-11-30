@@ -265,7 +265,7 @@ svg.diagram .tag { fill: var(--accent); font-weight: 700; font-size: 12px; }
 window.COURSE = {
  "title": "Kubernetes Learning Portal",
  "subtitle": "Luyện thi CKA · Kubernetes v1.37 · tiếng Việt",
- "built": "2026-11-29",
+ "built": "2026-11-30",
  "groups": [
   {
    "title": "Giới thiệu",
@@ -485,15 +485,20 @@ window.COURSE = {
   {
    "title": "10 · Design and Install a Kubernetes Cluster",
    "items": [
-    "0036-thiet-ke-cluster-va-ha",
-    "0036b-thiet-ke-cluster-va-ha-thuc-hanh"
+    "10-01-design-a-kubernetes-cluster",
+    "10-02-choosing-kubernetes-infrastructure",
+    "10-03-configure-high-availability",
+    "10-04-etcd-in-ha",
+    "10-05-kubernetes-the-hard-way"
    ]
   },
   {
    "title": "11 · Install Kubernetes the kubeadm way",
    "items": [
-    "0037-dung-cluster-bang-kubeadm",
-    "0037b-dung-cluster-bang-kubeadm-thuc-hanh"
+    "11-01-deployment-with-kubeadm-introduction",
+    "11-02-provision-vms",
+    "11-03-demo-deployment-with-kubeadm",
+    "11-04-lab-deploy-cluster-kubeadm"
    ]
   },
   {
@@ -2860,7 +2865,7 @@ window.COURSE = {
    "src": "lessons/06-08-lab-cluster-upgrade.md",
    "html": "lessons/06-08-lab-cluster-upgrade.html",
    "quizzes": {},
-   "md": "# Lab: nâng cluster từ v1.36 lên v1.37\n\nTrên cluster máy ảo hai node dựng bằng kubeadm ở bản v1.36, nâng control plane rồi worker lên v1.37, từng node một.\n\n**Từ đã biết:** nâng cấp kubeadm ([6.6](06-06-cluster-upgrade-introduction.md)), drain ([6.2](06-02-os-upgrades.md)). **Cần có:** cluster máy ảo `cp1` + `w1` của Phần 11, dựng với kho v1.36. **Domain:** Cluster Architecture. Thời gian: khoảng 45 phút.\n\n**Sau bài này bạn có:** `kubectl get nodes` ghi cả hai node v1.37 và Ready.\n\n**Chạy trên:** máy ảo kubeadm (Phần 11), không chạy trên kind hay Docker Desktop.\n\n**Chưa chạy thử**: cần máy ảo và sudo trên máy bạn. Các bước theo docs v1.37; nếu một bước ra khác, dán lỗi cho giáo viên.\n\n## Chuẩn bị\n\nDựng cluster theo lab 11.4, nhưng ở bước thêm kho gói dùng `v1.36` thay cho `v1.37`. Kiểm: `kubectl get nodes` ra hai node v1.36.x. Sao lưu etcd trước (bài 6.11).\n\n### Bước 1 · Control plane `cp1`\n\n```\nssh cp1\nsudo sed -i 's#/v1.36/#/v1.37/#' /etc/apt/sources.list.d/kubernetes.list\nsudo apt-get update && apt-cache madison kubeadm | head -3\nsudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm='1.37.*' && sudo apt-mark hold kubeadm\nsudo kubeadm upgrade plan\nsudo kubeadm upgrade apply v1.37.x       # x là bản patch madison in ra\nkubectl drain cp1 --ignore-daemonsets\nsudo apt-mark unhold kubelet kubectl && sudo apt-get install -y kubelet='1.37.*' kubectl='1.37.*' && sudo apt-mark hold kubelet kubectl\nsudo systemctl daemon-reload && sudo systemctl restart kubelet\nkubectl uncordon cp1\n```\n\nMong đợi: `[upgrade/successful] SUCCESS! Your cluster was upgraded to \"v1.37.x\"`; sau khi nâng kubelet, `kubectl get nodes` ghi `cp1` v1.37.x, `w1` vẫn v1.36.x.\n\nControl plane đã nâng\n\n### Bước 2 · Worker `w1`\n\n```\nssh w1\nsudo sed -i 's#/v1.36/#/v1.37/#' /etc/apt/sources.list.d/kubernetes.list\nsudo apt-get update\nsudo apt-mark unhold kubeadm kubectl && sudo apt-get install -y kubeadm='1.37.*' kubectl='1.37.*' && sudo apt-mark hold kubeadm kubectl\nsudo kubeadm upgrade node\nexit\nkubectl drain w1 --ignore-daemonsets          # trên cp1\nssh w1\nsudo apt-mark unhold kubelet && sudo apt-get install -y kubelet='1.37.*' && sudo apt-mark hold kubelet\nsudo systemctl daemon-reload && sudo systemctl restart kubelet\nexit\nkubectl uncordon w1 && kubectl get nodes\n```\n\nMong đợi: cả hai node `Ready`, VERSION v1.37.x.\n\nWorker đã nâng\n\n"
+   "md": "# Lab: nâng cluster từ v1.36 lên v1.37\n\nTrên cluster máy ảo hai node dựng bằng kubeadm ở bản v1.36, nâng control plane rồi worker lên v1.37, từng node một.\n\n**Từ đã biết:** nâng cấp kubeadm ([6.6](06-06-cluster-upgrade-introduction.md)), drain ([6.2](06-02-os-upgrades.md)). **Cần có:** cluster máy ảo `cp1` + `w1` của Phần 11, dựng với kho v1.36. **Domain:** Cluster Architecture. Thời gian: khoảng 45 phút.\n\n**Sau bài này bạn có:** `kubectl get nodes` ghi cả hai node v1.37 và Ready.\n\n**Chạy trên:** máy ảo kubeadm (Phần 11), không chạy trên kind hay Docker Desktop.\n\n**Chưa chạy thử**: cần máy ảo và sudo trên máy bạn. Các bước theo docs v1.37; nếu một bước ra khác, dán lỗi cho giáo viên.\n\n## Chuẩn bị\n\nDựng cluster theo bài [11.2](11-02-provision-vms.md) đến [11.4](11-04-lab-deploy-cluster-kubeadm.md), nhưng ở bước thêm kho gói (11.3 bước 2) dùng `v1.36` thay cho `v1.37`. Chấm bằng `V=v1.36 bash scripts/lab/11-04.sh kiem-tra`. Kiểm: `kubectl get nodes` ra hai node v1.36.x. Sao lưu etcd trước (bài 6.11).\n\n### Bước 1 · Control plane `cp1`\n\n```\nssh cp1\nsudo sed -i 's#/v1.36/#/v1.37/#' /etc/apt/sources.list.d/kubernetes.list\nsudo apt-get update && apt-cache madison kubeadm | head -3\nsudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm='1.37.*' && sudo apt-mark hold kubeadm\nsudo kubeadm upgrade plan\nsudo kubeadm upgrade apply v1.37.x       # x là bản patch madison in ra\nkubectl drain cp1 --ignore-daemonsets\nsudo apt-mark unhold kubelet kubectl && sudo apt-get install -y kubelet='1.37.*' kubectl='1.37.*' && sudo apt-mark hold kubelet kubectl\nsudo systemctl daemon-reload && sudo systemctl restart kubelet\nkubectl uncordon cp1\n```\n\nMong đợi: `[upgrade/successful] SUCCESS! Your cluster was upgraded to \"v1.37.x\"`; sau khi nâng kubelet, `kubectl get nodes` ghi `cp1` v1.37.x, `w1` vẫn v1.36.x.\n\nControl plane đã nâng\n\n### Bước 2 · Worker `w1`\n\n```\nssh w1\nsudo sed -i 's#/v1.36/#/v1.37/#' /etc/apt/sources.list.d/kubernetes.list\nsudo apt-get update\nsudo apt-mark unhold kubeadm kubectl && sudo apt-get install -y kubeadm='1.37.*' kubectl='1.37.*' && sudo apt-mark hold kubeadm kubectl\nsudo kubeadm upgrade node\nexit\nkubectl drain w1 --ignore-daemonsets          # trên cp1\nssh w1\nsudo apt-mark unhold kubelet && sudo apt-get install -y kubelet='1.37.*' && sudo apt-mark hold kubelet\nsudo systemctl daemon-reload && sudo systemctl restart kubelet\nexit\nkubectl uncordon w1 && kubectl get nodes\n```\n\nMong đợi: cả hai node `Ready`, VERSION v1.37.x.\n\nWorker đã nâng\n\n"
   },
   "06-09-backup-and-restore-methods": {
    "id": "06-09-backup-and-restore-methods",
@@ -4379,193 +4384,253 @@ window.COURSE = {
    "quizzes": {},
    "md": "# Lab: Gateway API\n\nĐọc GatewayClass có sẵn, tạo một Gateway, một HTTPRoute theo host, và một HTTPRoute chia tải 80/20.\n\n**Từ đã biết:** Gateway API ([9.22](09-22-introduction-to-gateway-api.md), [9.23](09-23-practical-guide-to-gateway-api.md)). **Cần có:** cloud-provider-kind đang chạy. **Domain:** Services & Networking. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind + cloud-provider-kind.\n\n**Đã chạy thử** trên cluster kind v1.37 với cloud-provider-kind v0.12.0: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5; `curl -H 'Host: web.lab.local'` tới địa chỉ Gateway trả trang nginx.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/09-24.sh chuan-bi\nkubectl config set-context --current --namespace=lab-gw\n```\n\nCâu 1–2: ghi vào `~/cka/lab/09-24.txt`.\n\n## Đề\n\n1. Cluster có GatewayClass nào?\n2. Controller của nó là gì?\n3. Tạo Gateway `lab-gw` dùng class đó, listener HTTP cổng 80.\n4. Tạo HTTPRoute `web-route` gắn vào `lab-gw`: host `web.lab.local` tới `web-service:80`.\n5. Tạo HTTPRoute `canary-route`: path `/canary` chia 80% tới `web-v1-service:80`, 20% tới `web-v2-service:80`.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/09-24.sh kiem-tra\nbash scripts/lab/09-24.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get gatewayclass                 # 1: cloud-provider-kind   2: kind.sigs.k8s.io/gateway-controller\n# 3, 4, 5: YAML ở bài 9.23 (Gateway, mẫu theo host, mẫu chia tải)\nkubectl get gateway lab-gw               # PROGRAMMED True, ADDRESS\nGW=$(kubectl get gateway lab-gw -o jsonpath='{.status.addresses[0].value}')\ncurl -s -H 'Host: web.lab.local' http://$GW/ | grep title\nkubectl describe httproute canary-route | grep -A3 Conditions\n```\n\n</details>\n\n"
   },
-  "0036-thiet-ke-cluster-va-ha": {
-   "id": "0036-thiet-ke-cluster-va-ha",
+  "10-01-design-a-kubernetes-cluster": {
+   "id": "10-01-design-a-kubernetes-cluster",
    "kind": "lesson",
-   "num": "0036",
-   "title": "36 · Thiết kế cluster và control plane HA",
-   "src": "lessons/0036-thiet-ke-cluster-va-ha.md",
-   "html": "lessons/0036-thiet-ke-cluster-va-ha.html",
+   "num": "10-01",
+   "title": "10.1 · Design a Kubernetes Cluster",
+   "src": "lessons/10-01-design-a-kubernetes-cluster.md",
+   "html": "lessons/10-01-design-a-kubernetes-cluster.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "etcd 4 thành viên chịu được mất bao nhiêu thành viên?",
+      "q": "Cluster dev cho một nhóm nhỏ, chấp nhận gián đoạn khi control plane hỏng. Thiết kế hợp lý nhất?",
       "options": [
-       "2",
+       "5 control plane, etcd riêng",
+       "1 control plane, vài worker",
+       "Chỉ 1 node chạy tất cả",
+       "Managed cluster nhiều vùng"
+      ],
+      "answer": 1,
+      "why": "Dev không cần HA; tách worker khỏi control plane vẫn nên làm để workload không tranh tài nguyên với control plane."
+     },
+     {
+      "q": "Dùng EKS, GKE hay AKS thì việc nào nhà cung cấp làm thay bạn?",
+      "options": [
+       "Viết Deployment",
+       "Vận hành control plane",
+       "Viết NetworkPolicy",
+       "Chọn image ứng dụng"
+      ],
+      "answer": 1,
+      "why": "Managed nghĩa là control plane (API server, etcd...) do nhà cung cấp chạy và nâng cấp."
+     },
+     {
+      "q": "Mặc định thiết kế của Kubernetes v1.37 cho tối đa bao nhiêu Pod trên một node?",
+      "options": [
+       "50",
+       "110",
+       "250",
+       "5000"
+      ],
+      "answer": 1,
+      "why": "Trang Considerations for large clusters ghi \"No more than 110 pods per node\"."
+     }
+    ]
+   },
+   "md": "# Thiết kế cluster\n\nThiết kế cluster bắt đầu từ năm câu hỏi: dùng làm gì, chạy ở đâu, chạy những gì, cần chịu lỗi đến đâu, và lớn cỡ nào. Câu trả lời quyết định số control plane, số worker, và ai vận hành control plane.\n\n**Từ đã biết:** thành phần control plane ([2.2](02-02-cluster-architecture.md)). **Từ mới:** self-managed, managed, điểm hỏng duy nhất (single point of failure), giới hạn quy mô. **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** viết được thiết kế một dòng cho cluster dev của bạn: số control plane, số worker, công cụ dựng.\n\n## 1. Năm câu hỏi\n\n| Câu hỏi | Ảnh hưởng tới |\n|---|---|\n| Mục đích: học, dev/test, production? | Số control plane, có cần HA không |\n| Chạy ở đâu: máy cá nhân, máy chủ riêng, cloud? | Công cụ dựng, load balancer, storage |\n| Chạy gì: stateless, stateful, GPU? | Loại node, StorageClass, taint |\n| Chịu lỗi đến đâu? | 3 hay 5 control plane, etcd chung hay riêng (bài 10.3, 10.4) |\n| Lớn cỡ nào? | Số node và kích cỡ node |\n\n## 2. Theo mục đích\n\n| Mục đích | Gợi ý |\n|---|---|\n| Học, thử nhanh | kind hoặc minikube trên một máy |\n| Dev, test | kubeadm: 1 control plane + vài worker (Phần 11) |\n| Production | kubeadm với nhiều control plane sau load balancer, hoặc dịch vụ managed (EKS, GKE, AKS) |\n\nDocs gọi một máy chạy cả control plane là điểm hỏng duy nhất; HA nghĩa là tách control plane khỏi worker, chạy nhiều bản control plane, và đặt load balancer trước API server ([Production environment](https://kubernetes.io/docs/setup/production-environment/)).\n\n## 3. Managed hay tự quản\n\n- **Managed:** nhà cung cấp lo control plane, etcd, nâng cấp control plane. Bạn chỉ thấy worker.\n- **Self-managed (kubeadm, kops, kubespray):** bạn có toàn quyền, và tự lo HA, nâng cấp, sao lưu etcd. Cluster trong đề CKA thuộc loại này.\n\n## 4. Giới hạn quy mô\n\nKubernetes v1.37 được thiết kế cho cluster thoả cả bốn điều: tối đa 5.000 node, 110 Pod mỗi node, 150.000 Pod, 300.000 container ([Considerations for large clusters](https://kubernetes.io/docs/setup/best-practices/cluster-large/)). Cluster dev thường cách xa các con số này; con số hay chạm trước là 110 Pod mỗi node.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Production environment](https://kubernetes.io/docs/setup/production-environment/)** (15 phút).\n\n"
+  },
+  "10-02-choosing-kubernetes-infrastructure": {
+   "id": "10-02-choosing-kubernetes-infrastructure",
+   "kind": "lesson",
+   "num": "10-02",
+   "title": "10.2 · Choosing Kubernetes Infrastructure",
+   "src": "lessons/10-02-choosing-kubernetes-infrastructure.md",
+   "html": "lessons/10-02-choosing-kubernetes-infrastructure.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Muốn tập kubeadm init và join từ máy trắng. Chọn gì?",
+      "options": [
+       "kind với ba node",
+       "Hai VM libvirt trong WSL",
+       "Một cluster managed GKE",
+       "Docker Desktop Kubernetes"
+      ],
+      "answer": 1,
+      "why": "Node kind và Docker Desktop đã được dựng sẵn; managed không cho bạn chạy kubeadm init."
+     },
+     {
+      "q": "Công cụ nào sau đây không phải công cụ dựng control plane theo docs Kubernetes?",
+      "options": [
+       "kubeadm",
+       "kops",
+       "kubespray",
+       "kubectl"
+      ],
+      "answer": 3,
+      "why": "kubectl là client nói chuyện với API server; nó không dựng cluster."
+     }
+    ]
+   },
+   "md": "# Chọn hạ tầng\n\nCùng một cluster Kubernetes có thể chạy trên container (kind), trên một VM (minikube), trên nhiều VM hoặc máy chủ (kubeadm), hoặc để cloud chạy hộ (managed). Khoá này dùng hai loại: kind cho lab hằng ngày, máy ảo libvirt trong WSL cho lab kubeadm.\n\n**Từ đã biết:** năm câu hỏi thiết kế ([10.1](10-01-design-a-kubernetes-cluster.md)). **Từ mới:** kind, minikube, kubeadm, kops, kubespray, libvirt. **Domain:** Cluster Architecture. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** chọn được hạ tầng cho ba tình huống: tập lab, dựng thử kubeadm, cluster dev cho nhóm.\n\n## 1. Các lựa chọn\n\n| Lựa chọn | Node là gì | Dùng khi |\n|---|---|---|\n| kind | Container Docker | Lab, CI; nhiều node trên một máy. Cluster `cka` của khoá này. |\n| minikube | Một VM hoặc container | Học nhanh một node, có addon sẵn |\n| Docker Desktop (Kubernetes) | Container của Docker Desktop | Thử nhanh trên Windows; một node ở chế độ kubeadm |\n| kubeadm | VM hoặc máy chủ | Tự dựng cluster nhiều node: dev, production, và đề CKA |\n| kops, kubespray | VM trên cloud hoặc máy chủ | Tự động hoá dựng cluster lớn |\n| Managed (EKS, GKE, AKS) | VM của cloud | Không muốn vận hành control plane |\n\nDocs liệt kê kubeadm, kops và kubespray là công cụ dựng control plane ([Production environment](https://kubernetes.io/docs/setup/production-environment/)); kind và minikube là môi trường học ([Learning environment](https://kubernetes.io/docs/setup/#learning-environment)).\n\n## 2. Máy ảo cho Phần 11\n\nKhoá gốc dùng Vagrant + VirtualBox. Trên máy bạn, WSL2 đã có `/dev/kvm`, nên Phần 11 tạo máy ảo bằng libvirt ngay trong WSL: `virt-install` với cloud image Ubuntu 24.04 và cloud-init. Hai VM `cp1`, `w1`, mỗi máy 2 CPU, 2 GB RAM (mức tối thiểu của kubeadm) ([Installing kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/)).\n\nkind không thay được VM ở một việc: chuẩn bị máy trắng (runtime, gói, `kubeadm init`). Node kind đã có sẵn mọi thứ đó.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Getting started](https://kubernetes.io/docs/setup/)** (10 phút).\n\n"
+  },
+  "10-03-configure-high-availability": {
+   "id": "10-03-configure-high-availability",
+   "kind": "lesson",
+   "num": "10-03",
+   "title": "10.3 · Configure High Availability",
+   "src": "lessons/10-03-configure-high-availability.md",
+   "html": "lessons/10-03-configure-high-availability.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Cụm có 3 control plane. Bao nhiêu kube-scheduler đang lập lịch cùng lúc?",
+      "options": [
+       "Cả 3",
+       "Chỉ 1, là leader",
+       "2 trên 3",
+       "Không bản nào"
+      ],
+      "answer": 1,
+      "why": "Scheduler và controller-manager bầu một leader qua Lease; các bản khác chờ để thay."
+     },
+     {
+      "q": "Worker và kubectl nên trỏ vào đâu trong cụm HA?",
+      "options": [
+       "API server của control plane đầu",
+       "Load balancer trước các API server",
+       "etcd của control plane đầu",
+       "kubelet của một worker"
+      ],
+      "answer": 1,
+      "why": "Load balancer bỏ API server chết; trỏ thẳng vào một node thì node đó lại thành điểm hỏng duy nhất."
+     }
+    ]
+   },
+   "md": "# Control plane HA\n\nMột control plane là một điểm hỏng duy nhất. HA là chạy nhiều bản control plane. Mọi API server cùng phục vụ sau một load balancer. Controller-manager và scheduler bầu ra một bản làm việc, các bản khác chờ.\n\n**Từ đã biết:** thành phần control plane ([2.2](02-02-cluster-architecture.md)), thiết kế cluster ([10.1](10-01-design-a-kubernetes-cluster.md)). **Từ mới:** HA, load balancer cho API server, leader election, Lease, `--upload-certs`. **Domain:** Cluster Architecture. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** nói được thành phần nào chạy song song, thành phần nào bầu leader, và xem được ai đang là leader.\n\n**Đã chạy thử** trên kind v1.37 với cụm 3 control plane + 1 worker: đầu ra dưới đây là bản thật.\n\n## 1. Mỗi thành phần HA theo cách nào\n\n| Thành phần | Nhiều bản thì |\n|---|---|\n| kube-apiserver | Tất cả cùng phục vụ (không giữ trạng thái); client vào qua một load balancer |\n| kube-controller-manager, kube-scheduler | Bầu một leader qua object Lease trong `kube-system`; các bản khác chờ |\n| etcd | Đồng thuận Raft: mỗi lần ghi cần đa số thành viên đồng ý (bài 10.4) |\n\nCụm thử 3 control plane trên kind:\n\n```\n$ kubectl -n kube-system get lease kube-scheduler kube-controller-manager \\\n    -o custom-columns=NAME:.metadata.name,HOLDER:.spec.holderIdentity\nNAME                      HOLDER\nkube-scheduler            ha-control-plane_4c259374-...\nkube-controller-manager   ha-control-plane_58950ad0-...\n$ kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}'\nhttps://127.0.0.1:44373          # cổng của container ha-external-load-balancer (Envoy)\n```\n\n## 2. Dựng HA bằng kubeadm\n\n- Một load balancer TCP cổng 6443 đứng trước các API server (haproxy + keepalived, kube-vip...). Địa chỉ của nó là `controlPlaneEndpoint`.\n- Control plane đầu: `sudo kubeadm init --control-plane-endpoint \"LB_DNS:LB_PORT\" --upload-certs`. `--upload-certs` đẩy chứng chỉ dùng chung vào Secret `kubeadm-certs`; Secret và khoá giải mã hết hạn sau 2 giờ.\n- Control plane khác: lệnh join thêm `--control-plane --certificate-key <khoá>`.\n- Worker join như thường, trỏ tới địa chỉ load balancer.\n\nNguồn: [Creating HA clusters with kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/). Cluster tạo không có `--control-plane-endpoint` thì kubeadm không hỗ trợ chuyển sang HA.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Creating Highly Available Clusters with kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/)** (20 phút).\n\n"
+  },
+  "10-04-etcd-in-ha": {
+   "id": "10-04-etcd-in-ha",
+   "kind": "lesson",
+   "num": "10-04",
+   "title": "10.4 · ETCD in HA",
+   "src": "lessons/10-04-etcd-in-ha.md",
+   "html": "lessons/10-04-etcd-in-ha.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Muốn control plane chịu mất 2 node cùng lúc, stacked etcd. Cần tối thiểu bao nhiêu control plane?",
+      "options": [
        "3",
-       "0",
-       "1"
-      ],
-      "answer": 3,
-      "why": "Đa số của 4 là 3, nên chỉ chịu mất 1: bằng 3 thành viên. Số chẵn không thêm khả năng chịu lỗi."
-     },
-     {
-      "q": "Ba bản kube-scheduler chạy trên ba control plane. Bao nhiêu bản đang xếp lịch?",
-      "options": [
-       "Một bản: leader giữ Lease",
-       "Cả ba, chia Pod cho nhau",
-       "Hai bản, một bản dự phòng",
-       "Bản trên control plane đầu tiên mãi mãi"
-      ],
-      "answer": 0,
-      "why": "controller-manager và scheduler dùng leader election qua Lease; chỉ leader làm việc."
-     },
-     {
-      "q": "Cluster stacked 3 control plane mất 2 node. Pod đang chạy trên worker ra sao?",
-      "options": [
-       "Bị xoá ngay vì etcd mất dữ liệu",
-       "Chuyển sang node còn lại",
-       "Vẫn chạy, nhưng không đổi được gì trong cluster",
-       "Restart liên tục cho tới khi có quorum"
+       "4",
+       "5",
+       "6"
       ],
       "answer": 2,
-      "why": "Mất đa số etcd thì API server không ghi được; kubelet vẫn giữ container đang chạy."
-     }
-    ]
-   },
-   "md": "# Thiết kế cluster và control plane HA\n\nMột control plane là một điểm chết. HA là chạy nhiều bản: nhiều API server sau một load balancer, controller-manager và scheduler bầu một bản làm việc, etcd giữ đa số phiếu. Con số quan trọng nhất: etcd 3 thành viên chịu được mất 1.\n\n**Từ đã biết:** thành phần control plane ([bài 2](0002-thanh-phan-cluster.md)), etcd và snapshot ([bài 20](0020-sao-luu-khoi-phuc-etcd.md)), `kubeadm init`, `--control-plane-endpoint` ([bài 37](0037-dung-cluster-bang-kubeadm.md), đọc trước cũng được). **Từ mới:** HA, stacked etcd, external etcd, quorum, leader election, lease, load balancer cho API server, `--upload-certs`. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** chọn được topology và số node cho một yêu cầu chịu lỗi, và biết thành phần nào chạy nhiều bản cùng lúc, thành phần nào chỉ một bản làm việc.\n\n## 1. Chọn hạ tầng\n\n- Học và thử: một máy (kind, minikube), hoặc vài VM như bài 37b.\n- Production tự quản: kubeadm trên máy chủ hoặc VM, tối thiểu 3 control plane cho HA; worker theo tải.\n- Dịch vụ quản lý (EKS, GKE, AKS): nhà cung cấp lo control plane, bạn chỉ thấy worker.\n- \"Kubernetes the Hard Way\" dựng từng thành phần bằng tay, không dùng kubeadm: tốt để hiểu, không dành cho production; bản hiện tại dừng ở Kubernetes v1.32 ([kubernetes-the-hard-way](https://github.com/kelseyhightower/kubernetes-the-hard-way)).\n\n## 2. Mỗi thành phần HA theo cách nào\n\n| Thành phần | Nhiều bản thì |\n|---|---|\n| kube-apiserver | Tất cả cùng phục vụ (không trạng thái); client vào qua một load balancer |\n| kube-controller-manager, kube-scheduler | Bầu một leader qua object Lease trong `kube-system`; các bản khác chờ |\n| etcd | Đồng thuận Raft: mọi ghi cần đa số thành viên đồng ý |\n\n## 3. Quorum của etcd\n\nĐa số = (n/2) + 1 (chia lấy phần nguyên) ([etcd FAQ](https://etcd.io/docs/v3.7/faq/)):\n\n| Thành viên | Cần đa số | Chịu mất |\n|---|---|---|\n| 1 | 1 | 0 |\n| 2 | 2 | 0 |\n| 3 | 2 | 1 |\n| 4 | 3 | 1 |\n| 5 | 3 | 2 |\n\n- Số chẵn không thêm khả năng chịu lỗi: 4 chịu mất 1, như 3. Luôn dùng số lẻ; docs Kubernetes khuyên 5 cho production.\n- Mất đa số: etcd ngừng nhận ghi, API server không đổi được gì; Pod đang chạy vẫn chạy, nhưng không có lập lịch mới (lab 36b).\n- Thay thành viên hỏng: xoá thành viên hỏng trước, rồi mới thêm thành viên mới.\n\n## 4. Hai topology\n\nTheo [Options for Highly Available Topology](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/):\n\n|  | Stacked etcd (mặc định của kubeadm) | External etcd |\n|---|---|---|\n| etcd chạy ở | Trên chính mỗi control plane | Máy riêng |\n| Tối thiểu | 3 control plane | 3 control plane + 3 máy etcd |\n| Ưu | Ít máy, dễ dựng | Mất một control plane không mất thành viên etcd |\n| Nhược | Mất một node là mất cả control plane lẫn một thành viên etcd | Gấp đôi số máy |\n\n## 5. Dựng HA bằng kubeadm\n\nTheo [Creating Highly Available Clusters with kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/):\n\n1. Một load balancer TCP cổng 6443 trước các API server (haproxy + keepalived, kube-vip...).\n2. Control plane đầu: `sudo kubeadm init --control-plane-endpoint \"LB_DNS:LB_PORT\" --upload-certs`. `--upload-certs` đẩy chứng chỉ dùng chung vào Secret `kubeadm-certs`, hết hạn sau 2 giờ.\n3. Control plane khác: lệnh join có thêm `--control-plane --certificate-key <khoá>`.\n4. Worker join như thường, nhưng trỏ tới địa chỉ load balancer.\n\n## Mẹo phòng thi\n\n- Câu \"cần ít nhất bao nhiêu control plane để chịu mất 2\": 5 (stacked).\n- Xem ai đang là leader: `kubectl -n kube-system get lease kube-scheduler kube-controller-manager`, cột HOLDER.\n- Thành viên etcd: `etcdctl member list` và `etcdctl endpoint status --cluster -w table` (cột IS LEADER).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Options for Highly Available Topology](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/)** (10 phút): hai sơ đồ stacked và external.\n\n",
-   "pair": "0036b-thiet-ke-cluster-va-ha-thuc-hanh"
-  },
-  "0036b-thiet-ke-cluster-va-ha-thuc-hanh": {
-   "id": "0036b-thiet-ke-cluster-va-ha-thuc-hanh",
-   "kind": "lab",
-   "num": "0036b",
-   "title": "36b · Control plane HA và quorum etcd: thực hành",
-   "src": "lessons/0036b-thiet-ke-cluster-va-ha-thuc-hanh.md",
-   "html": "lessons/0036b-thiet-ke-cluster-va-ha-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Ở bước 3, vì sao kubectl vẫn chạy dù một API server đã chết?",
-      "options": [
-       "kubectl gọi qua load balancer đứng trước ba API server",
-       "kubectl tự thử lần lượt ba địa chỉ",
-       "Worker chuyển tiếp request tới API server khác",
-       "API server chết vẫn trả lời từ bộ nhớ đệm"
-      ],
-      "answer": 0,
-      "why": "Context kind-ha trỏ vào ha-external-load-balancer; nó chỉ gửi tới API server còn sống."
+      "why": "5 thành viên cần đa số 3, nên chịu mất 2. 4 chỉ chịu mất 1."
      },
      {
-      "q": "Ở bước 4 còn một etcd chạy. Vì sao vẫn không ghi được?",
+      "q": "Cụm 3 thành viên etcd mất 2. Điều gì xảy ra?",
       "options": [
-       "Thành viên còn lại không phải leader cũ",
-       "kube-apiserver trên node đó đã chết theo",
-       "1 trên 3 không phải đa số, Raft không chấp nhận ghi",
-       "Worker không còn kết nối tới control plane"
-      ],
-      "answer": 2,
-      "why": "Đa số của 3 là 2. Một thành viên không tự quyết được, để tránh hai phía cùng ghi khi mạng chia đôi."
-     },
-     {
-      "q": "Stacked etcd nghĩa là gì trong bước 2?",
-      "options": [
-       "etcd chạy trên máy riêng ngoài cluster",
-       "Mỗi API server chỉ nói với etcd trên cùng node",
-       "Ba etcd xếp chồng dữ liệu lên một đĩa",
-       "Chỉ control plane đầu tiên có etcd"
+       "Pod đang chạy bị xoá ngay",
+       "API không ghi được, Pod đang chạy vẫn chạy",
+       "etcd còn lại tự thành leader",
+       "Cluster tự chuyển sang 1 thành viên"
       ],
       "answer": 1,
-      "why": "Bước 2: --etcd-servers=https://127.0.0.1:2379 trên mỗi control plane; etcd nằm chung node với control plane."
+      "why": "1 trên 3 không phải đa số; etcd ngừng nhận ghi. kubelet không cần API để giữ container đang chạy."
+     },
+     {
+      "q": "Thay một thành viên etcd hỏng trong cụm 3. Thứ tự đúng?",
+      "options": [
+       "Thêm mới trước, xoá cũ sau",
+       "Xoá cũ trước, thêm mới sau",
+       "Xoá cả cụm rồi restore",
+       "Chỉ cần khởi động lại cụm"
+      ],
+      "answer": 1,
+      "why": "Thêm trước làm cụm thành 4 với một thành viên chết, cần đa số 3: dễ mất quorum."
      }
     ]
    },
-   "md": "# Control plane HA và quorum etcd: thực hành\n\nDựng cluster kind có ba control plane (stacked etcd) và một load balancer, xem ba thành viên etcd và leader của scheduler, rồi tắt dần control plane để thấy quorum mất ở đâu.\n\n**Từ đã biết:** stacked etcd, quorum, leader election, lease ([bài 36](0036-thiet-ke-cluster-va-ha.md)); etcdctl trong Pod etcd ([bài 2b](0002b-soi-thanh-phan-tren-node.md)). **Từ mới:** `etcdctl member list`, `endpoint status`. **Domain:** Cluster Architecture. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** bằng chứng tận mắt: cluster 3 control plane chạy tiếp khi mất 1, đứng yên khi mất 2, và tự hồi phục khi chúng quay lại.\n\n**Chưa chạy thử thành công.** Lúc giáo viên thử, `kind create` cụm này thất bại vì cluster `cka` vẫn chạy song song và inotify còn ở mức 128 (bước 2 của bài 1b cần sudo). Trước khi làm: đã nâng inotify theo bài 1b, và dừng `cka` (bước 1). Cụm này cần khoảng 2 GB RAM. Dán mọi lỗi cho giáo viên.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 36: etcd 3 thành viên cần bao nhiêu để có đa số? Thành phần nào bầu leader?\n\n### Bước 1 · Dừng cka, dựng cụm HA\n\n```\nsysctl fs.inotify.max_user_instances\ndocker stop cka-control-plane cka-worker cka-worker2\nmkdir -p ~/cka/m10 && cd ~/cka/m10\nIMG=kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5\ncat > kind-ha.yaml <<EOF\nkind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnodes:\n- role: control-plane\n  image: $IMG\n- role: control-plane\n  image: $IMG\n- role: control-plane\n  image: $IMG\n- role: worker\n  image: $IMG\nEOF\nkind create cluster --name ha --config kind-ha.yaml --wait 5m\nkubectl get nodes\ndocker ps --format '{{.Names}}\\t{{.Image}}' | grep '^ha-'\n```\n\nMong đợi (theo docs kind, chưa chạy thử): `max_user_instances = 512`. Ba node `ha-control-plane`, `ha-control-plane2`, `ha-control-plane3` ROLES `control-plane`, một `ha-worker`. Thêm một container `ha-external-load-balancer`: từ kind v0.32 nó chạy Envoy, đóng vai load balancer trước ba API server ([kind v0.32.0](https://github.com/kubernetes-sigs/kind/releases/tag/v0.32.0)). Context `kind-ha` trỏ vào cổng của load balancer đó.\n\nTôi đã xong bước 1\n\n### Bước 2 · Ba thành viên etcd, một leader\n\n```\nE=\"etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key\"\nkubectl -n kube-system exec etcd-ha-control-plane -- $E member list -w table\nkubectl -n kube-system exec etcd-ha-control-plane -- $E endpoint status --cluster -w table\nkubectl -n kube-system get lease kube-scheduler kube-controller-manager -o custom-columns=NAME:.metadata.name,HOLDER:.spec.holderIdentity\ndocker exec ha-control-plane grep etcd-servers /etc/kubernetes/manifests/kube-apiserver.yaml\n```\n\nMong đợi: `member list` có ba dòng `started`, mỗi control plane một. `endpoint status` có cột `IS LEADER`: đúng một dòng `true`. Lease: mỗi thành phần một HOLDER, là tên một control plane (có thể khác nhau). API server của mỗi node chỉ trỏ etcd cục bộ `https://127.0.0.1:2379`: đó là \"stacked\".\n\nTôi đã xong bước 2\n\n### Bước 3 · Mất một control plane\n\n```\ndocker stop ha-control-plane3\nsleep 30\nkubectl get nodes\nkubectl create deployment song --image=nginx:1.27\nkubectl -n kube-system exec etcd-ha-control-plane -- $E endpoint health --cluster\n```\n\nMong đợi: kubectl vẫn trả lời (load balancer bỏ API server chết). `ha-control-plane3 NotReady` sau khoảng 40 giây. Tạo Deployment thành công: 2 trên 3 thành viên etcd vẫn là đa số. `endpoint health`: hai endpoint `healthy`, một `unhealthy`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Mất hai: hết quorum\n\n```\ndocker stop ha-control-plane2\nsleep 30\nkubectl get nodes --request-timeout=10s\nkubectl create deployment chet --image=nginx:1.27 --request-timeout=10s\ndocker exec ha-worker crictl ps | grep -c Running\n```\n\nMong đợi: lệnh kubectl hết giờ hoặc báo lỗi kiểu `etcdserver: request timed out` / `the server was unable to return a response`: một thành viên còn lại không phải đa số, etcd ngừng nhận ghi và đọc nhất quán. Nhưng trên `ha-worker`, container của Pod `song` vẫn Running: kubelet giữ cái đang chạy.\n\nTôi đã xong bước 4\n\n### Bước 5 · Hồi phục, dọn dẹp\n\n```\ndocker start ha-control-plane2 ha-control-plane3\nuntil kubectl get --raw /readyz >/dev/null 2>&1; do sleep 3; done\nsleep 30; kubectl get nodes; kubectl get deploy\nkind delete cluster --name ha\ndocker start cka-control-plane cka-worker cka-worker2\nkubectl config use-context kind-cka\n```\n\nMong đợi: hai thành viên quay lại, quorum có lại, API server trả lời; ba control plane `Ready`. Deployment `song` còn, `chet` không có (lúc đó không ghi được). Xoá cụm HA, bật lại cụm `cka`.\n\nTôi đã xong bước 5\n\n## Mẹo phòng thi\n\nĐề hỏi \"cluster có bao nhiêu thành viên etcd, ai là leader\": `etcdctl member list` và `endpoint status --cluster -w table` trên một control plane, với bốn cờ TLS như bài 20.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[etcd FAQ](https://etcd.io/docs/v3.7/faq/)** (10 phút): vì sao số lẻ, vì sao thay thành viên phải xoá trước rồi mới thêm.\n\n",
-   "pair": "0036-thiet-ke-cluster-va-ha"
+   "md": "# etcd trong cụm HA\n\netcd dùng Raft: mỗi lần ghi cần đa số thành viên đồng ý. 3 thành viên chịu được mất 1; mất 2 thì etcd ngừng nhận ghi và API server không đổi được gì, dù Pod đang chạy vẫn chạy.\n\n**Từ đã biết:** control plane HA ([10.3](10-03-configure-high-availability.md)), etcdctl ([6.10](06-10-working-with-etcdctl-and-etcdutl.md)). **Từ mới:** quorum, stacked etcd, external etcd, `member list`, `endpoint status`. **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút, thêm 15 phút nếu tự thử.\n\n**Sau bài này bạn có:** tính quorum cho n thành viên, và chọn được topology cho một yêu cầu chịu lỗi.\n\n**Đã chạy thử** trên kind v1.37 (cụm 3 control plane + 1 worker, etcd 3.7.0): mọi \"Mong đợi\" là đầu ra thật.\n\n## 1. Quorum\n\nĐa số = (n/2) + 1, chia lấy phần nguyên ([etcd FAQ](https://etcd.io/docs/v3.7/faq/)):\n\n| Thành viên | Cần đa số | Chịu mất |\n|---|---|---|\n| 1 | 1 | 0 |\n| 2 | 2 | 0 |\n| 3 | 2 | 1 |\n| 4 | 3 | 1 |\n| 5 | 3 | 2 |\n\n- Số chẵn không thêm khả năng chịu lỗi: 4 chịu mất 1, như 3. Luôn dùng số lẻ; docs Kubernetes khuyên 5 cho production.\n- Thay thành viên hỏng: xoá thành viên hỏng trước, rồi mới thêm thành viên mới.\n\n## 2. Hai topology\n\n|  | Stacked etcd (mặc định của kubeadm) | External etcd |\n|---|---|---|\n| etcd chạy ở | Trên mỗi control plane | Máy riêng |\n| Tối thiểu | 3 control plane | 3 control plane + 3 máy etcd |\n| Ưu | Ít máy, dễ dựng | Mất một control plane không mất thành viên etcd |\n| Nhược | Mất một node là mất cả control plane lẫn một thành viên etcd | Gấp đôi số máy |\n\nVới stacked etcd, API server của mỗi node chỉ trỏ etcd cục bộ: `--etcd-servers=https://127.0.0.1:2379` (thấy trong manifest khi chạy thử).\n\n## 3. Tự thử trên kind (tuỳ chọn)\n\nCụm này cần khoảng 2 GB RAM. Khi chạy thử, nó dựng được trong khoảng 3 phút với `fs.inotify.max_user_instances = 128`, sau khi đã dừng cluster `cka`.\n\n### Bước 1 · Dựng cụm 3 control plane\n\n```\ndocker stop cka-control-plane cka-worker cka-worker2\nmkdir -p ~/cka/ha && cd ~/cka/ha\ncat > kind-ha.yaml <<EOF\nkind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnodes:\n- role: control-plane\n- role: control-plane\n- role: control-plane\n- role: worker\nEOF\nkind create cluster --name ha --image kindest/node:v1.37.0 --config kind-ha.yaml --wait 5m\ndocker ps --format '{{.Names}}\\t{{.Image}}' | grep '^ha-'\n```\n\nMong đợi: ba container `ha-control-plane`, `ha-control-plane2`, `ha-control-plane3`, một `ha-worker`, và `ha-external-load-balancer` chạy `envoyproxy/envoy`. Context `kind-ha` trỏ vào cổng của load balancer.\n\nXong bước 1\n\n### Bước 2 · Ba thành viên, một leader\n\n```\nE=\"etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key\"\nkubectl -n kube-system exec etcd-ha-control-plane -- $E member list -w table\nkubectl -n kube-system exec etcd-ha-control-plane -- $E endpoint status --cluster -w table\n```\n\nMong đợi: `member list` có ba dòng `started`, mỗi control plane một. `endpoint status` có cột `IS LEADER`: đúng một dòng `true`; cột VERSION ghi `3.7.0`.\n\nXong bước 2\n\n### Bước 3 · Mất một, rồi mất hai\n\n```\ndocker stop ha-control-plane3; sleep 45\nkubectl get nodes\nkubectl create deployment song --image=nginx:1.27\nkubectl -n kube-system exec etcd-ha-control-plane -- $E endpoint health --cluster\n\ndocker stop ha-control-plane2; sleep 30\nkubectl get nodes --request-timeout=10s\nkubectl create deployment chet --image=nginx:1.27 --request-timeout=10s\ndocker exec ha-worker crictl ps | grep nginx\n```\n\nMong đợi, khi mất một: `ha-control-plane3 NotReady`, tạo `song` thành công; hai endpoint `is healthy`, một `is unhealthy` và lệnh báo `Error: unhealthy cluster`.\n\nKhi mất hai: `Error from server: etcdserver: request timed out`; tạo `chet` lỗi `Client.Timeout exceeded`. Nhưng container `nginx` của Pod `song` trên `ha-worker` vẫn `Running`: kubelet giữ cái đang chạy. Log etcd còn lại ghi nó `became pre-candidate` và gửi phiếu bầu không ai trả lời.\n\nXong bước 3\n\n### Bước 4 · Hồi phục, dọn\n\n```\ndocker start ha-control-plane2 ha-control-plane3\nuntil kubectl get --raw /readyz >/dev/null 2>&1; do sleep 3; done\nsleep 30; kubectl get nodes; kubectl get deploy\nkind delete cluster --name ha\ndocker start cka-control-plane cka-worker cka-worker2\nkubectl config use-context kind-cka\n```\n\nMong đợi: bốn node Ready; có `song 1/1`, không có `chet` (lúc đó etcd không nhận ghi).\n\nXong bước 4\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[etcd FAQ](https://etcd.io/docs/v3.7/faq/)** (10 phút), [Options for Highly Available Topology](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/).\n\n"
   },
-  "0037-dung-cluster-bang-kubeadm": {
-   "id": "0037-dung-cluster-bang-kubeadm",
+  "10-05-kubernetes-the-hard-way": {
+   "id": "10-05-kubernetes-the-hard-way",
    "kind": "lesson",
-   "num": "0037",
-   "title": "37 · Dựng cluster bằng kubeadm",
-   "src": "lessons/0037-dung-cluster-bang-kubeadm.md",
-   "html": "lessons/0037-dung-cluster-bang-kubeadm.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Lệnh join trong output của kubeadm init đã quá 24 giờ. Làm gì?",
-      "options": [
-       "Chạy lại kubeadm init trên control plane",
-       "kubeadm token create --print-join-command",
-       "Chép /etc/kubernetes/admin.conf sang worker",
-       "kubeadm reset rồi join lại bằng token cũ"
-      ],
-      "answer": 1,
-      "why": "Bootstrap token mặc định hết hạn sau 24 giờ; tạo token mới và in luôn lệnh join đầy đủ."
-     },
-     {
-      "q": "Sau kubeadm init, node NotReady và CoreDNS Pending. Bước còn thiếu?",
-      "options": [
-       "Cài CNI (vd Calico)",
-       "kubeadm join chính control plane",
-       "Tắt swap trên control plane",
-       "Khởi động lại kube-apiserver"
-      ],
-      "answer": 0,
-      "why": "kubeadm không cài plugin mạng; chưa có CNI thì node chưa sẵn sàng và CoreDNS chưa có IP."
-     },
-     {
-      "q": "Cluster một control plane được init không có --control-plane-endpoint. Muốn thêm control plane thứ hai?",
-      "options": [
-       "kubeadm join --control-plane là xong",
-       "Sửa ConfigMap kubeadm-config rồi join",
-       "Thêm load balancer trước API server là đủ",
-       "kubeadm không hỗ trợ chuyển cluster này sang HA"
-      ],
-      "answer": 3,
-      "why": "Docs kubeadm: cluster tạo không có --control-plane-endpoint thì không được hỗ trợ nâng lên HA."
-     }
-    ]
-   },
-   "md": "# Dựng cluster bằng kubeadm\n\nkubeadm biến một máy Linux có container runtime thành control plane, rồi cho máy khác tham gia làm worker. Bạn lo ba việc trước nó (chuẩn bị máy, cài runtime, cài gói) và một việc sau nó (cài CNI). Mọi thứ ở giữa, kubeadm làm và in ra từng bước.\n\n**Từ đã biết:** thành phần cluster và static Pod ([bài 2](0002-thanh-phan-cluster.md)), CRI/containerd, CNI ([bài 31](0031-cni-va-mang-pod.md)), PKI kubeadm ([bài 21](0021-xac-thuc-va-tls.md)), pkgs.k8s.io ([bài 19](0019-nang-cap-cluster-kubeadm.md)). **Từ mới:** preflight, `kubeadm init`, bootstrap token, `kubeadm join`, discovery hash, `kubeadm reset`, file cấu hình `v1beta4`. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** danh sách việc chuẩn bị máy viết được từ trí nhớ, và biết tạo lại lệnh join khi token đã hết hạn.\n\n## 1. Chuẩn bị mỗi máy\n\nTheo [Installing kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/):\n\n- 2 GB RAM trở lên; control plane 2 CPU trở lên; mạng thông giữa các máy.\n- Hostname, MAC, `product_uuid` khác nhau (`ip link`, `sudo cat /sys/class/dmi/id/product_uuid`): VM nhân bản dễ trùng.\n- Swap: kubelet mặc định không khởi động khi có swap. Tắt (`sudo swapoff -a`, bỏ khỏi `/etc/fstab`) hoặc đặt `failSwapOn: false`.\n- Cổng control plane: 6443 (API), 2379–2380 (etcd), 10250 (kubelet), 10259 (scheduler), 10257 (controller-manager). Worker: 10250, 10256 (kube-proxy), 30000–32767 (NodePort) ([Ports and Protocols](https://kubernetes.io/docs/reference/networking/ports-and-protocols/)).\n\n## 2. Container runtime\n\nTheo [Container Runtimes](https://kubernetes.io/docs/setup/production-environment/container-runtimes/):\n\n```\ncat <<EOF | sudo tee /etc/sysctl.d/k8s.conf\nnet.ipv4.ip_forward = 1\nEOF\nsudo sysctl --system\n```\n\n- kubelet và runtime phải cùng cgroup driver; với cgroup v2 dùng `systemd`. kubeadm tự đặt `cgroupDriver: systemd` cho kubelet.\n- containerd: `containerd config default > /etc/containerd/config.toml`, rồi đặt `SystemdCgroup = true`. Với containerd 2.x, chỗ đặt là `[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]` (khác 1.x). Kubernetes 1.37 cần containerd 2.3+ ([containerd RELEASES](https://github.com/containerd/containerd/blob/main/RELEASES.md)).\n- Docker Engine không có CRI; dùng nó phải thêm cri-dockerd.\n\n## 3. Gói kubelet, kubeadm, kubectl\n\n```\nsudo apt-get install -y apt-transport-https ca-certificates curl gpg\ncurl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg\necho 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list\nsudo apt-get update\nsudo apt-get install -y kubelet kubeadm kubectl\nsudo apt-mark hold kubelet kubeadm kubectl\nsudo systemctl enable --now kubelet\n```\n\nkubelet khởi động lại liên tục sau bước này là bình thường: nó đợi `kubeadm init`/`join` cho cấu hình.\n\n## 4. `kubeadm init`\n\n```\nsudo kubeadm init --pod-network-cidr=10.244.0.0/16 --apiserver-advertise-address=192.168.122.11\nmkdir -p $HOME/.kube\nsudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config\nsudo chown $(id -u):$(id -g) $HOME/.kube/config\n```\n\nCác cờ hay dùng ([kubeadm init](https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/)): `--pod-network-cidr` (dải Pod, phải hợp CNI và không trùng mạng máy), `--apiserver-advertise-address`, `--control-plane-endpoint` (bắt buộc nếu sau này muốn HA; không đặt lúc init thì không chuyển sang HA được), `--kubernetes-version`, `--service-cidr` (mặc định `10.96.0.0/12`). Muốn khai báo đầy đủ thì dùng file `--config` với `apiVersion: kubeadm.k8s.io/v1beta4` (v1beta3 đã bị xoá ở v1.37).\n\n`init` chạy preflight, sinh PKI trong `/etc/kubernetes/pki`, các kubeconfig, manifest static Pod, đợi control plane lên, cài CoreDNS và kube-proxy, rồi in lệnh join.\n\n## 5. CNI, rồi join\n\nTrước khi có CNI, node `NotReady` và CoreDNS `Pending`. Khoá học dùng Calico vì nó thực thi NetworkPolicy; dải mặc định trong `custom-resources.yaml` của nó là `192.168.0.0/16`, trùng mạng VM `192.168.122.0/24` của lab, nên phải sửa `cidr` cho khớp `--pod-network-cidr`.\n\n```\nsudo kubeadm join 192.168.122.11:6443 --token <token> --discovery-token-ca-cert-hash sha256:<hash>\nsudo kubeadm token create --print-join-command      # token mặc định hết hạn sau 24 giờ\nsudo kubeadm token list\n```\n\nNguồn: [Adding Linux worker nodes](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/adding-linux-nodes/). `--discovery-token-ca-cert-hash` để worker kiểm nó đang nói chuyện đúng control plane.\n\n## 6. Gỡ\n\nBỏ một node: drain, `sudo kubeadm reset` trên node đó, `kubectl delete node`. `reset` không dọn `/etc/cni/net.d`, luật iptables của kube-proxy, và kubeconfig trong `$HOME` ([kubeadm reset](https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/)).\n\n## Mẹo phòng thi\n\n- Đề \"cho node X join\": trên control plane `kubeadm token create --print-join-command`, chép nguyên dòng, `ssh X`, `sudo` dán vào.\n- Preflight báo lỗi: đọc dòng `[ERROR ...]`, thường là swap, `ip_forward`, cổng đã bị chiếm, hoặc runtime chưa chạy.\n- Node join xong mà `NotReady`: CNI chưa có trên node đó (bài 31).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Creating a cluster with kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/)** (30 phút): trang mở trong phòng thi, đúng trình tự của lab 37b.\n\n",
-   "pair": "0037b-dung-cluster-bang-kubeadm-thuc-hanh"
+   "num": "10-05",
+   "title": "10.5 · Kubernetes the Hard Way",
+   "src": "lessons/10-05-kubernetes-the-hard-way.md",
+   "html": "lessons/10-05-kubernetes-the-hard-way.html",
+   "quizzes": {},
+   "md": "# Kubernetes the Hard Way\n\n\"Kubernetes the Hard Way\" dựng cluster không dùng kubeadm: tự sinh chứng chỉ, tự viết unit systemd cho từng thành phần, tự nối mạng Pod. Nó dạy bạn kubeadm đã làm gì thay bạn. Nó không dành cho production và không bắt buộc cho đề CKA.\n\n**Từ đã biết:** thành phần control plane ([2.2](02-02-cluster-architecture.md)), TLS trong Kubernetes (Phần 7). **Domain:** Cluster Architecture. Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** biết bản hiện tại của hướng dẫn và nó lệch v1.37 bao xa.\n\n## Bản hiện tại\n\n- Kubernetes v1.32.x, containerd v2.1.x, CNI v1.6.x, etcd v3.6.x.\n- Bốn máy Debian 12 (ARM64 hoặc AMD64): một jumpbox, một server (control plane), hai node (worker).\n- Commit cuối 2025-04-10, repo chưa archive; giấy phép CC BY-NC-SA 4.0.\n\nNguồn: [README](https://github.com/kelseyhightower/kubernetes-the-hard-way/blob/master/README.md), [Prerequisites](https://github.com/kelseyhightower/kubernetes-the-hard-way/blob/master/docs/01-prerequisites.md). Bản này chậm hơn v1.37 năm minor: tên cờ và mặc định có thể đã đổi, nên đọc kèm docs v1.37.\n\n## So với kubeadm\n\n| Việc | Hard Way | kubeadm |\n|---|---|---|\n| Chứng chỉ | Tự sinh bằng openssl | `kubeadm init phase certs` |\n| Control plane | Binary + unit systemd | Static Pod trong `/etc/kubernetes/manifests` |\n| Worker tham gia | Tự viết kubeconfig cho kubelet | Bootstrap token + `kubeadm join` |\n| Route mạng Pod | Tự thêm route giữa các node | Plugin CNI |\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[kelseyhightower/kubernetes-the-hard-way](https://github.com/kelseyhightower/kubernetes-the-hard-way)**.\n\n"
   },
-  "0037b-dung-cluster-bang-kubeadm-thuc-hanh": {
-   "id": "0037b-dung-cluster-bang-kubeadm-thuc-hanh",
-   "kind": "lab",
-   "num": "0037b",
-   "title": "37b · Dựng cluster kubeadm trên VM: thực hành",
-   "src": "lessons/0037b-dung-cluster-bang-kubeadm-thuc-hanh.md",
-   "html": "lessons/0037b-dung-cluster-bang-kubeadm-thuc-hanh.html",
+  "11-01-deployment-with-kubeadm-introduction": {
+   "id": "11-01-deployment-with-kubeadm-introduction",
+   "kind": "lesson",
+   "num": "11-01",
+   "title": "11.1 · Deployment with kubeadm: Introduction",
+   "src": "lessons/11-01-deployment-with-kubeadm-introduction.md",
+   "html": "lessons/11-01-deployment-with-kubeadm-introduction.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Vì sao lab đặt --pod-network-cidr=10.244.0.0/16 và sửa cidr của Calico?",
+      "q": "kubeadm init xong, node NotReady và CoreDNS Pending. Thiếu gì?",
       "options": [
-       "Calico chỉ chạy với dải 10.244.0.0/16",
-       "Dải mặc định 192.168.0.0/16 trùng mạng VM 192.168.122.0/24",
-       "kubeadm bắt buộc dải bắt đầu bằng 10.",
-       "Để khớp dải Service 10.96.0.0/12"
+       "Lệnh kubeadm join",
+       "Plugin CNI cho mạng Pod",
+       "Tắt swap trên control plane",
+       "Gói kubectl trên worker"
       ],
       "answer": 1,
-      "why": "Ba dải Pod, Service, Node không được chồng nhau. 192.168.0.0/16 chứa 192.168.122.0/24."
+      "why": "Trước khi có CNI, kubelet báo mạng chưa sẵn sàng và CoreDNS không được lập lịch."
      },
      {
-      "q": "kubelet trên VM restart liên tục ngay sau khi cài gói. Đúng hay sai?",
+      "q": "Lệnh join in ra lúc init đã quá 24 giờ. Làm gì?",
       "options": [
-       "Bình thường, nó đợi kubeadm init hoặc join",
-       "Sai, phải sửa cgroup driver ngay",
-       "Sai, phải cài lại containerd",
-       "Bình thường, nhưng chỉ trên worker"
+       "Chạy lại kubeadm init",
+       "kubeadm token create --print-join-command",
+       "kubeadm reset trên worker",
+       "Sửa file admin.conf"
       ],
-      "answer": 0,
-      "why": "Docs: kubelet crashloop sau khi cài là chờ kubeadm cấp cấu hình."
+      "answer": 1,
+      "why": "Token cũ hết hạn; tạo token mới kèm lệnh join đầy đủ trên control plane."
      },
      {
-      "q": "Vì sao bước 9 thêm --control-plane-endpoint dù chỉ có một control plane?",
+      "q": "Cờ nào phải đặt ngay lúc init nếu sau này muốn thêm control plane?",
       "options": [
-       "Để kubeadm join chạy nhanh hơn",
-       "Để Calico biết địa chỉ API server",
-       "Để worker không cần token",
-       "Không đặt lúc init thì không nâng lên HA được"
+       "--pod-network-cidr",
+       "--service-cidr",
+       "--control-plane-endpoint",
+       "--cri-socket"
       ],
-      "answer": 3,
-      "why": "Docs kubeadm: cluster tạo không có --control-plane-endpoint không hỗ trợ chuyển sang HA."
+      "answer": 2,
+      "why": "kubeadm không hỗ trợ chuyển cluster tạo không có --control-plane-endpoint sang HA."
      }
     ]
    },
-   "md": "# Dựng cluster kubeadm trên VM: thực hành\n\nTạo hai máy ảo Ubuntu 24.04 (`cp1`, `w1`) bằng KVM ngay trong WSL, cài containerd và kubeadm bản 1.36, dựng control plane, cài Calico, cho worker join. Cluster này có bản 1.36 để bài 19b nâng lên 1.37.\n\n**Từ đã biết:** chuẩn bị máy, containerd, pkgs.k8s.io, `kubeadm init/join`, CNI ([bài 37](0037-dung-cluster-bang-kubeadm.md)). **Từ mới:** libvirt, `virsh`, `virt-install`, cloud image, cloud-init. **Domain:** Cluster Architecture. Thời gian: khoảng 2 giờ lần đầu.\n\n**Sau bài này bạn có:** `kubectl get nodes` trên `cp1` in hai node `Ready` bản v1.36.x, chạy được một Deployment trên worker.\n\n**Chưa chạy thử.** Giáo viên không có quyền sudo trên máy bạn nên chưa dựng VM nào. Các lệnh lấy từ docs chính thức (libvirt, virt-install, cloud-init, Ubuntu cloud images, kubernetes.io, containerd, Calico) theo `research/vm-kvm-trong-wsl.md` và `research/bao-tri-kubeadm-ha.md`; chạy KVM trong WSL không có tài liệu của Microsoft. Máy bạn có `/dev/kvm` và CPU có VT-x (đã kiểm). Dán mọi lỗi cho giáo viên: đây là bài cần chạy thử cùng nhau.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 37: năm việc chuẩn bị mỗi máy là gì? Vì sao không dùng dải Pod mặc định của Calico trong lab này?\n\n### Bước 1 · Thêm RAM cho WSL, dừng kind\n\nTrên Windows, mở `%UserProfile%\\.wslconfig` (tạo nếu chưa có) và ghi (giá trị là đề xuất cho máy 16 GB) ([WSL config](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)):\n\n```\n[wsl2]\nmemory=11GB\n[general]\ninstanceIdleTimeout=-1\n```\n\n```\n# PowerShell trên Windows:\nwsl --shutdown\n# Mở lại Ubuntu:\nfree -h\ndocker stop cka-control-plane cka-worker cka-worker2\n```\n\nMong đợi: `free -h` báo khoảng 10–11 Gi. `instanceIdleTimeout=-1` để WSL không tự tắt (VM bên trong sẽ bị tắt cứng nếu WSL tắt). Dừng cluster kind trong lúc làm bài này để đỡ RAM; bật lại bằng `docker start` (bài 1b).\n\nTôi đã xong bước 1\n\n### Bước 2 · Cài libvirt\n\n```\nls -l /dev/kvm\nsudo apt update\nsudo apt install -y qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients virtinst\nsudo adduser \"$USER\" libvirt\necho 'export LIBVIRT_DEFAULT_URI=qemu:///system' >> ~/.bashrc\n# đóng hết cửa sổ Ubuntu rồi mở lại, để nhóm libvirt có hiệu lực\nid -nG | grep -w libvirt\nvirsh list --all\n```\n\nMong đợi: `libvirt` nằm trong danh sách nhóm; `virsh list --all` in bảng trống, không lỗi. (Docs Ubuntu ghi gói `qemu-kvm`, nhưng tên đó không có trong Ubuntu 24.04; `qemu-system-x86` là gói thật.)\n\nTôi đã xong bước 2\n\n### Bước 3 · Mạng và IP cố định\n\nMạng `default` của libvirt là `192.168.122.0/24` có NAT ([libvirt network XML](https://libvirt.org/formatnetwork.html)). Giữ chỗ IP cho từng MAC trước khi tạo VM ([virsh net-update](https://libvirt.org/manpages/virsh.html#net-update)):\n\n```\nvirsh net-start default 2>/dev/null; virsh net-autostart default\nvirsh net-update default add ip-dhcp-host \"<host mac='52:54:00:00:00:11' name='cp1' ip='192.168.122.11'/>\" --live --config\nvirsh net-update default add ip-dhcp-host \"<host mac='52:54:00:00:00:12' name='w1' ip='192.168.122.12'/>\" --live --config\nvirsh net-dumpxml default | grep host\n```\n\nMong đợi: hai dòng `<host mac='52:54:00:00:00:11' name='cp1' ip='192.168.122.11'/>` và của `w1`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Cloud image và khoá SSH\n\n```\ncd /tmp\nwget https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img\nwget https://cloud-images.ubuntu.com/noble/current/SHA256SUMS\nsha256sum --ignore-missing -c SHA256SUMS\nsudo mv noble-server-cloudimg-amd64.img /var/lib/libvirt/images/noble-base.img\nssh-keygen -t ed25519 -f ~/.ssh/k8s-lab -N '' -C k8s-lab\n```\n\nMong đợi: `noble-server-cloudimg-amd64.img: OK` (khoảng 600 MB). Khoá `~/.ssh/k8s-lab` chỉ dùng cho lab, không đưa vào repo.\n\nTôi đã xong bước 4\n\n### Bước 5 · Tạo hai VM\n\n`virt-install --import --cloud-init` tự tạo đĩa cloud-init cho lần boot đầu ([virt-install(1)](https://manpages.ubuntu.com/manpages/noble/man1/virt-install.1.html)).\n\n```\nmkdir -p ~/k8s-vms && cd ~/k8s-vms\nmake_vm() {\n  name=$1; n=$2\n  cat > \"$name-user-data\" <<EOF\n#cloud-config\nhostname: $name\nssh_authorized_keys:\n  - $(cat ~/.ssh/k8s-lab.pub)\nssh_pwauth: false\nEOF\n  printf 'instance-id: %s\\nlocal-hostname: %s\\n' \"$name\" \"$name\" > \"$name-meta-data\"\n  sudo qemu-img create -f qcow2 -F qcow2 -b /var/lib/libvirt/images/noble-base.img \"/var/lib/libvirt/images/$name.qcow2\" 20G\n  virt-install --name \"$name\" --memory 2048 --vcpus 2 --osinfo ubuntu24.04 --import \\\n    --disk \"path=/var/lib/libvirt/images/$name.qcow2,format=qcow2,bus=virtio\" \\\n    --network \"network=default,mac=52:54:00:00:00:$n,model=virtio\" \\\n    --cloud-init \"user-data=$PWD/$name-user-data,meta-data=$PWD/$name-meta-data\" \\\n    --graphics none --noautoconsole\n}\nmake_vm cp1 11\nmake_vm w1 12\nsleep 60; virsh list --all; virsh net-dhcp-leases default\n```\n\nMong đợi: `cp1`, `w1` `running`; lease `192.168.122.11` và `.12`. Không vào được: `virsh console cp1` (thoát bằng `Ctrl+]`) để xem log boot.\n\nTôi đã xong bước 5\n\n### Bước 6 · SSH và kiểm điều kiện kubeadm\n\n```\ncat >> ~/.ssh/config <<'EOF'\nHost cp1\n  HostName 192.168.122.11\nHost w1\n  HostName 192.168.122.12\nHost cp1 w1\n  User ubuntu\n  IdentityFile ~/.ssh/k8s-lab\n  StrictHostKeyChecking accept-new\nEOF\nfor h in cp1 w1; do ssh $h 'hostname; sudo cat /sys/class/dmi/id/product_uuid; ip -br link | grep -v lo; swapon --show; nproc; free -m | head -2'; done\nssh cp1 ping -c2 192.168.122.12\n```\n\nMong đợi: hostname `cp1`, `w1`; hai `product_uuid` khác nhau; MAC `52:54:00:00:00:11` / `:12`; `swapon --show` không in gì (cloud image không có swap); 2 CPU; khoảng 2 GB RAM. VM ping được nhau. Nếu ping không qua: xem `sudo iptables -L FORWARD -v` trong WSL (Docker đặt chính sách FORWARD là DROP).\n\nTôi đã xong bước 6\n\n### Bước 7 · Trên cả hai VM: sysctl và containerd 2.x\n\nKubernetes 1.37 cần containerd 2.3+, mà gói `containerd` của Ubuntu là bản cũ hơn, nên cài từ bản phát hành chính thức theo [containerd: Getting started](https://github.com/containerd/containerd/blob/main/docs/getting-started.md). Chọn số phiên bản mới nhất ở trang Releases của containerd, runc và CNI plugins rồi điền vào ba biến.\n\n```\nssh cp1      # rồi làm lại y hệt với: ssh w1\nCTD=2.4.x RUNC=1.x.y CNI=1.x.y      # điền số thật từ trang Releases\ncat <<EOF | sudo tee /etc/sysctl.d/k8s.conf\nnet.ipv4.ip_forward = 1\nEOF\nsudo sysctl --system | grep ip_forward\ncurl -LO https://github.com/containerd/containerd/releases/download/v$CTD/containerd-$CTD-linux-amd64.tar.gz\nsudo tar Cxzvf /usr/local containerd-$CTD-linux-amd64.tar.gz\nsudo mkdir -p /usr/local/lib/systemd/system\nsudo curl -L -o /usr/local/lib/systemd/system/containerd.service https://raw.githubusercontent.com/containerd/containerd/main/containerd.service\ncurl -LO https://github.com/opencontainers/runc/releases/download/v$RUNC/runc.amd64\nsudo install -m 755 runc.amd64 /usr/local/sbin/runc\ncurl -LO https://github.com/containernetworking/plugins/releases/download/v$CNI/cni-plugins-linux-amd64-v$CNI.tgz\nsudo mkdir -p /opt/cni/bin && sudo tar Cxzvf /opt/cni/bin cni-plugins-linux-amd64-v$CNI.tgz\nsudo mkdir -p /etc/containerd\ncontainerd config default | sudo tee /etc/containerd/config.toml >/dev/null\ngrep -n \"SystemdCgroup\" /etc/containerd/config.toml\nsudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml\nsudo systemctl daemon-reload && sudo systemctl enable --now containerd\nsudo ctr version | head -4\nexit\n```\n\nMong đợi: `net.ipv4.ip_forward = 1`. Dòng `SystemdCgroup` nằm dưới mục `plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options` (containerd 2.x); nếu file không có dòng đó, thêm `SystemdCgroup = true` vào đúng mục. `ctr version` in Client và Server cùng bản 2.x.\n\nTôi đã xong bước 7\n\n### Bước 8 · Trên cả hai VM: kubeadm, kubelet, kubectl bản 1.36\n\nCố ý cài 1.36 để bài 19b nâng lên 1.37. Lệnh theo [Installing kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/), đổi `v1.37` thành `v1.36`:\n\n```\nsudo apt-get update\nsudo apt-get install -y apt-transport-https ca-certificates curl gpg\ncurl -fsSL https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg\necho 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.36/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list\nsudo apt-get update\nsudo apt-get install -y kubelet kubeadm kubectl\nsudo apt-mark hold kubelet kubeadm kubectl\nsudo systemctl enable --now kubelet\nkubeadm version -o short\n```\n\nMong đợi: `v1.36.x`. `systemctl status kubelet` lúc này thấy kubelet restart liên tục: bình thường, nó đợi `kubeadm init`/`join`.\n\nTôi đã xong bước 8\n\n### Bước 9 · `kubeadm init` trên cp1\n\n```\nssh cp1\nsudo kubeadm init --pod-network-cidr=10.244.0.0/16 --apiserver-advertise-address=192.168.122.11 --control-plane-endpoint=192.168.122.11:6443 | tee init.log\nmkdir -p $HOME/.kube\nsudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config\nsudo chown $(id -u):$(id -g) $HOME/.kube/config\nkubectl get nodes\nkubectl -n kube-system get pods\n```\n\nMong đợi: các dòng `[preflight]`, `[certs]`, `[kubeconfig]`, `[control-plane]`, `[etcd]`, ..., cuối cùng `Your Kubernetes control-plane has initialized successfully!` và một lệnh `kubeadm join ... --token ... --discovery-token-ca-cert-hash sha256:...` (trong `init.log`). `cp1 NotReady control-plane v1.36.x`; CoreDNS `Pending`: chưa có CNI. `--control-plane-endpoint` đặt sẵn để cluster này còn đường lên HA.\n\nTôi đã xong bước 9\n\n### Bước 10 · Calico, sửa dải Pod\n\nTheo docs Calico v3.33 (cài bằng operator), sửa `cidr` mặc định `192.168.0.0/16` vì nó trùng mạng VM:\n\n```\nkubectl create -f https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/v3_projectcalico_org.yaml\nkubectl create -f https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/tigera-operator.yaml\ncurl -O https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/custom-resources.yaml\nsed -i 's#cidr: 192.168.0.0/16#cidr: 10.244.0.0/16#' custom-resources.yaml\ngrep cidr custom-resources.yaml\nkubectl create -f custom-resources.yaml\nwatch kubectl get tigerastatus\n```\n\nMong đợi: `cidr: 10.244.0.0/16`. Sau vài phút `tigerastatus` các dòng `AVAILABLE True` (Ctrl+C để thoát watch). `kubectl get nodes`: `cp1 Ready`; CoreDNS `Running`.\n\nTôi đã xong bước 10\n\n### Bước 11 · w1 join\n\n```\n# trên cp1:\nsudo kubeadm token create --print-join-command\nexit\n# trong WSL: chép nguyên dòng in ra, chạy trên w1 với sudo:\nssh w1 'sudo kubeadm join 192.168.122.11:6443 --token ... --discovery-token-ca-cert-hash sha256:...'\nssh cp1 kubectl get nodes -o wide\nssh cp1 'kubectl create deployment web --image=nginx:1.27 --replicas=2 && kubectl rollout status deploy/web && kubectl get pods -o wide'\n```\n\nMong đợi: `This node has joined the cluster`. Sau khoảng một phút, hai node `Ready`, VERSION `v1.36.x`, INTERNAL-IP `192.168.122.11`/`.12`, CONTAINER-RUNTIME `containerd://2.x`. Pod `web` chạy trên `w1` với IP trong `10.244.0.0/16` (control plane có taint).\n\nTôi đã xong bước 11\n\n### Bước 12 · Tắt VM đúng cách\n\n```\nvirsh shutdown w1; virsh shutdown cp1\n# lần sau: virsh start cp1; virsh start w1\ndocker start cka-control-plane cka-worker cka-worker2   # bật lại kind nếu cần\n```\n\nMong đợi: hai VM `shut off` trong `virsh list --all`. Luôn tắt VM trước khi `wsl --shutdown`: etcd trên cp1 không thích bị tắt cứng. Giữ hai VM cho bài 19b.\n\nTôi đã xong bước 12\n\n## Mẹo phòng thi\n\nTrong phòng thi, máy đã có runtime và gói; câu kubeadm thường chỉ là `init` với vài cờ cho sẵn, hoặc `join`. Phần dài ở bài này (bước 1–8) là để bạn hiểu từng tiền đề mà `preflight` kiểm.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Troubleshooting kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/troubleshooting-kubeadm/)** (15 phút): lỗi hay gặp khi init và join.\n\n",
-   "pair": "0037-dung-cluster-bang-kubeadm"
+   "md": "# Dựng cluster bằng kubeadm\n\nkubeadm biến một máy Linux có container runtime thành control plane, rồi cho máy khác tham gia làm worker. Bạn lo ba việc trước nó (chuẩn bị máy, cài runtime, cài gói) và một việc sau nó (cài CNI). Phần ở giữa kubeadm tự làm và in ra từng bước.\n\n**Từ đã biết:** static Pod ([3.16](03-16-static-pods.md)), PKI của kubeadm (Phần 7), CNI ([9.7](09-07-cni.md)). **Từ mới:** preflight, `kubeadm init`, bootstrap token, `kubeadm join`, discovery hash, `kubeadm reset`. **Domain:** Cluster Architecture. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** viết từ trí nhớ thứ tự init → kubeconfig → CNI → join, và tạo lại lệnh join khi token đã hết hạn.\n\n## 1. Chuẩn bị mỗi máy\n\n- 2 GB RAM trở lên; control plane 2 CPU trở lên; các máy thông mạng với nhau.\n- Hostname, MAC, `product_uuid` khác nhau. VM nhân bản dễ trùng.\n- Swap: kubelet mặc định không chạy khi có swap. Tắt nó, hoặc đặt `failSwapOn: false`.\n- Cổng control plane: 6443, 2379–2380, 10250, 10259, 10257. Worker: 10250, 10256, 30000–32767.\n\nNguồn: [Installing kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/), [Ports and Protocols](https://kubernetes.io/docs/reference/networking/ports-and-protocols/).\n\n## 2. Runtime và gói\n\n- Bật `net.ipv4.ip_forward = 1`.\n- containerd 2.x với `SystemdCgroup = true`. kubeadm tự đặt `cgroupDriver: systemd` cho kubelet, nên hai bên khớp nhau ([Container Runtimes](https://kubernetes.io/docs/setup/production-environment/container-runtimes/)).\n- Gói `kubelet kubeadm kubectl` từ `pkgs.k8s.io`, mỗi kho chỉ chứa một minor; giữ bản bằng `apt-mark hold`. Sau bước này kubelet khởi động lại liên tục: bình thường, nó đợi `kubeadm init` hoặc `join`.\n\n## 3. init, CNI, join\n\n```\nsudo kubeadm init --pod-network-cidr=10.244.0.0/16 \\\n  --apiserver-advertise-address=<IP cp1> --control-plane-endpoint=<IP hoặc DNS>:6443\nmkdir -p $HOME/.kube; sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config\nsudo chown $(id -u):$(id -g) $HOME/.kube/config\n# cài CNI (Calico ở lab 11.4) → node Ready, CoreDNS Running\nsudo kubeadm token create --print-join-command      # chạy trên control plane\nsudo kubeadm join <IP cp1>:6443 --token ... --discovery-token-ca-cert-hash sha256:...   # chạy trên worker\n```\n\n- `init` chạy preflight, sinh PKI trong `/etc/kubernetes/pki`, sinh kubeconfig, viết manifest static Pod, cài CoreDNS và kube-proxy, rồi in lệnh join ([kubeadm init](https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/)).\n- `--control-plane-endpoint`: không đặt lúc init thì sau này không chuyển sang HA được.\n- File cấu hình dùng `kubeadm.k8s.io/v1beta4`; v1beta3 đã bị xoá ở v1.37.\n- Token mặc định hết hạn sau 24 giờ. `--discovery-token-ca-cert-hash` để worker chắc nó đang nói chuyện với đúng control plane ([Adding Linux worker nodes](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/adding-linux-nodes/)).\n\n## 4. Gỡ một node\n\n`kubectl drain`, rồi `sudo kubeadm reset` trên node đó, rồi `kubectl delete node`. `reset` không dọn `/etc/cni/net.d`, luật iptables của kube-proxy, và kubeconfig trong `$HOME` ([kubeadm reset](https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-reset/)).\n\n## Mẹo phòng thi\n\n- Đề \"cho node X join\": trên control plane chạy `kubeadm token create --print-join-command`, ssh vào X, chạy dòng đó với sudo.\n- Preflight lỗi: đọc dòng `[ERROR ...]`. Thường là swap, ip_forward, cổng đã bị chiếm, hoặc runtime chưa chạy.\n- Node join xong mà NotReady: node đó chưa có CNI.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Creating a cluster with kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/)** (30 phút; trang này mở được trong phòng thi).\n\n"
+  },
+  "11-02-provision-vms": {
+   "id": "11-02-provision-vms",
+   "kind": "lab",
+   "num": "11-02",
+   "title": "11.2 · Provision VMs with libvirt",
+   "src": "lessons/11-02-provision-vms.md",
+   "html": "lessons/11-02-provision-vms.html",
+   "quizzes": {},
+   "md": "# Tạo hai máy ảo trong WSL\n\nTạo hai máy ảo Ubuntu 24.04 tên `cp1` và `w1` bằng libvirt ngay trong WSL, mỗi máy 2 CPU, 2 GB RAM, IP cố định. Khoá gốc dùng Vagrant + VirtualBox; ở đây dùng KVM vì WSL2 đã có `/dev/kvm`.\n\n**Từ đã biết:** chọn hạ tầng ([10.2](10-02-choosing-kubernetes-infrastructure.md)), chuẩn bị máy ([11.1](11-01-deployment-with-kubeadm-introduction.md)). **Từ mới:** libvirt, `virsh`, `virt-install`, cloud image, cloud-init. **Domain:** Cluster Architecture. Thời gian: khoảng 40 phút lần đầu.\n\n**Sau bài này bạn có:** `ssh cp1` và `ssh w1` vào được, hai máy ping được nhau.\n\n**Chạy trên:** máy ảo libvirt trong WSL; cần sudo trên máy bạn.\n\n**Chưa chạy thử**: giáo viên không có quyền sudo trên máy bạn, và WSL chưa có libvirt. Các lệnh lấy từ docs chính thức (libvirt, virt-install, cloud-init, Ubuntu cloud images). Microsoft không có tài liệu về KVM lồng trong WSL. Gặp lỗi ở bước nào, dán nguyên văn cho giáo viên.\n\n### Bước 1 · Thêm RAM cho WSL, dừng kind\n\nTrên Windows, mở `%UserProfile%\\.wslconfig` (tạo nếu chưa có). Giá trị dưới đây là đề xuất cho máy 16 GB ([WSL config](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)):\n\n```\n[wsl2]\nmemory=11GB\n[general]\ninstanceIdleTimeout=-1\n```\n\n```\n# PowerShell trên Windows:\nwsl --shutdown\n# mở lại Ubuntu:\nfree -h\ndocker stop cka-control-plane cka-worker cka-worker2\n```\n\nMong đợi: `free -h` báo khoảng 10–11 Gi. `instanceIdleTimeout=-1` để WSL không tự tắt; WSL tắt thì VM bên trong bị tắt cứng.\n\nXong bước 1\n\n### Bước 2 · Cài libvirt\n\n```\nls -l /dev/kvm\nsudo apt update\nsudo apt install -y qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients virtinst\nsudo adduser \"$USER\" libvirt\necho 'export LIBVIRT_DEFAULT_URI=qemu:///system' >> ~/.bashrc\n# đóng mọi cửa sổ Ubuntu rồi mở lại để nhóm libvirt có hiệu lực\nid -nG | grep -w libvirt\nvirsh list --all\n```\n\nMong đợi: có nhóm `libvirt`; `virsh list --all` in bảng trống, không lỗi. Docs Ubuntu ghi gói `qemu-kvm`, nhưng Ubuntu 24.04 không có tên đó; gói thật là `qemu-system-x86`.\n\nXong bước 2\n\n### Bước 3 · Mạng và IP cố định\n\nMạng `default` của libvirt là `192.168.122.0/24`, có NAT ([libvirt network XML](https://libvirt.org/formatnetwork.html)). Giữ chỗ IP theo MAC trước khi tạo VM:\n\n```\nvirsh net-start default 2>/dev/null; virsh net-autostart default\nvirsh net-update default add ip-dhcp-host \"<host mac='52:54:00:00:00:11' name='cp1' ip='192.168.122.11'/>\" --live --config\nvirsh net-update default add ip-dhcp-host \"<host mac='52:54:00:00:00:12' name='w1' ip='192.168.122.12'/>\" --live --config\nvirsh net-dumpxml default | grep host\n```\n\nMong đợi: hai dòng `<host mac=... name='cp1' ip='192.168.122.11'/>` và của `w1`.\n\nXong bước 3\n\n### Bước 4 · Cloud image và khoá SSH\n\n```\ncd /tmp\nwget https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img\nwget https://cloud-images.ubuntu.com/noble/current/SHA256SUMS\nsha256sum --ignore-missing -c SHA256SUMS\nsudo mv noble-server-cloudimg-amd64.img /var/lib/libvirt/images/noble-base.img\nssh-keygen -t ed25519 -f ~/.ssh/k8s-lab -N '' -C k8s-lab\n```\n\nMong đợi: `noble-server-cloudimg-amd64.img: OK`. Khoá `~/.ssh/k8s-lab` chỉ dùng cho lab; không đưa vào repo.\n\nXong bước 4\n\n### Bước 5 · Tạo hai VM\n\n`virt-install --import --cloud-init` tự tạo đĩa cloud-init cho lần boot đầu ([virt-install(1)](https://manpages.ubuntu.com/manpages/noble/man1/virt-install.1.html)).\n\n```\nmkdir -p ~/k8s-vms && cd ~/k8s-vms\nmake_vm() {\n  name=$1; n=$2\n  cat > \"$name-user-data\" <<EOF\n#cloud-config\nhostname: $name\nssh_authorized_keys:\n  - $(cat ~/.ssh/k8s-lab.pub)\nssh_pwauth: false\nEOF\n  printf 'instance-id: %s\\nlocal-hostname: %s\\n' \"$name\" \"$name\" > \"$name-meta-data\"\n  sudo qemu-img create -f qcow2 -F qcow2 -b /var/lib/libvirt/images/noble-base.img \"/var/lib/libvirt/images/$name.qcow2\" 20G\n  virt-install --name \"$name\" --memory 2048 --vcpus 2 --osinfo ubuntu24.04 --import \\\n    --disk \"path=/var/lib/libvirt/images/$name.qcow2,format=qcow2,bus=virtio\" \\\n    --network \"network=default,mac=52:54:00:00:00:$n,model=virtio\" \\\n    --cloud-init \"user-data=$PWD/$name-user-data,meta-data=$PWD/$name-meta-data\" \\\n    --graphics none --noautoconsole\n}\nmake_vm cp1 11\nmake_vm w1 12\nsleep 60; virsh list --all; virsh net-dhcp-leases default\n```\n\nMong đợi: `cp1`, `w1` ở trạng thái `running`; lease `192.168.122.11` và `.12`. Không vào được thì `virsh console cp1` (thoát bằng `Ctrl+]`) để xem log boot.\n\nXong bước 5\n\n### Bước 6 · SSH và kiểm điều kiện của kubeadm\n\n```\ncat >> ~/.ssh/config <<'EOF'\nHost cp1\n  HostName 192.168.122.11\nHost w1\n  HostName 192.168.122.12\nHost cp1 w1\n  User ubuntu\n  IdentityFile ~/.ssh/k8s-lab\n  StrictHostKeyChecking accept-new\nEOF\nfor h in cp1 w1; do ssh $h 'hostname; sudo cat /sys/class/dmi/id/product_uuid; ip -br link | grep -v lo; swapon --show; nproc; free -m | head -2'; done\nssh cp1 ping -c2 192.168.122.12\n```\n\nMong đợi: hostname `cp1`, `w1`; hai `product_uuid` khác nhau; MAC `52:54:00:00:00:11` và `:12`; `swapon --show` không in gì (cloud image không có swap); 2 CPU; khoảng 2 GB RAM; ping qua được. Ping không qua: xem `sudo iptables -L FORWARD -v` trong WSL (Docker đặt chính sách FORWARD là DROP).\n\nXong bước 6\n\n## Tắt và bật lại\n\n```\nvirsh shutdown w1; virsh shutdown cp1      # luôn tắt VM trước khi wsl --shutdown\nvirsh start cp1; virsh start w1\n```\n\n"
+  },
+  "11-03-demo-deployment-with-kubeadm": {
+   "id": "11-03-demo-deployment-with-kubeadm",
+   "kind": "lab",
+   "num": "11-03",
+   "title": "11.3 · Demo: Deployment with kubeadm",
+   "src": "lessons/11-03-demo-deployment-with-kubeadm.md",
+   "html": "lessons/11-03-demo-deployment-with-kubeadm.html",
+   "quizzes": {},
+   "md": "# Cài runtime và gói kubeadm trên hai VM\n\nTrên cả `cp1` và `w1`: bật ip_forward, cài containerd 2.x từ bản phát hành chính thức, đặt `SystemdCgroup = true`, rồi cài `kubelet kubeadm kubectl` v1.37 từ `pkgs.k8s.io`.\n\n**Từ đã biết:** runtime và gói ([11.1](11-01-deployment-with-kubeadm-introduction.md)). **Cần có:** hai VM của [11.2](11-02-provision-vms.md). **Domain:** Cluster Architecture. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** trên cả hai VM, `ctr version` in containerd 2.x và `kubeadm version -o short` in v1.37.x.\n\n**Chạy trên:** máy ảo libvirt (bài 11.2).\n\n**Chưa chạy thử**: cần máy ảo của bài 11.2. Lệnh theo [containerd: Getting started](https://github.com/containerd/containerd/blob/main/docs/getting-started.md) và [Installing kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/).\n\nKubernetes v1.37 cần containerd 2.x mới, còn gói `containerd` của Ubuntu 24.04 cũ hơn, nên cài từ bản phát hành chính thức. Chọn số phiên bản mới nhất ở trang Releases của [containerd](https://github.com/containerd/containerd/releases), [runc](https://github.com/opencontainers/runc/releases) và [CNI plugins](https://github.com/containernetworking/plugins/releases), rồi điền vào ba biến. Làm hai bước dưới đây trên `cp1`, rồi làm lại y hệt trên `w1`.\n\n### Bước 1 · sysctl và containerd 2.x\n\n```\nssh cp1\nCTD=2.x.y RUNC=1.x.y CNI=1.x.y      # điền số thật\ncat <<EOF | sudo tee /etc/sysctl.d/k8s.conf\nnet.ipv4.ip_forward = 1\nEOF\nsudo sysctl --system | grep ip_forward\ncurl -LO https://github.com/containerd/containerd/releases/download/v$CTD/containerd-$CTD-linux-amd64.tar.gz\nsudo tar Cxzvf /usr/local containerd-$CTD-linux-amd64.tar.gz\nsudo mkdir -p /usr/local/lib/systemd/system\nsudo curl -L -o /usr/local/lib/systemd/system/containerd.service https://raw.githubusercontent.com/containerd/containerd/main/containerd.service\ncurl -LO https://github.com/opencontainers/runc/releases/download/v$RUNC/runc.amd64\nsudo install -m 755 runc.amd64 /usr/local/sbin/runc\ncurl -LO https://github.com/containernetworking/plugins/releases/download/v$CNI/cni-plugins-linux-amd64-v$CNI.tgz\nsudo mkdir -p /opt/cni/bin && sudo tar Cxzvf /opt/cni/bin cni-plugins-linux-amd64-v$CNI.tgz\nsudo mkdir -p /etc/containerd\ncontainerd config default | sudo tee /etc/containerd/config.toml >/dev/null\ngrep -n SystemdCgroup /etc/containerd/config.toml\nsudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml\nsudo systemctl daemon-reload && sudo systemctl enable --now containerd\nsudo ctr version | head -4\n```\n\nMong đợi: `net.ipv4.ip_forward = 1`. Dòng `SystemdCgroup` nằm dưới mục `plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options` (dạng của containerd 2.x); file không có dòng đó thì thêm `SystemdCgroup = true` vào đúng mục. `ctr version` in Client và Server cùng bản 2.x.\n\nXong bước 1 trên cả hai VM\n\n### Bước 2 · kubelet, kubeadm, kubectl\n\n```\nsudo apt-get update\nsudo apt-get install -y apt-transport-https ca-certificates curl gpg\ncurl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg\necho 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list\nsudo apt-get update\nsudo apt-get install -y kubelet kubeadm kubectl\nsudo apt-mark hold kubelet kubeadm kubectl\nsudo systemctl enable --now kubelet\nkubeadm version -o short\nexit\n```\n\nMong đợi: `v1.37.x`. `systemctl status kubelet` lúc này thấy kubelet khởi động lại liên tục: bình thường, nó đợi init hoặc join. Làm lab 6.8 (nâng cấp) thì thay `v1.37` bằng `v1.36` ở hai dòng kho gói.\n\nXong bước 2 trên cả hai VM\n\n"
+  },
+  "11-04-lab-deploy-cluster-kubeadm": {
+   "id": "11-04-lab-deploy-cluster-kubeadm",
+   "kind": "lab",
+   "num": "11-04",
+   "title": "11.4 · Lab: Deploy a Kubernetes Cluster using kubeadm",
+   "src": "lessons/11-04-lab-deploy-cluster-kubeadm.md",
+   "html": "lessons/11-04-lab-deploy-cluster-kubeadm.html",
+   "quizzes": {},
+   "md": "# Lab: dựng cluster kubeadm\n\nTrên hai VM đã có runtime và gói: `kubeadm init` trên `cp1`, cấu hình kubectl, cài Calico, cho `w1` join, rồi chạy một Deployment. Script chấm kiểm cluster qua ssh.\n\n**Từ đã biết:** init, CNI, join ([11.1](11-01-deployment-with-kubeadm-introduction.md)). **Cần có:** hai VM đã làm xong [11.3](11-03-demo-deployment-with-kubeadm.md). **Domain:** Cluster Architecture. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** 8/8 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** máy ảo libvirt (bài 11.2, 11.3); không chạy trên kind hay Docker Desktop.\n\n**Chưa chạy thử** trên máy ảo: cần sudo trên máy bạn. Lệnh theo docs kubeadm v1.37 và docs Calico v3.33. Script chấm chỉ đọc cluster qua `ssh cp1` và `ssh w1`. Nó đã được thử trên kind, với ssh giả chuyển lệnh vào node kind: 7/8, chỉ câu Calico không đạt vì kind dùng kindnet. Gặp lỗi, dán nguyên văn cho giáo viên.\n\n## Đề\n\n1. Trên `cp1`: khởi tạo control plane với dải Pod `10.244.0.0/16`, địa chỉ quảng bá `192.168.122.11`, và control-plane endpoint `192.168.122.11:6443`.\n2. Cấu hình kubectl cho user `ubuntu` trên `cp1`.\n3. Cài Calico v3.33.1 bằng operator, dải Pod khớp câu 1.\n4. Cho `w1` join cluster.\n5. Tạo Deployment `web`, image `nginx:1.27`, 2 bản sao.\n\n## Chấm\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/11-04.sh chuan-bi      # chỉ kiểm ssh cp1, ssh w1\nbash scripts/lab/11-04.sh kiem-tra\nbash scripts/lab/11-04.sh don-dep       # xoá deploy web, giữ VM\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nssh cp1\nsudo kubeadm init --pod-network-cidr=10.244.0.0/16 --apiserver-advertise-address=192.168.122.11 \\\n  --control-plane-endpoint=192.168.122.11:6443 | tee init.log            # 1\nmkdir -p $HOME/.kube                                                     # 2\nsudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config\nsudo chown $(id -u):$(id -g) $HOME/.kube/config\nkubectl get nodes                    # cp1 NotReady: chưa có CNI\n\n# 3: Calico; dải mặc định 192.168.0.0/16 trùng mạng VM nên phải sửa\nkubectl create -f https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/v3_projectcalico_org.yaml\nkubectl create -f https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/tigera-operator.yaml\ncurl -O https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/custom-resources.yaml\nsed -i 's#cidr: 192.168.0.0/16#cidr: 10.244.0.0/16#' custom-resources.yaml\nkubectl create -f custom-resources.yaml\nwatch kubectl get tigerastatus       # chờ AVAILABLE True, Ctrl+C\n\nsudo kubeadm token create --print-join-command     # 4: chép dòng in ra\nexit\nssh w1 'sudo kubeadm join 192.168.122.11:6443 --token ... --discovery-token-ca-cert-hash sha256:...'\nssh cp1 kubectl get nodes -o wide\n\nssh cp1 'kubectl create deployment web --image=nginx:1.27 --replicas=2 && kubectl rollout status deploy/web'   # 5\n```\n\nMong đợi: `Your Kubernetes control-plane has initialized successfully!`; sau khi join, hai node Ready, INTERNAL-IP `.11` và `.12`, CONTAINER-RUNTIME `containerd://2.x`. Pod `web` chạy trên `w1` (control plane có taint). Nguồn Calico: [Install Calico on-premises](https://github.com/tigera/docs/blob/main/calico_versioned_docs/version-3.33/getting-started/kubernetes/self-managed-onprem/onpremises.mdx).\n\n</details>\n\n## Mẹo phòng thi\n\nTrong phòng thi, runtime và gói đã có sẵn; câu kubeadm thường chỉ là `init` với vài cờ cho sẵn, hoặc `join`. Đọc kỹ đề yêu cầu cờ nào và CNI nào.\n\n"
   },
   "0038-helm": {
    "id": "0038-helm",
@@ -5587,14 +5652,24 @@ window.COURSE = {
   "lessons/09-23-practical-guide-to-gateway-api.html": "09-23-practical-guide-to-gateway-api",
   "lessons/09-24-lab-gateway-api.md": "09-24-lab-gateway-api",
   "lessons/09-24-lab-gateway-api.html": "09-24-lab-gateway-api",
-  "lessons/0036-thiet-ke-cluster-va-ha.md": "0036-thiet-ke-cluster-va-ha",
-  "lessons/0036-thiet-ke-cluster-va-ha.html": "0036-thiet-ke-cluster-va-ha",
-  "lessons/0036b-thiet-ke-cluster-va-ha-thuc-hanh.md": "0036b-thiet-ke-cluster-va-ha-thuc-hanh",
-  "lessons/0036b-thiet-ke-cluster-va-ha-thuc-hanh.html": "0036b-thiet-ke-cluster-va-ha-thuc-hanh",
-  "lessons/0037-dung-cluster-bang-kubeadm.md": "0037-dung-cluster-bang-kubeadm",
-  "lessons/0037-dung-cluster-bang-kubeadm.html": "0037-dung-cluster-bang-kubeadm",
-  "lessons/0037b-dung-cluster-bang-kubeadm-thuc-hanh.md": "0037b-dung-cluster-bang-kubeadm-thuc-hanh",
-  "lessons/0037b-dung-cluster-bang-kubeadm-thuc-hanh.html": "0037b-dung-cluster-bang-kubeadm-thuc-hanh",
+  "lessons/10-01-design-a-kubernetes-cluster.md": "10-01-design-a-kubernetes-cluster",
+  "lessons/10-01-design-a-kubernetes-cluster.html": "10-01-design-a-kubernetes-cluster",
+  "lessons/10-02-choosing-kubernetes-infrastructure.md": "10-02-choosing-kubernetes-infrastructure",
+  "lessons/10-02-choosing-kubernetes-infrastructure.html": "10-02-choosing-kubernetes-infrastructure",
+  "lessons/10-03-configure-high-availability.md": "10-03-configure-high-availability",
+  "lessons/10-03-configure-high-availability.html": "10-03-configure-high-availability",
+  "lessons/10-04-etcd-in-ha.md": "10-04-etcd-in-ha",
+  "lessons/10-04-etcd-in-ha.html": "10-04-etcd-in-ha",
+  "lessons/10-05-kubernetes-the-hard-way.md": "10-05-kubernetes-the-hard-way",
+  "lessons/10-05-kubernetes-the-hard-way.html": "10-05-kubernetes-the-hard-way",
+  "lessons/11-01-deployment-with-kubeadm-introduction.md": "11-01-deployment-with-kubeadm-introduction",
+  "lessons/11-01-deployment-with-kubeadm-introduction.html": "11-01-deployment-with-kubeadm-introduction",
+  "lessons/11-02-provision-vms.md": "11-02-provision-vms",
+  "lessons/11-02-provision-vms.html": "11-02-provision-vms",
+  "lessons/11-03-demo-deployment-with-kubeadm.md": "11-03-demo-deployment-with-kubeadm",
+  "lessons/11-03-demo-deployment-with-kubeadm.html": "11-03-demo-deployment-with-kubeadm",
+  "lessons/11-04-lab-deploy-cluster-kubeadm.md": "11-04-lab-deploy-cluster-kubeadm",
+  "lessons/11-04-lab-deploy-cluster-kubeadm.html": "11-04-lab-deploy-cluster-kubeadm",
   "lessons/0038-helm.md": "0038-helm",
   "lessons/0038-helm.html": "0038-helm",
   "lessons/0038b-helm-thuc-hanh.md": "0038b-helm-thuc-hanh",
