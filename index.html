@@ -534,14 +534,14 @@ window.COURSE = {
   {
    "title": "14 · Troubleshooting",
    "items": [
-    "0040-su-co-ung-dung",
-    "0040b-su-co-ung-dung-thuc-hanh",
-    "0041-su-co-control-plane",
-    "0041b-su-co-control-plane-thuc-hanh",
-    "0042-su-co-worker-node",
-    "0042b-su-co-worker-node-thuc-hanh",
-    "0043-su-co-mang",
-    "0043b-su-co-mang-thuc-hanh"
+    "14-01-section-introduction",
+    "14-02-application-failure",
+    "14-03-lab-application-failure",
+    "14-04-control-plane-failure",
+    "14-05-lab-control-plane-failure",
+    "14-06-worker-node-failure",
+    "14-07-lab-worker-node-failure",
+    "14-08-network-troubleshooting"
    ]
   },
   {
@@ -5146,381 +5146,199 @@ window.COURSE = {
    },
    "md": "# Component: phần cấu hình dùng lại\n\nComponent là một gói thay đổi bật hoặc tắt được (vd \"bật giám sát\", \"dùng database ngoài\") mà nhiều overlay cùng kéo vào. Nó khai `kind: Component` và được áp lên kết quả của overlay, nên patch trong nó nhìn thấy object của base.\n\n**Từ đã biết:** overlay ([13.11](13-11-overlays.md)). **Từ mới:** `kind: Component`, `v1alpha1`, `components`. **Domain:** Cluster Architecture. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** phân biệt khi nào dùng base, overlay, component.\n\n**Đã chạy thử** trong lab 13.11: component `giam-sat` thêm annotation vào `prod-web`.\n\n## 1. Viết và dùng\n\n```\n# components/giam-sat/kustomization.yaml\napiVersion: kustomize.config.k8s.io/v1alpha1\nkind: Component\npatches:\n- target:\n    kind: Deployment\n  patch: |-\n    - op: add\n      path: /spec/template/metadata/annotations\n      value:\n        prometheus.io/scrape: \"true\"\n\n# overlays/prod/kustomization.yaml\nresources:\n- ../../base\ncomponents:\n- ../../components/giam-sat\n```\n\n## 2. Base, overlay, component\n\n|  | Base | Overlay | Component |\n|---|---|---|---|\n| Kind | Kustomization | Kustomization | Component (`v1alpha1`) |\n| Dùng bằng | `resources` | Áp trực tiếp | `components` |\n| Chứa | Object chung | Thay đổi của một môi trường | Một tính năng bật/tắt, dùng cho nhiều overlay |\n\nComponent có thể có cả `resources`, generator và patch. Khác một base thứ hai: base nạp qua `resources` tạo object độc lập, còn component sửa được object mà overlay đã nạp ([Components](https://kubectl.docs.kubernetes.io/guides/config_management/components/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Kustomize: Components](https://kubectl.docs.kubernetes.io/guides/config_management/components/)** (10 phút).\n\n"
   },
-  "0040-su-co-ung-dung": {
-   "id": "0040-su-co-ung-dung",
+  "14-01-section-introduction": {
+   "id": "14-01-section-introduction",
    "kind": "lesson",
-   "num": "0040",
-   "title": "40 · Sự cố ứng dụng",
-   "src": "lessons/0040-su-co-ung-dung.md",
-   "html": "lessons/0040-su-co-ung-dung.html",
+   "num": "14-01",
+   "title": "14.1 · Troubleshooting: Section Introduction",
+   "src": "lessons/14-01-section-introduction.md",
+   "html": "lessons/14-01-section-introduction.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Pod CreateContainerConfigError. Bước tiếp theo?",
+      "q": "Node NotReady. Lệnh nào nên chạy trước?",
       "options": [
-       "kubectl logs để đọc lỗi của app",
-       "kubectl describe pod, tìm ConfigMap/Secret thiếu",
-       "Tăng memory limit của container",
-       "Xoá Pod cho ReplicaSet tạo lại"
+       "kubectl logs của mọi Pod",
+       "kubectl describe node",
+       "kubeadm reset",
+       "kubectl delete node"
       ],
       "answer": 1,
-      "why": "Container chưa chạy nên chưa có log. Event ghi rõ: Error: configmap \"api-config\" not found (lab 40b)."
-     },
-     {
-      "q": "CrashLoopBackOff, Last State Completed Exit Code 0, event Liveness probe failed ... connection refused. Nguyên nhân?",
-      "options": [
-       "Image bị hỏng nên app thoát ngay",
-       "App thiếu biến môi trường bắt buộc",
-       "Node thiếu memory nên kill container",
-       "Liveness probe gọi sai cổng, kubelet restart container"
-      ],
-      "answer": 3,
-      "why": "Lab 40b: probe ở 8080, nginx nghe 80. kubelet giết container sau 3 lần probe thất bại."
-     },
-     {
-      "q": "Pod Pending, event 2 Insufficient memory, node gần như rảnh. Vì sao?",
-      "options": [
-       "request memory của Pod lớn hơn Allocatable của node",
-       "Pod chưa có limit memory",
-       "kubelet đang giữ memory cho cache",
-       "metrics-server báo sai mức dùng"
-      ],
-      "answer": 0,
-      "why": "Scheduler so request với Allocatable, không so với mức dùng thật (bài 8). Lab 40b: request 64Gi."
+      "why": "Conditions và Events của node cho biết kubelet có còn báo trạng thái không, trước khi vào node."
      }
     ]
    },
-   "md": "# Sự cố ứng dụng\n\nTroubleshooting chiếm 30% điểm. Phần lớn câu bắt đầu bằng một Pod không chạy. Trạng thái của Pod nói nó hỏng ở giai đoạn nào; giai đoạn đó chỉ ra lệnh cần chạy tiếp. Bài này gom mọi triệu chứng của khoá vào một bảng.\n\n**Từ đã biết:** mọi bài trước, đặc biệt `FailedScheduling` (bài 6), quota (bài 8), log và event (bài 12), probe (bài 16), ConfigMap (bài 14). **Từ mới:** pha của Pod, `kubectl debug`, ephemeral container. **Domain:** Troubleshooting. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** từ một dòng `kubectl get pods`, nói được bước chẩn đoán tiếp theo trong năm giây.\n\n## 1. Đi theo vòng đời Pod\n\n```\nPending  ──►  ContainerCreating  ──►  Running  ──►  Ready\n(xếp lịch)    (kéo image, cấu hình)   (chạy)        (probe)\n```\n\nLệnh đầu tiên luôn là `kubectl describe pod`, đọc phần Events và Last State ([Debug Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/)).\n\n## 2. Bảng triệu chứng\n\n| Thấy | Giai đoạn | Tìm ở | Hay do |\n|---|---|---|---|\n| `Pending`, event `FailedScheduling` | Xếp lịch | Câu `0/N nodes are available: ...` | Thiếu CPU/memory theo request, taint, nodeSelector/affinity, PVC chưa bind |\n| `Pending`, không event, không node | Xếp lịch | Pod scheduler (bài 2b, 41) | Scheduler chết, sai `schedulerName` |\n| Deployment `0/N`, không có Pod nào | Trước khi có Pod | Event `FailedCreate` của ReplicaSet | Quota, LimitRange, Pod Security; controller-manager chết |\n| `ErrImagePull`, `ImagePullBackOff` | Kéo image | Event `Failed to pull image` | Sai tên/tag, registry riêng thiếu `imagePullSecrets` |\n| `CreateContainerConfigError` | Cấu hình container | Event `Error: configmap \"...\" not found` | ConfigMap/Secret/key không có; `runAsNonRoot` với image root |\n| `CrashLoopBackOff`, Exit Code `1` | Chạy | `kubectl logs` (và `--previous`) | App lỗi: thiếu file, sai cấu hình, sai command |\n| `CrashLoopBackOff`, event `Liveness probe failed` | Chạy | Event và `livenessProbe` trong spec | Probe sai port/path; app khởi động chậm cần startup probe |\n| `OOMKilled`, Exit Code `137` | Chạy | Last State | Vượt memory limit |\n| `Running` nhưng `0/1` | Ready | `readinessProbe`, condition của EndpointSlice | Readiness sai; app chưa sẵn sàng |\n| `Terminating` mãi | Xoá | `metadata.finalizers` | Finalizer chưa xong (PVC đang dùng, controller chết) |\n\n## 3. Khi image không có công cụ\n\nImage tối giản không có `sh` hay `curl`. `kubectl debug` gắn thêm một **ephemeral container** (GA từ v1.25) vào Pod đang chạy để xem từ bên trong ([Debug Running Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/)):\n\n```\nkubectl debug -it <pod> --image=busybox:1.37 --target=<container>   # chung không gian tiến trình\nkubectl debug <pod> -it --copy-to=<pod>-debug --container=<c> -- sh  # bản sao, đổi lệnh\nkubectl debug node/<node> -it --image=busybox:1.37                     # Pod trên node, filesystem node ở /host\n```\n\n## 4. Sửa đúng tầng\n\nPod của Deployment: sửa Deployment (`kubectl edit deploy`, `set image`, `set env`), không sửa Pod. Pod đơn lẻ: xuất YAML, sửa, `kubectl replace --force -f`. Xong luôn kiểm lại bằng chính triệu chứng ban đầu.\n\n## Mẹo phòng thi\n\n- `kubectl get events -n X --sort-by=.lastTimestamp | tail` khi chưa biết Pod nào hỏng.\n- Exit Code: `0` app tự thoát (sai lệnh chạy một lần rồi thôi), `1` lỗi app, `137` bị giết, `127` không tìm thấy lệnh.\n- Đọc lỗi từ trên xuống; dòng đầu tiên trong Events thường là nguyên nhân, các dòng sau là hệ quả.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Troubleshooting Applications](https://kubernetes.io/docs/tasks/debug/debug-application/)** (30 phút): Debug Pods, Debug Services, Debug Running Pods, Determine the Reason for Pod Failure.\n\n",
-   "pair": "0040b-su-co-ung-dung-thuc-hanh"
+   "md": "# Troubleshooting: phần nặng điểm nhất\n\nTroubleshooting chiếm 30% điểm CKA, nhiều nhất trong năm mảng. Phần này đi bốn tầng theo thứ tự: ứng dụng, control plane, worker node, mạng. Mỗi tầng có một lối vào cố định và một lab có sẵn lỗi.\n\n**Từ đã biết:** toàn bộ các phần trước. **Domain:** Troubleshooting (30%). Thời gian: khoảng 3 phút.\n\n**Sau bài này bạn có:** biết lệnh đầu tiên cho mỗi tầng.\n\n| Tầng | Triệu chứng | Lệnh đầu tiên | Bài |\n|---|---|---|---|\n| Ứng dụng | Pod không chạy, Service không trả lời | `kubectl describe pod`, đọc Events | 14.2, lab 14.3 |\n| Control plane | Pod mới Pending mãi, Deployment không tạo Pod, kubectl không trả lời | `kubectl -n kube-system get pods`; API chết thì `crictl ps -a` trên node | 14.4, lab 14.5 |\n| Worker node | Node NotReady | `kubectl describe node`, rồi `systemctl status kubelet` trên node | 14.6, lab 14.7 |\n| Mạng | Gọi được Pod IP nhưng không gọi được tên Service | EndpointSlice, DNS, NetworkPolicy | 14.8 |\n\nTỷ trọng theo [chương trình CKA](https://github.com/cncf/curriculum). Lab 14.5 và 14.7 cần vào node nên chỉ chạy trên kind.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Monitoring, Logging, and Debugging](https://kubernetes.io/docs/tasks/debug/)** (mục lục; đọc dần theo từng bài).\n\n"
   },
-  "0040b-su-co-ung-dung-thuc-hanh": {
-   "id": "0040b-su-co-ung-dung-thuc-hanh",
+  "14-02-application-failure": {
+   "id": "14-02-application-failure",
+   "kind": "lesson",
+   "num": "14-02",
+   "title": "14.2 · Application Failure",
+   "src": "lessons/14-02-application-failure.md",
+   "html": "lessons/14-02-application-failure.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Pod ở CreateContainerConfigError. Nguyên nhân hay gặp nhất?",
+      "options": [
+       "Sai tag image",
+       "ConfigMap/Secret hoặc key không có",
+       "Thiếu CPU trên node",
+       "Readiness probe sai"
+      ],
+      "answer": 1,
+      "why": "Container chưa tạo được vì cấu hình tham chiếu tới thứ không tồn tại; Events ghi rõ key nào."
+     },
+     {
+      "q": "EndpointSlice của Service ghi ENDPOINTS <unset> dù Pod đang chạy. Kiểm cái gì trước?",
+      "options": [
+       "targetPort",
+       "selector của Service so với label Pod",
+       "CoreDNS",
+       "NetworkPolicy"
+      ],
+      "answer": 1,
+      "why": "Không có endpoint nghĩa là selector không khớp Pod nào (hoặc Pod chưa Ready)."
+     }
+    ]
+   },
+   "md": "# Sự cố ứng dụng\n\nTrạng thái của Pod cho biết nó hỏng ở giai đoạn nào: xếp lịch, kéo image, tạo container, chạy, hay sẵn sàng. Giai đoạn đó chỉ ra lệnh cần chạy tiếp. Với Service, đi từ ngoài vào: Service, EndpointSlice, Pod, rồi cấu hình.\n\n**Từ đã biết:** probe ([5.17](05-17-self-healing-applications.md)), ConfigMap (Phần 5), Service ([2.20](02-20-services.md)). **Từ mới:** pha của Pod, `kubectl debug`, ephemeral container. **Domain:** Troubleshooting. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** từ một dòng `kubectl get pods`, nói được lệnh chẩn đoán tiếp theo.\n\n**Đã chạy thử** trên kind v1.37: thông báo lỗi trong bảng là bản thật từ lab 14.3.\n\n## 1. Bảng triệu chứng\n\n| Thấy | Tìm ở | Hay do |\n|---|---|---|\n| `Pending`, event `FailedScheduling` | Câu `0/N nodes are available: ...` | Thiếu CPU/bộ nhớ theo request, taint, nodeSelector, PVC chưa bind |\n| `Pending`, không event, không node | Pod kube-scheduler | Scheduler chết (bài 14.4) |\n| Deployment 0/N, không có Pod | Event của ReplicaSet; controller-manager | Quota, Pod Security; controller-manager chết |\n| `ErrImagePull`, `ImagePullBackOff` | Event `Failed to pull image` | Sai tên hoặc tag image |\n| `CreateContainerConfigError` | Event, vd `couldn't find key db-host in ConfigMap lab-app/app-cfg` | ConfigMap, Secret hoặc key không có |\n| `CrashLoopBackOff` | `kubectl logs --previous`, Last State | App lỗi, sai command; Exit Code 137 là bị giết (OOMKilled) |\n| `Running` nhưng `0/1` | Event, vd `Readiness probe failed: HTTP probe failed with statuscode: 404` | readinessProbe sai path hoặc port |\n\nLệnh đầu tiên luôn là `kubectl describe pod`, đọc phần Events ([Debug Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/)).\n\n## 2. Service không trả lời\n\n```\nkubectl -n lab-app get endpointslices\nNAME          ADDRESSTYPE   PORTS     ENDPOINTS                 AGE\napi-swgmj     IPv4          <unset>   <unset>                   22s     # selector không khớp Pod nào\nweb-hwl48     IPv4          8080      10.244.1.27               22s     # targetPort 8080, nginx nghe 80\n```\n\nThứ tự của [Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/): Pod có chạy và trả lời trên Pod IP không; Service có tồn tại không; DNS; gọi qua ClusterIP; `spec.ports` và `targetPort`; EndpointSlice; kube-proxy.\n\n## 3. Khi image không có công cụ\n\n```\nkubectl debug -it <pod> --image=busybox:1.37 --target=<container>   # ephemeral container, chung tiến trình\nkubectl debug <pod> -it --copy-to=<pod>-debug --container=<c> -- sh  # bản sao, đổi lệnh\n```\n\nNguồn: [Debug Running Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/).\n\n## Mẹo phòng thi\n\n- Pod của Deployment: sửa Deployment (`set image`, `edit`), không sửa Pod.\n- Chưa biết Pod nào hỏng: `kubectl get events -n <ns> --sort-by=.lastTimestamp | tail`.\n- Sửa xong, kiểm lại bằng chính triệu chứng ban đầu (gọi lại Service).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Debug Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/)** (15 phút), [Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/).\n\n"
+  },
+  "14-03-lab-application-failure": {
+   "id": "14-03-lab-application-failure",
    "kind": "lab",
-   "num": "0040b",
-   "title": "40b · Năm sự cố ứng dụng: thực hành",
-   "src": "lessons/0040b-su-co-ung-dung-thuc-hanh.md",
-   "html": "lessons/0040b-su-co-ung-dung-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Vì sao kubectl logs không giúp gì ở sự cố 3?",
-      "options": [
-       "Log bị xoá mỗi lần Pod restart",
-       "Container chưa từng chạy nên chưa có log",
-       "Namespace su-co tắt log",
-       "Cần thêm cờ --all-containers"
-      ],
-      "answer": 1,
-      "why": "CreateContainerConfigError xảy ra trước khi container khởi động."
-     },
-     {
-      "q": "Sự cố 5 có Exit Code 0. Điều đó nói gì?",
-      "options": [
-       "App gặp lỗi nghiêm trọng",
-       "Container hết memory",
-       "Container bị dừng có trật tự (SIGTERM) chứ không phải app lỗi",
-       "Image không có lệnh cần chạy"
-      ],
-      "answer": 2,
-      "why": "kubelet gửi SIGTERM khi liveness thất bại; nginx thoát sạch với mã 0. Lỗi nằm ở probe, không ở app."
-     },
-     {
-      "q": "Pod của Deployment hỏng image. Sửa ở đâu?",
-      "options": [
-       "Deployment, vì ReplicaSet tạo lại Pod theo template",
-       "Pod, bằng kubectl edit pod",
-       "ReplicaSet, vì nó tạo Pod",
-       "Node, bằng crictl pull image đúng"
-      ],
-      "answer": 0,
-      "why": "Sửa Pod hay ReplicaSet đều bị Deployment đặt lại; sửa template của Deployment là rollout bản đúng."
-     }
-    ]
-   },
-   "md": "# Năm sự cố ứng dụng: thực hành\n\nMột script gây năm sự cố, mỗi lần một sự cố, trong namespace `su-co`. Với mỗi sự cố: tìm triệu chứng, gọi tên nguyên nhân, sửa, kiểm lại. Không đọc script trước.\n\n**Từ đã biết:** bảng triệu chứng ([bài 40](0040-su-co-ung-dung.md)). **Cần có:** repo khoá học ở `/mnt/d/Workspace/study/k8s-argo` (thư mục `scripts/su-co`). **Domain:** Troubleshooting. Thời gian: khoảng 40 phút.\n\n**Sau bài này bạn có:** năm sự cố đã sửa, mỗi sự cố ghi được một câu \"triệu chứng → nguyên nhân → cách sửa\".\n\n**Đã chạy thử trên máy bạn (2026-11-26)**; triệu chứng ở phần gợi ý là đầu ra thật. Đáp án nằm cuối bài.\n\n## Bước 0 · Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nkubectl config use-context kind-cka\nalias su-co='bash scripts/su-co/40-ung-dung.sh'\n```\n\nVới mỗi sự cố: `su-co <số>`, đợi 40 giây, chẩn đoán và sửa (sửa object trong `su-co`, không sửa script), kiểm Pod `Running` và `1/1`, rồi `su-co reset` trước khi sang sự cố sau.\n\n### Sự cố 1\n\n```\nsu-co 1\nkubectl -n su-co get pods\n```\n\nTriệu chứng: hai Pod `shop-...` `ErrImagePull`. Viết ra: nguyên nhân là gì, lệnh nào sửa. Sửa xong, `kubectl -n su-co get pods` phải `2/2 Running`.\n\nTôi đã xong sự cố 1\n\n### Sự cố 2\n\n```\nsu-co reset; su-co 2\nkubectl -n su-co get pods\n```\n\nTriệu chứng: `worker-...` `Error`/`CrashLoopBackOff`, RESTARTS tăng. Gợi ý: Exit Code là bao nhiêu? Log nói gì? Sửa sao cho Pod chạy ổn (cách nào cũng được, miễn app có thứ nó cần).\n\nTôi đã xong sự cố 2\n\n### Sự cố 3\n\n```\nsu-co reset; su-co 3\nkubectl -n su-co get pods\n```\n\nTriệu chứng: `api-...` `CreateContainerConfigError`. `kubectl logs` báo `is waiting to start`: chưa có log. Tìm lý do ở đâu? Tạo thứ còn thiếu với giá trị bất kỳ.\n\nTôi đã xong sự cố 3\n\n### Sự cố 4\n\n```\nsu-co reset; su-co 4\nkubectl -n su-co get pods\n```\n\nTriệu chứng: `report-...` `Pending` mãi. Đọc câu `0/3 nodes are available`. Sửa Deployment cho hợp với node của bạn.\n\nTôi đã xong sự cố 4\n\n### Sự cố 5\n\n```\nsu-co reset; su-co 5\nkubectl -n su-co get pods -w\n```\n\nTriệu chứng: `web-...` Running rồi restart, rồi `CrashLoopBackOff`; Last State `Completed`, Exit Code `0`; log chỉ là nginx thoát bình thường (`[notice] ... exit`). App không lỗi. Vậy ai giết nó?\n\nTôi đã xong sự cố 5\n\n### Dọn dẹp\n\n```\nsu-co reset\n```\n\nMong đợi: `Da xoa namespace su-co.`\n\nTôi đã dọn dẹp\n\n## Đáp án (chỉ đọc sau khi làm)\n\n1. Sai tag image `nginx:1.27-alpinee`; event `Failed to pull image`. Sửa: `kubectl -n su-co set image deploy/shop nginx=nginx:1.27-alpine`.\n2. Exit Code 1; log: `cat: can't open '/config/app.conf': No such file or directory`. Sửa: tạo ConfigMap có key `app.conf` và gắn vào `/config` (hoặc đổi lệnh). Pod chạy xong rồi thoát 0 vẫn restart vì Deployment luôn `restartPolicy: Always`: thêm `sleep` vào lệnh nếu muốn nó đứng yên.\n3. Event: `Error: configmap \"api-config\" not found`. Sửa: `kubectl -n su-co create configmap api-config --from-literal=db_host=db`; Pod tự chạy lại sau vài giây.\n4. Event: `0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 Insufficient memory`; request `64Gi`. Sửa: `kubectl -n su-co set resources deploy/report --requests=memory=64Mi`.\n5. Event: `Liveness probe failed: ... :8080/ ... connection refused`; kubelet giết container lành (vì thế Exit Code 0). Sửa port probe thành 80: `kubectl -n su-co edit deploy web`.\n\n## Mẹo phòng thi\n\nSự cố 5 là kiểu bẫy hay gặp: log của app trông bình thường. Khi app không có lỗi mà vẫn bị restart, nghi probe hoặc OOM, đọc Events, không đọc log.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Determine the Reason for Pod Failure](https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/)** (10 phút): termination message và cách đọc Last State.\n\n",
-   "pair": "0040-su-co-ung-dung"
+   "num": "14-03",
+   "title": "14.3 · Lab: Application Failure",
+   "src": "lessons/14-03-lab-application-failure.md",
+   "html": "lessons/14-03-lab-application-failure.html",
+   "quizzes": {},
+   "md": "# Lab: năm ứng dụng hỏng\n\nNamespace `lab-app` có bốn Service (shop, api, web, cache) và một Deployment (worker), mỗi cái hỏng một chỗ khác nhau. Pod `client` dùng để gọi thử. Sửa cho cả năm chạy.\n\n**Từ đã biết:** bảng triệu chứng ([14.2](14-02-application-failure.md)). **Domain:** Troubleshooting. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/14-03.sh chuan-bi\nkubectl config set-context --current --namespace=lab-app\nkubectl exec client -- wget -qO- -T3 http://shop      # gọi thử một Service\n```\n\n## Đề\n\n1. `shop`: 2 Pod sẵn sàng, gọi được qua Service.\n2. `api`: gọi được qua Service.\n3. `web`: gọi được qua Service.\n4. `worker`: Pod chạy, biến `DB_HOST` là `mysql` (lấy từ ConfigMap `app-cfg`).\n5. `cache`: Pod Ready, gọi được qua Service.\n\nKhông xoá rồi tạo lại Deployment hay Service; sửa đúng chỗ hỏng.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/14-03.sh kiem-tra\nbash scripts/lab/14-03.sh don-dep\nkubectl config set-context --current --namespace=default\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl get pods; kubectl get endpointslices\nkubectl set image deploy/shop nginx=nginx:1.27                       # 1: tag nginx:1.27-alpinee không có\nkubectl patch svc api -p '{\"spec\":{\"selector\":{\"app\":\"api\"}}}'       # 2: selector app=api-v2 không khớp Pod\nkubectl patch svc web -p '{\"spec\":{\"ports\":[{\"port\":80,\"targetPort\":80}]}}'   # 3: targetPort 8080, nginx nghe 80\nkubectl get cm app-cfg -o yaml                                       # 4: key là db_host, Deployment đòi db-host\nkubectl edit deploy worker                                           #    sửa configMapKeyRef.key thành db_host\nkubectl edit deploy cache                                            # 5: readinessProbe path /healthz trả 404, đổi thành /\n```\n\nCâu 5: Pod `cache` `Running` nhưng `0/1`; event ghi `Readiness probe failed: HTTP probe failed with statuscode: 404`.\n\n</details>\n\n## Luyện thêm\n\n`scripts/su-co/40-ung-dung.sh` có năm lỗi khác (gây từng lỗi một bằng `bash scripts/su-co/40-ung-dung.sh 1` đến `5`, dọn bằng `reset`). Đừng đọc script trước.\n\n"
   },
-  "0041-su-co-control-plane": {
-   "id": "0041-su-co-control-plane",
+  "14-04-control-plane-failure": {
+   "id": "14-04-control-plane-failure",
    "kind": "lesson",
-   "num": "0041",
-   "title": "41 · Sự cố control plane",
-   "src": "lessons/0041-su-co-control-plane.md",
-   "html": "lessons/0041-su-co-control-plane.html",
+   "num": "14-04",
+   "title": "14.4 · Control Plane Failure",
+   "src": "lessons/14-04-control-plane-failure.md",
+   "html": "lessons/14-04-control-plane-failure.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "kubectl chạy bình thường, tạo Deployment được nhưng không có ReplicaSet nào. Thành phần nào chết?",
+      "q": "Pod mới Pending mãi, không có node, không có event FailedScheduling. Thành phần nào nghi đầu tiên?",
       "options": [
-       "kube-scheduler",
-       "kube-controller-manager",
        "kube-apiserver",
-       "kubelet trên worker"
+       "kube-scheduler",
+       "etcd",
+       "kube-proxy"
       ],
       "answer": 1,
-      "why": "Controller Deployment (trong controller-manager) mới tạo ReplicaSet. Scheduler chết thì vẫn có ReplicaSet và Pod, chỉ Pod Pending."
+      "why": "Không ai gán node cho Pod; nếu scheduler chạy mà không gán được thì sẽ có event FailedScheduling."
      },
      {
-      "q": "kubectl báo connection refused tới :6443. Lệnh đầu tiên trên node control-plane?",
+      "q": "kubectl không trả lời. Xem log kube-apiserver bằng cách nào?",
       "options": [
-       "kubectl -n kube-system logs kube-apiserver",
-       "systemctl restart kube-apiserver",
-       "crictl ps -a | grep kube-apiserver rồi crictl logs",
-       "kubeadm init lại từ đầu"
+       "kubectl logs kube-apiserver",
+       "crictl ps -a rồi crictl logs trên node control plane",
+       "helm get manifest",
+       "kubectl describe node"
       ],
-      "answer": 2,
-      "why": "API server chết thì kubectl không dùng được; nó là static Pod nên không có unit systemd. crictl đọc thẳng từ runtime."
-     },
-     {
-      "q": "Bạn sửa kube-scheduler.yaml thành YAML hỏng (sai thụt dòng). Kiểm gì?",
-      "options": [
-       "journalctl -u kubelet: kubelet không parse được file",
-       "kubectl -n kube-system logs kube-scheduler",
-       "crictl logs của container scheduler mới",
-       "Event của Pod scheduler"
-      ],
-      "answer": 0,
-      "why": "File không parse được thì kubelet không tạo container mới, nên không có log container nào; lỗi nằm trong log kubelet."
+      "answer": 1,
+      "why": "API chết thì kubectl vô dụng; crictl nói chuyện thẳng với container runtime trên node."
      }
     ]
    },
-   "md": "# Sự cố control plane\n\nTrên cluster kubeadm, bốn thành phần control plane là bốn file YAML. Đề thi làm hỏng chúng bằng cách sửa một dòng: sai đường dẫn, sai cổng, sai tên lệnh. Mỗi thành phần chết để lại một triệu chứng riêng; nhận ra triệu chứng là biết mở file nào.\n\n**Từ đã biết:** static Pod, manifest ([bài 2b](0002b-soi-thanh-phan-tren-node.md)), crictl ([bài 12](0012-giam-sat-va-log.md)), PKI ([bài 21](0021-xac-thuc-va-tls.md)), etcd ([bài 20](0020-sao-luu-khoi-phuc-etcd.md)). **Từ mới:** không. **Domain:** Troubleshooting. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** một bảng \"triệu chứng → thành phần → lệnh xem log\" cho bốn thành phần control plane.\n\n## 1. Triệu chứng theo thành phần\n\n| Chết | Thấy |\n|---|---|\n| kube-apiserver | Mọi lệnh kubectl: `connection refused` tới cổng 6443. Pod đang chạy vẫn chạy. |\n| etcd | API server cũng chết theo hoặc trả lỗi `etcdserver: request timed out`; log API server báo không kết nối được etcd. |\n| kube-scheduler | kubectl chạy; Pod mới `Pending`, không có event, không có node (bài 2b). |\n| kube-controller-manager | kubectl chạy; tạo Deployment được nhưng không sinh ReplicaSet/Pod; scale không có tác dụng; node chết không bị đánh dấu. |\n\nNguồn: [Troubleshooting Clusters](https://kubernetes.io/docs/tasks/debug/debug-cluster/).\n\n## 2. Hai đường vào\n\n**API server chết**: vào node control-plane, dùng runtime ([crictl](https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/)):\n\n```\ncrictl ps -a | grep kube-apiserver      # container Exited, ATTEMPT tăng dần\ncrictl logs <id> 2>&1 | tail            # thường dòng cuối nói thẳng lỗi\nls /var/log/pods/kube-system_kube-apiserver-*/kube-apiserver/\njournalctl -u kubelet | tail            # kubelet có đọc được manifest không\n```\n\n- **API server còn sống**: `kubectl -n kube-system get pods`, tìm Pod không `Running` (vd scheduler `CrashLoopBackOff`); `kubectl -n kube-system logs kube-scheduler-<node>`.\n- \n\n## 3. Những lỗi hay gặp trong manifest\n\n| Lỗi | Log thường thấy |\n|---|---|\n| Sai đường dẫn file (`--kubeconfig`, `--client-ca-file`, cert) | `no such file or directory` |\n| Sai cổng/địa chỉ etcd (`--etcd-servers`) | `connection refused` tới etcd, API server không lên |\n| Sai tên lệnh (`command:`) | Container không tạo được: `executable file not found` |\n| Sai tên cờ hoặc giá trị | `unknown flag`, `invalid value` (bài 11b: plugin không biết) |\n| YAML hỏng (thụt dòng) | kubelet không parse được: xem `journalctl -u kubelet`; Pod không được tạo lại |\n| Volume `hostPath` trỏ sai | File có trên node nhưng container không thấy |\n\nSửa xong, kubelet tự tạo lại static Pod (20–60 giây). Không dùng `kubectl delete pod` để \"restart\" static Pod: phải sửa hoặc dời file.\n\n## Mẹo phòng thi\n\n- So với thành phần đang khoẻ: `diff` hai manifest, hoặc so cờ với file thật (`ls /etc/kubernetes/pki`, `ls /etc/kubernetes/*.conf`).\n- Đổi xong một dòng mà Pod không đổi: kubelet có thể chưa thấy; đợi, rồi `crictl ps -a` lại. Không sửa hai chỗ cùng lúc.\n- Lỗi ở kubelet (không phải static Pod): `systemctl status kubelet`, `journalctl -u kubelet` (bài 42).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Troubleshooting Clusters](https://kubernetes.io/docs/tasks/debug/debug-cluster/)** (15 phút): danh sách hậu quả khi từng thành phần chết.\n\n",
-   "pair": "0041b-su-co-control-plane-thuc-hanh"
+   "md": "# Sự cố control plane\n\nTrên cluster kubeadm, control plane là static Pod do kubelet chạy từ `/etc/kubernetes/manifests`. Thành phần nào hỏng thì có triệu chứng riêng. Còn API thì xem bằng kubectl; API chết thì vào node, dùng `crictl`. Sửa manifest là kubelet tự tạo lại Pod.\n\n**Từ đã biết:** static Pod ([3.16](03-16-static-pods.md)), thành phần control plane ([2.2](02-02-cluster-architecture.md)). **Từ mới:** `crictl ps -a`, `crictl logs`, mirror Pod. **Domain:** Troubleshooting. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** từ triệu chứng, nói được thành phần nào hỏng và đọc log của nó.\n\n**Đã chạy thử** trên kind v1.37: các thông báo lỗi dưới đây là bản thật từ lab 14.5.\n\n## 1. Triệu chứng theo thành phần\n\n| Hỏng | Triệu chứng |\n|---|---|\n| kube-apiserver | kubectl báo `connection refused` hoặc hết giờ; Pod đang chạy vẫn chạy |\n| kube-scheduler | Pod mới `Pending`, không có node, không event FailedScheduling |\n| kube-controller-manager | Scale Deployment mà ReplicaSet không đổi; Pod bị xoá không được tạo lại |\n| etcd | API server lỗi theo (không đọc ghi được) |\n\n## 2. Đọc lỗi\n\n```\n$ kubectl -n kube-system get pods | grep -E 'scheduler|controller'\nkube-controller-manager-cka-control-plane   0/1   RunContainerError   1 (7s ago)    18s\nkube-scheduler-cka-control-plane            0/1   Error               1 (18s ago)   18s\n$ kubectl -n kube-system logs kube-scheduler-cka-control-plane\n... \"command failed\" err=\"stat /etc/kubernetes/scheduler.config: no such file or directory\"\n```\n\nAPI chết thì vào node control plane (trên kind: `docker exec -it cka-control-plane bash`):\n\n```\ncrictl ps -a --name kube-scheduler        # container Exited, ATTEMPT tăng dần\ncrictl logs <container-id>\njournalctl -u kubelet | tail               # kubelet có đọc được manifest không\n```\n\nKhi chạy thử, sửa lỗi đầu của controller-manager (`exec: \"kube-controller-manager-v2\": executable file not found`) thì lộ lỗi thứ hai: `unable to load client CA provider: open /etc/kubernetes/pki/ca.crt: no such file or directory`, do volume hostPath trỏ sai thư mục. Một thành phần có thể có nhiều lỗi nối nhau.\n\n## Mẹo phòng thi\n\n- Sao lưu manifest ra ngoài thư mục manifests (vd `/root/`). Bản sao `.yaml` để trong thư mục manifests cũng bị kubelet chạy.\n- `kubectl delete pod` mirror Pod không dừng static Pod; kubelet tạo lại nó ([Static Pods](https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/)).\n- Sửa manifest xong, chờ 20–60 giây; theo dõi bằng `watch crictl ps` hoặc `kubectl -n kube-system get pods -w`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Troubleshooting Clusters](https://kubernetes.io/docs/tasks/debug/debug-cluster/)** (15 phút), [Debugging with crictl](https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/).\n\n"
   },
-  "0041b-su-co-control-plane-thuc-hanh": {
-   "id": "0041b-su-co-control-plane-thuc-hanh",
+  "14-05-lab-control-plane-failure": {
+   "id": "14-05-lab-control-plane-failure",
    "kind": "lab",
-   "num": "0041b",
-   "title": "41b · Sự cố control plane: thực hành",
-   "src": "lessons/0041b-su-co-control-plane-thuc-hanh.md",
-   "html": "lessons/0041b-su-co-control-plane-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Deployment tạo được, nhưng không có ReplicaSet nào. Thành phần nào hỏng?",
-      "options": [
-       "kube-scheduler trên control plane",
-       "kube-controller-manager trên control plane",
-       "kubelet trên một worker node",
-       "kube-proxy trên mọi node"
-      ],
-      "answer": 1,
-      "why": "Deployment controller nằm trong kube-controller-manager; nó là thứ tạo ReplicaSet."
-     },
-     {
-      "q": "ReplicaSet có, Pod có nhưng Pending và không có event nào. Thành phần nào hỏng?",
-      "options": [
-       "kube-scheduler trên control plane",
-       "kube-controller-manager trên control plane",
-       "etcd trên control plane node",
-       "CoreDNS trong kube-system"
-      ],
-      "answer": 0,
-      "why": "Pod đã được tạo (controller ổn) nhưng chưa ai gán node; không có cả event FailedScheduling."
-     },
-     {
-      "q": "kubectl không kết nối được. Bước đầu tiên đúng là gì?",
-      "options": [
-       "Chạy lại kubeadm init trên node",
-       "Xoá kubeconfig rồi tạo lại",
-       "Khởi động lại container runtime",
-       "Vào node, đọc crictl logs apiserver"
-      ],
-      "answer": 3,
-      "why": "Không có API server thì kubectl vô dụng; log của container apiserver trên node chỉ ra cờ sai."
-     }
-    ]
-   },
-   "md": "# Bốn sự cố control plane: thực hành\n\nScript sửa sai một dòng trong manifest của static Pod trên `cka-control-plane`. Hai sự cố đầu cluster vẫn trả lời; hai sự cố sau API server chết, `kubectl` vô dụng và bạn phải chẩn đoán ngay trên node.\n\n**Từ đã biết:** static Pod và `/etc/kubernetes/manifests` ([bài 9](0009-daemonset-static-pod-priority.md)), `crictl` ([bài 2b](0002b-soi-thanh-phan-tren-node.md)), quy trình chẩn đoán ([bài 41](0041-su-co-control-plane.md)). **Cần có:** cluster `cka`, repo ở `/mnt/d/Workspace/study/k8s-argo`. **Domain:** Troubleshooting. Thời gian: khoảng 40 phút.\n\n**Sau bài này bạn có:** bốn sự cố đã sửa bằng tay trong manifest, và một câu \"triệu chứng → thành phần → dòng sai\" cho mỗi sự cố.\n\n**Đã chạy thử** (2026-11-26) trên cluster kind v1.37.0; triệu chứng ghi ở mỗi bước là đầu ra thật. Script giữ bản gốc của manifest trong node ở `/root/su-co-bak`; `reset` chép lại bản gốc nếu bạn sửa hỏng thêm.\n\n## Bước 0 · Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nkubectl config use-context kind-cka\nalias su-co='bash scripts/su-co/41-control-plane.sh'\nalias cp-node='docker exec -it cka-control-plane bash'   # \"ssh\" vào control plane\n```\n\nVới mỗi sự cố: `su-co <số>`, đợi khoảng 50 giây cho kubelet thấy manifest mới, rồi chẩn đoán. Sửa file trong `/etc/kubernetes/manifests` trên node, không sửa script. Node kind không có `vi` hay `nano`, chỉ có `sed`; muốn dùng trình soạn thảo thì cài một lần: `apt-get update && apt-get install -y vim` (máy thi thật có sẵn `vim`).\n\nKiểm sau khi sửa: `kubectl get --raw /readyz` trả `ok`, Pod thành phần `1/1 Running`, và `kubectl create deploy thu --image=nginx:1.27` ra Pod `Running` (xoá nó đi sau đó).\n\n### Sự cố 1\n\n```\nsu-co 1\nkubectl -n kube-system get pods | grep -E 'scheduler|controller|apiserver'\nkubectl create deploy t1 --image=nginx:1.27; kubectl get pods\n```\n\nTriệu chứng: `kube-scheduler-cka-control-plane 0/1 CrashLoopBackOff`; ReplicaSet `t1-...` có DESIRED 1 nhưng Pod `t1-...` `Pending` mãi, không có event lập lịch. Gợi ý: `kubectl -n kube-system logs kube-scheduler-cka-control-plane`. Dòng lỗi nói tới một file nào?\n\nTôi đã xong sự cố 1\n\n### Sự cố 2\n\n```\nsu-co reset; sleep 40; su-co 2\nkubectl -n kube-system get pods | grep -E 'scheduler|controller|apiserver'\nkubectl create deploy t2 --image=nginx:1.27; kubectl get rs,pods | grep t2\n```\n\nTriệu chứng: `kube-controller-manager-cka-control-plane 0/1 RunContainerError` (xen kẽ `CrashLoopBackOff`). Deployment `t2` được tạo nhưng không có ReplicaSet, không có Pod: không ai biến Deployment thành ReplicaSet. Container chưa chạy được nên `logs` không có gì; đọc `kubectl -n kube-system describe pod kube-controller-manager-cka-control-plane`: Last State `Terminated`, Reason `StartError`, và một Message dài bắt đầu bằng `failed to create containerd task`. Đọc tới cuối Message.\n\nTôi đã xong sự cố 2\n\n### Sự cố 3\n\n```\nsu-co reset; sleep 40; su-co 3\nkubectl get nodes\n```\n\nTriệu chứng: `Unable to connect to the server: context deadline exceeded` (hoặc `connection refused`). API server chết, kubectl hết dùng được. Vào node: `cp-node`, rồi\n\n```\ncrictl ps -a | grep kube-apiserver\ncrictl logs $(crictl ps -a --name kube-apiserver -q | head -1) 2>&1 | tail -5\n```\n\nLog lặp lại `grpc: addrConn.createTransport failed to connect to {Addr: \"127.0.0.1:2399\" ...`. etcd đang nghe cổng nào?\n\nTôi đã xong sự cố 3\n\n### Sự cố 4\n\n```\nsu-co reset; sleep 40; su-co 4\nkubectl get nodes\n```\n\nTriệu chứng: kubectl báo lỗi kết nối (`connection reset by peer`, `EOF`); trên node, container `kube-apiserver` ở trạng thái `Exited` và số lần chạy (ATTEMPT) tăng. Log có một dòng `\"command failed\"`: đọc nó.\n\nTôi đã xong sự cố 4\n\n### Dọn dẹp\n\n```\nsu-co reset\nsleep 60; kubectl get --raw /readyz; echo\nkubectl delete deploy t1 t2 thu --ignore-not-found\n```\n\nMong đợi: `ok`. Bốn Pod thành phần trong `kube-system` đều `1/1 Running`.\n\nTôi đã dọn dẹp\n\n## Đáp án (chỉ đọc sau khi làm)\n\n1. Log: `\"command failed\" err=\"stat /etc/kubernetes/scheduler.config: no such file or directory\"`. Trong `kube-scheduler.yaml`, cờ `--kubeconfig` trỏ tới `scheduler.config`; sửa thành `/etc/kubernetes/scheduler.conf` (file có thật: `ls /etc/kubernetes`).\n2. Trong `kube-controller-manager.yaml`, phần tử đầu của `command` bị đổi thành `kube-controller-manager-v2`; cuối Message: `exec: \"kube-controller-manager-v2\": executable file not found in $PATH`. File đó không có trong image nên runtime không khởi động được container. Sửa lại thành `kube-controller-manager`.\n3. Cờ `--etcd-servers=https://127.0.0.1:2399` trong `kube-apiserver.yaml`; etcd nghe cổng `2379` (xem `--listen-client-urls` trong `etcd.yaml`). Sửa cổng thành 2379.\n4. Log: `\"command failed\" err=\"open /etc/kubernetes/pki/ca-cu.crt: no such file or directory\"`. Cờ `--client-ca-file` sai tên file; sửa thành `/etc/kubernetes/pki/ca.crt`.\n\n## Mẹo phòng thi\n\n- API server chết thì đừng phí thời gian với kubectl: vào thẳng node, `crictl ps -a` rồi `crictl logs`. Nếu `crictl` không có gì, đọc `/var/log/pods/kube-system_kube-apiserver-*` hoặc `journalctl -u kubelet`.\n- Sửa manifest xong, kubelet tự tạo lại static Pod; đợi 30–60 giây trước khi kết luận là chưa được.\n- Đừng để bản sao `.yaml` trong `/etc/kubernetes/manifests`: kubelet chạy mọi file trong thư mục đó. Sao lưu ra chỗ khác.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Troubleshooting Clusters](https://kubernetes.io/docs/tasks/debug/debug-cluster/)** (15 phút): vị trí log của từng thành phần và các kiểu hỏng thường gặp.\n\n",
-   "pair": "0041-su-co-control-plane"
+   "num": "14-05",
+   "title": "14.5 · Lab: Control Plane Failure",
+   "src": "lessons/14-05-lab-control-plane-failure.md",
+   "html": "lessons/14-05-lab-control-plane-failure.html",
+   "quizzes": {},
+   "md": "# Lab: control plane hỏng\n\nDeployment `app` đã được scale lên 3 nhưng chỉ có 1 Pod. Hai thành phần control plane đang hỏng, một trong hai hỏng hai chỗ. Tìm và sửa trên node control plane.\n\n**Từ đã biết:** triệu chứng theo thành phần ([14.4](14-04-control-plane-failure.md)). **Domain:** Troubleshooting. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (cần vào node control plane bằng `docker exec`).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/4, làm theo đáp án cho 4/4. `chuan-bi` lưu manifest gốc trong node; `don-dep` trả lại nếu bạn chưa sửa xong.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/14-05.sh chuan-bi      # chờ khoảng 1 phút\nkubectl -n lab-cp get deploy,rs,pods\nkubectl -n kube-system get pods\n```\n\n## Đề\n\n1. kube-scheduler Running và Ready.\n2. kube-controller-manager Running và Ready.\n3. Deployment `app` trong `lab-cp` đủ 3 Pod sẵn sàng.\n4. Thư mục `/etc/kubernetes/manifests` chỉ còn bốn file gốc (bản sao lưu của bạn để chỗ khác).\n\n## Chấm và dọn\n\n```\nbash scripts/lab/14-05.sh kiem-tra\nbash scripts/lab/14-05.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl -n kube-system logs kube-scheduler-cka-control-plane | tail -2\n#   \"command failed\" err=\"stat /etc/kubernetes/scheduler.config: no such file or directory\"\ndocker exec -it cka-control-plane bash\ncd /etc/kubernetes/manifests\ncp kube-scheduler.yaml kube-controller-manager.yaml /root/        # sao lưu ra ngoài\nsed -i 's#scheduler.config#scheduler.conf#' kube-scheduler.yaml   # 1\ncrictl ps -a --name kube-controller-manager\ncrictl logs $(crictl ps -a -q --name kube-controller-manager | head -1)\n#   exec: \"kube-controller-manager-v2\": executable file not found\nsed -i 's#- kube-controller-manager-v2#- kube-controller-manager#' kube-controller-manager.yaml\n#   chờ khoảng 40 giây, đọc log lần nữa:\n#   unable to load client CA provider: open /etc/kubernetes/pki/ca.crt: no such file or directory\ngrep -B1 -A2 'hostPath' kube-controller-manager.yaml | grep path    # thấy /etc/kubernetes/pki-cu\nsed -i 's#path: /etc/kubernetes/pki-cu#path: /etc/kubernetes/pki#' kube-controller-manager.yaml   # 2\nexit\nkubectl -n lab-cp rollout status deploy/app                          # 3\n```\n\nCâu 2: `crictl logs` của container mới nhất mới có lỗi mới; container cũ vẫn in lỗi cũ.\n\n</details>\n\n## Luyện thêm\n\n`scripts/su-co/41-control-plane.sh` có bốn lỗi, gồm hai lỗi làm API server chết (phải dùng `crictl`). Gây bằng `bash scripts/su-co/41-control-plane.sh 3`, trả lại bằng `reset`.\n\n"
   },
-  "0042-su-co-worker-node": {
-   "id": "0042-su-co-worker-node",
+  "14-06-worker-node-failure": {
+   "id": "14-06-worker-node-failure",
    "kind": "lesson",
-   "num": "0042",
-   "title": "42 · Sự cố worker node",
-   "src": "lessons/0042-su-co-worker-node.md",
-   "html": "lessons/0042-su-co-worker-node.html",
+   "num": "14-06",
+   "title": "14.6 · Worker Node Failure",
+   "src": "lessons/14-06-worker-node-failure.md",
+   "html": "lessons/14-06-worker-node-failure.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Node Ready Unknown, \"Kubelet stopped posting node status\". Kiểm gì đầu tiên trên node?",
+      "q": "kubelet log ghi \"open /etc/kubernetes/pki/ca-moi.crt: no such file or directory\". Sửa ở đâu?",
       "options": [
-       "systemctl status kubelet",
-       "ls /etc/kubernetes/manifests",
-       "kubectl logs kube-proxy",
-       "crictl images"
-      ],
-      "answer": 0,
-      "why": "Unknown nghĩa là không có báo cáo nào từ kubelet; kiểm kubelet có chạy không trước."
-     },
-     {
-      "q": "kubelet đã sửa xong và Ready. Vì sao nên enable --now chứ không chỉ start?",
-      "options": [
-       "start không đọc lại config.yaml",
-       "enable để kubelet tự chạy lại khi node khởi động",
-       "start không gửi trạng thái lên API server",
-       "enable xoá các taint của node"
+       "/etc/kubernetes/manifests",
+       "/var/lib/kubelet/config.yaml",
+       "ConfigMap kube-proxy",
+       "/etc/cni/net.d"
       ],
       "answer": 1,
-      "why": "disable khiến kubelet không chạy sau reboot; enable --now vừa bật vừa đặt tự khởi động."
+      "why": "clientCAFile nằm trong config.yaml của kubelet; sửa rồi restart kubelet."
      },
      {
-      "q": "Node NotReady, kubelet active, log báo không kết nối được /run/containerd/containerd.sock. Sửa?",
-      "options": [
-       "Cài lại kubelet",
-       "Xoá node rồi join lại",
-       "Khởi động containerd",
-       "Đổi cgroupDriver của kubelet"
-      ],
-      "answer": 2,
-      "why": "kubelet sống nhưng không nói chuyện được với runtime qua CRI socket: runtime đã dừng."
-     }
-    ]
-   },
-   "md": "# Sự cố worker node\n\nNode `NotReady` nghĩa là kubelet của nó không báo về API server, hoặc báo về rằng nó không ổn. Ba nghi phạm theo thứ tự: kubelet, container runtime, mạng Pod (CNI). Mọi kiểm tra đều chạy trên chính node đó.\n\n**Từ đã biết:** kubelet là service systemd, `/var/lib/kubelet/config.yaml` ([bài 2b](0002b-soi-thanh-phan-tren-node.md)), chứng chỉ kubelet ([bài 21b](0021b-xac-thuc-va-tls-thuc-hanh.md)), CNI ([bài 31](0031-cni-va-mang-pod.md)), taint tự động ([bài 7](0007-taint-toleration-va-affinity.md)). **Từ mới:** node condition, Lease của node, `systemctl`, `journalctl`. **Domain:** Troubleshooting. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** trình tự năm lệnh trên node để tìm vì sao nó NotReady.\n\n## 1. Đọc từ phía cluster\n\n```\nkubectl get nodes\nkubectl describe node <node>     # Conditions, Taints, Events\n```\n\n| Thấy | Nghĩa |\n|---|---|\n| Ready `Unknown`, lý do `NodeStatusUnknown` / \"Kubelet stopped posting node status\" | kubelet không liên lạc được: kubelet chết, node chết, mạng tới API server đứt |\n| Ready `False`, `KubeletNotReady`, \"container runtime is down\" | kubelet sống, runtime chết |\n| Ready `False`, \"network plugin is not ready: cni plugin not initialized\" | Chưa có CNI trên node |\n| MemoryPressure / DiskPressure / PIDPressure `True` | Node thiếu tài nguyên; kubelet bắt đầu đuổi Pod |\n\nNode mất liên lạc bị gắn taint `node.kubernetes.io/unreachable` (hoặc `not-ready`) với effect `NoExecute`; Pod được tự thêm toleration 300 giây, nên sau khoảng 5 phút mới bị đuổi ([Nodes](https://kubernetes.io/docs/concepts/architecture/nodes/)).\n\n## 2. Trên node\n\n```\nssh <node>; sudo -i\nsystemctl status kubelet                 # active? enabled?\njournalctl -u kubelet --no-pager | tail -30\nsystemctl status containerd\ncrictl ps                                 # runtime trả lời không\nls /etc/cni/net.d                         # có cấu hình CNI không\n```\n\nTệp liên quan tới kubelet ([Local Files And Paths Used By The Kubelet](https://kubernetes.io/docs/reference/node/kubelet-files/)):\n\n| Tệp | Chứa |\n|---|---|\n| `/var/lib/kubelet/config.yaml` | KubeletConfiguration: `clientCAFile`, `staticPodPath`, `cgroupDriver`, `clusterDNS`... |\n| `/etc/kubernetes/kubelet.conf` | kubeconfig: địa chỉ API server, chứng chỉ client |\n| `/var/lib/kubelet/kubeadm-flags.env` | Cờ dòng lệnh do kubeadm đặt |\n| `/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf` | Unit systemd ghép các thứ trên |\n| `/var/lib/kubelet/pki` | Chứng chỉ của kubelet |\n\n## 3. Ba sự cố mẫu\n\n| Sự cố | journalctl / status nói | Sửa |\n|---|---|---|\n| kubelet bị dừng (và disable) | `inactive (dead)`, `disabled` | `systemctl enable --now kubelet` |\n| Cấu hình kubelet sai đường dẫn | kubelet thoát ngay, log có `no such file or directory` và tên file | Sửa file, `systemctl restart kubelet` |\n| containerd dừng | kubelet log lỗi kết nối tới `containerd.sock` | `systemctl start containerd` |\n\n## Mẹo phòng thi\n\n- Sửa xong dùng `enable --now`, không chỉ `start`: node khởi động lại trong lúc chấm thì vẫn Ready.\n- Đọc `journalctl -u kubelet` từ dưới lên; dòng `\"command failed\"` hoặc `failed to ...` gần cuối thường là nguyên nhân.\n- Sửa trên node xong, kiểm từ phía cluster: `kubectl get nodes` (đợi tới 40 giây).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Local Files And Paths Used By The Kubelet](https://kubernetes.io/docs/reference/node/kubelet-files/)** (10 phút): bản đồ file của kubelet, dùng khi sửa node.\n\n",
-   "pair": "0042b-su-co-worker-node-thuc-hanh"
-  },
-  "0042b-su-co-worker-node-thuc-hanh": {
-   "id": "0042b-su-co-worker-node-thuc-hanh",
-   "kind": "lab",
-   "num": "0042b",
-   "title": "42b · Sự cố worker node: thực hành",
-   "src": "lessons/0042b-su-co-worker-node-thuc-hanh.md",
-   "html": "lessons/0042b-su-co-worker-node-thuc-hanh.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "Ready Unknown với lý do NodeStatusUnknown cho biết điều gì?",
-      "options": [
-       "kubelet báo node thiếu memory",
-       "API server không nhận được báo cáo của kubelet",
-       "container runtime báo lỗi cho kubelet",
-       "CNI chưa cài trên node đó"
-      ],
-      "answer": 1,
-      "why": "Unknown do node-controller đặt khi kubelet ngừng gửi trạng thái; False là kubelet có gửi và nói không ổn."
-     },
-     {
-      "q": "kubelet đã sửa xong. Lệnh nào bảo đảm nó chạy sau khi node khởi động lại?",
+      "q": "Đã chạy systemctl start kubelet, node Ready. Còn thiếu gì nếu đề yêu cầu \"bền sau khi khởi động lại\"?",
       "options": [
        "systemctl daemon-reload",
-       "systemctl restart kubelet",
-       "systemctl enable --now kubelet",
-       "kubectl uncordon cka-worker2"
-      ],
-      "answer": 2,
-      "why": "enable tạo liên kết để systemd khởi động kubelet lúc boot; --now chạy luôn."
-     },
-     {
-      "q": "Sửa config.yaml của kubelet xong thì làm gì để có hiệu lực?",
-      "options": [
-       "systemctl restart kubelet",
-       "kubectl apply -f config.yaml",
-       "kubectl drain rồi uncordon",
-       "Khởi động lại containerd"
-      ],
-      "answer": 0,
-      "why": "kubelet chỉ đọc config.yaml lúc khởi động; restart service để đọc lại."
-     }
-    ]
-   },
-   "md": "# Ba sự cố worker node: thực hành\n\nScript làm hỏng `cka-worker2` theo ba cách. Cả ba đều cho cùng một triệu chứng ở phía cluster: node `NotReady`. Khác nhau nằm ở `describe node`, `systemctl` và `journalctl` trên node.\n\n**Từ đã biết:** trình tự chẩn đoán node ([bài 42](0042-su-co-worker-node.md)), `/var/lib/kubelet/config.yaml` ([bài 2b](0002b-soi-thanh-phan-tren-node.md)). **Cần có:** cluster `cka`, repo ở `/mnt/d/Workspace/study/k8s-argo`. **Domain:** Troubleshooting. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** ba lần đưa `cka-worker2` từ `NotReady` về `Ready`, và kubelet vẫn tự chạy sau khi node khởi động lại.\n\n**Đã chạy thử** (2026-11-26) trên cluster kind v1.37.0; triệu chứng ghi ở mỗi bước là đầu ra thật. Node kind là container chạy systemd, nên `systemctl` và `journalctl` dùng như trên máy thật.\n\n## Bước 0 · Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nkubectl config use-context kind-cka\nalias su-co='bash scripts/su-co/42-worker-node.sh'\nalias w2='docker exec -it cka-worker2 bash'    # \"ssh\" vào worker2\n```\n\nVới mỗi sự cố: `su-co <số>`, đợi khoảng 1 phút (node controller cần 40 giây mới đánh dấu node), chẩn đoán, sửa trên node, rồi kiểm `kubectl get nodes` thấy `cka-worker2 Ready`. Sau đó `su-co reset` trước khi sang sự cố sau.\n\n### Sự cố 1\n\n```\nsu-co 1; sleep 60\nkubectl get nodes\nkubectl describe node cka-worker2 | grep -A6 Conditions\n```\n\nTriệu chứng: `cka-worker2 NotReady`; condition `Ready Unknown`, lý do `NodeStatusUnknown`, `Kubelet stopped posting node status.` Event `NodeNotReady` từ `node-controller`. Vào node (`w2`) và hỏi systemd kubelet đang thế nào. Sửa sao cho node khởi động lại thì kubelet vẫn chạy.\n\nTôi đã xong sự cố 1\n\n### Sự cố 2\n\n```\nsu-co reset; sleep 60; su-co 2; sleep 60\nkubectl get nodes\nkubectl describe node cka-worker2 | grep -A6 Conditions\n```\n\nTriệu chứng phía cluster giống hệt sự cố 1: `NotReady`, `Ready Unknown`, `Kubelet stopped posting node status.` Nhưng trên node, `systemctl is-active kubelet` trả `activating`, không phải `inactive`: kubelet đang khởi động đi khởi động lại. Đọc 3 dòng cuối `journalctl -u kubelet`.\n\nTôi đã xong sự cố 2\n\n### Sự cố 3\n\n```\nsu-co reset; sleep 60; su-co 3; sleep 60\nkubectl get nodes\nkubectl describe node cka-worker2 | grep -A6 Conditions\n```\n\nTriệu chứng khác hai sự cố trước: condition `Ready False` (không phải `Unknown`), lý do `KubeletNotReady`, `container runtime is down`. kubelet vẫn sống và vẫn báo cáo; nó báo rằng mình không làm việc được. Journal kubelet lặp lại `rpc error: code = Unavailable desc = connection error`. kubelet đang nói chuyện với ai qua RPC?\n\nTôi đã xong sự cố 3\n\n### Dọn dẹp\n\n```\nsu-co reset; sleep 60\nkubectl get nodes\n```\n\nMong đợi: cả ba node `Ready`.\n\nTôi đã dọn dẹp\n\n## Đáp án (chỉ đọc sau khi làm)\n\n1. `systemctl status kubelet`: `inactive (dead)` và `disabled`; journal kết thúc bằng `Stopped kubelet.service`. Sửa: `systemctl enable --now kubelet`. Chỉ `start` thì node Ready lại, nhưng lần khởi động sau kubelet không chạy.\n2. Journal: `\"command failed\" err=\"failed to run Kubelet: open /etc/kubernetes/pki/ca-khong-co.crt: no such file or directory\"`, rồi `status=1/FAILURE`. Tìm tên file sai: `grep -rn ca-khong-co /var/lib/kubelet /etc/kubernetes`, thấy ở `clientCAFile` trong `/var/lib/kubelet/config.yaml`. Sửa thành `/etc/kubernetes/pki/ca.crt`, rồi `systemctl restart kubelet`.\n3. `systemctl is-active containerd` trả `inactive`. kubelet gọi containerd qua CRI (gRPC trên `/run/containerd/containerd.sock`), nên lỗi là `Unavailable`. Sửa: `systemctl enable --now containerd`; đợi khoảng 30 giây cho kubelet kết nối lại; nếu node vẫn NotReady thì `systemctl restart kubelet`.\n\n## Mẹo phòng thi\n\n- Phía cluster chỉ cho biết *có* vấn đề; nguyên nhân luôn nằm trên node. Đừng tốn quá một phút với `kubectl` trước khi `ssh` vào node.\n- `journalctl -u kubelet -n 30 --no-pager` đọc nhanh hơn `journalctl -u kubelet` (mở pager từ đầu file).\n- Đề thật: nhớ `sudo -i` sau khi `ssh`, và `exit` về máy chính trước khi làm câu sau.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Troubleshooting Clusters](https://kubernetes.io/docs/tasks/debug/debug-cluster/)** (15 phút): phần \"Example: debugging a down/unreachable node\".\n\n",
-   "pair": "0042-su-co-worker-node"
-  },
-  "0043-su-co-mang": {
-   "id": "0043-su-co-mang",
-   "kind": "lesson",
-   "num": "0043",
-   "title": "43 · Sự cố mạng",
-   "src": "lessons/0043-su-co-mang.md",
-   "html": "lessons/0043-su-co-mang.html",
-   "quizzes": {
-    "quiz": [
-     {
-      "q": "wget http://shop báo connection refused, EndpointSlice có 2 địa chỉ. Kiểm gì?",
-      "options": [
-       "Selector của Service",
-       "targetPort của Service so với cổng container",
-       "Pod CoreDNS trong kube-system",
-       "Lease của node chạy Pod"
+       "systemctl enable kubelet",
+       "kubeadm reset",
+       "kubectl uncordon"
       ],
       "answer": 1,
-      "why": "Có endpoint nghĩa là selector đúng; refused nghĩa là tới nơi nhưng cổng không ai nghe."
-     },
-     {
-      "q": "wget http://shop báo bad address, nhưng wget tới ClusterIP thì được. Nguyên nhân?",
-      "options": [
-       "kube-proxy chết trên node",
-       "NetworkPolicy chặn ingress của shop",
-       "Selector Service sai",
-       "DNS: CoreDNS không trả lời"
-      ],
-      "answer": 3,
-      "why": "ClusterIP chạy nên đường đi và Service đều ổn; chỉ phần phân giải tên hỏng."
-     },
-     {
-      "q": "Gọi thẳng IP Pod cũng timeout, Pod Running và Ready. Nghi gì trước?",
-      "options": [
-       "NetworkPolicy chặn lưu lượng vào Pod",
-       "Service thiếu targetPort",
-       "CoreDNS có cache cũ",
-       "Ingress chưa có IngressClass"
-      ],
-      "answer": 0,
-      "why": "Đường Pod tới Pod không qua Service hay DNS; chặn ở đây là policy (hoặc CNI hỏng)."
+      "why": "start chỉ chạy bây giờ; enable mới cho kubelet tự chạy khi máy khởi động."
      }
     ]
    },
-   "md": "# Sự cố mạng\n\n\"Pod A không gọi được Service B\" có khoảng mười nguyên nhân, và docs có sẵn một trình tự để loại dần từng cái. Đi đúng thứ tự thì không phải đoán: Pod B có chạy không, gọi thẳng Pod B được không, Service có endpoint không, tên có phân giải không, có policy nào chặn không.\n\n**Từ đã biết:** Service, EndpointSlice ([bài 4](0004-service-va-namespace.md)), kube-proxy ([bài 32](0032-service-networking-kube-proxy.md)), CoreDNS ([bài 33](0033-coredns.md)), NetworkPolicy ([bài 26](0026-networkpolicy.md)), CNI ([bài 31](0031-cni-va-mang-pod.md)). **Từ mới:** không. **Domain:** Troubleshooting, Services & Networking. Thời gian: khoảng 12 phút.\n\n**Sau bài này bạn có:** một trình tự kiểm mạng sáu bước, mỗi bước một lệnh, và biết kết quả của bước nào loại nguyên nhân nào.\n\n## 1. Trình tự (theo Debug Services)\n\nTừ một Pod thử trong đúng namespace của client ([Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)):\n\n1. **Pod đích chạy và Ready?** `kubectl get pods -l <selector> -o wide`.\n2. **Gọi thẳng IP Pod:** `wget -qO- <podIP>:<cổng app>`. Không được: app không nghe cổng đó, hoặc NetworkPolicy chặn, hoặc CNI hỏng.\n3. **Service có endpoint?** `kubectl get endpointslices -l kubernetes.io/service-name=<svc>`. Trống: selector không khớp label Pod (lỗi kinh điển), hoặc Pod chưa Ready.\n4. **Cổng đúng?** `kubectl get svc <svc> -o yaml`: `targetPort` phải là cổng container thật sự nghe.\n5. **DNS?** `nslookup <svc>`, `nslookup <svc>.<ns>`, `nslookup kubernetes.default`. Không phân giải được: CoreDNS (Pod, Service `kube-dns`, Corefile), hoặc egress chặn cổng 53.\n6. **Gọi qua ClusterIP** được mà qua tên thì không: DNS. Qua IP Pod được mà qua ClusterIP thì không: kube-proxy trên node.\n\n## 2. Bảng nhanh\n\n| Triệu chứng | Nguyên nhân hay gặp |\n|---|---|\n| `bad address 'svc'` | DNS: CoreDNS không chạy (0 bản), sai namespace trong tên, egress chặn 53 |\n| Timeout tới ClusterIP, EndpointSlice trống | Selector của Service không khớp label Pod |\n| `connection refused` tới ClusterIP, có endpoint | `targetPort` sai cổng |\n| Timeout tới ClusterIP và tới IP Pod, có endpoint | NetworkPolicy chặn ingress (hoặc egress phía client) |\n| Chỉ Pod ở một node không gọi được | kube-proxy hoặc CNI trên node đó |\n| Gọi từ ngoài vào NodePort không được | Sai `nodePort`, firewall, `externalTrafficPolicy: Local` trên node không có Pod |\n\n## Mẹo phòng thi\n\n- Một Pod thử đúng chỗ giải quyết nửa bài: `kubectl -n <ns-client> run t --image=busybox:1.37 --rm -i --restart=Never -- wget -qO- -T3 http://<svc>.<ns>`.\n- `wget` báo `bad address` là DNS; báo timeout là đường đi; báo `connection refused` là tới nơi nhưng không ai nghe cổng đó.\n- Kiểm NetworkPolicy của *cả* namespace client (egress) lẫn namespace đích (ingress).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)** (25 phút): trình tự gốc của bài này, có lệnh cho từng bước.\n\n",
-   "pair": "0043b-su-co-mang-thuc-hanh"
+   "md": "# Sự cố worker node\n\nNode NotReady gần như luôn là kubelet không báo được trạng thái: kubelet dừng, kubelet không khởi động được vì cấu hình hoặc chứng chỉ, hoặc container runtime chết. Đi từ `kubectl describe node` vào node, rồi `systemctl` và `journalctl`.\n\n**Từ đã biết:** kubelet và containerd ([2.3](02-03-docker-vs-containerd.md)), file của kubelet. **Từ mới:** condition `NodeStatusUnknown`, `systemctl is-enabled`, `journalctl -u kubelet`. **Domain:** Troubleshooting. Thời gian: khoảng 10 phút.\n\n**Sau bài này bạn có:** nói được ba nguyên nhân NotReady và lệnh tìm ra từng cái.\n\n**Đã chạy thử** trên kind v1.37: đầu ra dưới đây là bản thật từ lab 14.7.\n\n## 1. Từ ngoài node\n\n```\n$ kubectl describe node cka-worker2 | grep -A6 '^Conditions'\n  Type             Status    ...   Reason              Message\n  MemoryPressure   Unknown   ...   NodeStatusUnknown   Kubelet stopped posting node status.\n  ...\n  Ready            Unknown   ...   NodeStatusUnknown   Kubelet stopped posting node status.\n```\n\n`Unknown` + \"Kubelet stopped posting node status\" nghĩa là kubelet không nói chuyện với API nữa. Node NotReady quá 5 phút thì Pod trên đó bị evict ([Troubleshooting Clusters](https://kubernetes.io/docs/tasks/debug/debug-cluster/)).\n\n## 2. Trong node\n\n```\nsystemctl status kubelet          # Active? Loaded: ...; enabled hay disabled?\njournalctl -u kubelet --no-pager | tail -20\nsystemctl status containerd\ncrictl ps                          # runtime trả lời không\n```\n\n| Thấy | Nguyên nhân | Sửa |\n|---|---|---|\n| `Active: inactive (dead)`, `disabled` | kubelet bị dừng và tắt khởi động cùng máy | `systemctl enable --now kubelet` |\n| `activating` lặp lại; log `failed to run Kubelet: open /etc/kubernetes/pki/ca-moi.crt: no such file or directory` | Sai đường dẫn trong `/var/lib/kubelet/config.yaml` | Sửa file, `systemctl restart kubelet` |\n| `containerd` inactive | Runtime chết | `systemctl enable --now containerd` |\n\nFile cần biết: `/var/lib/kubelet/config.yaml` (cấu hình kubelet), `/etc/kubernetes/kubelet.conf` (kubeconfig tới API server), `/var/lib/kubelet/pki` (chứng chỉ kubelet) ([kubelet files](https://kubernetes.io/docs/reference/node/kubelet-files/)).\n\n## Mẹo phòng thi\n\n- `start` làm node Ready bây giờ; `enable` giữ nó Ready sau khi máy khởi động lại. Đề hay chấm cả hai.\n- Chỉ cần `systemctl daemon-reload` khi sửa file unit hoặc drop-in của systemd, không phải khi sửa `config.yaml`.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Troubleshooting Clusters](https://kubernetes.io/docs/tasks/debug/debug-cluster/)** (15 phút), [Local Files And Paths Used By The Kubelet](https://kubernetes.io/docs/reference/node/kubelet-files/).\n\n"
   },
-  "0043b-su-co-mang-thuc-hanh": {
-   "id": "0043b-su-co-mang-thuc-hanh",
+  "14-07-lab-worker-node-failure": {
+   "id": "14-07-lab-worker-node-failure",
    "kind": "lab",
-   "num": "0043b",
-   "title": "43b · Sự cố mạng: thực hành",
-   "src": "lessons/0043b-su-co-mang-thuc-hanh.md",
-   "html": "lessons/0043b-su-co-mang-thuc-hanh.html",
+   "num": "14-07",
+   "title": "14.7 · Lab: Worker Node Failure",
+   "src": "lessons/14-07-lab-worker-node-failure.md",
+   "html": "lessons/14-07-lab-worker-node-failure.html",
+   "quizzes": {},
+   "md": "# Lab: hai worker NotReady\n\nCả hai worker NotReady, mỗi node một nguyên nhân khác. Hai Pod `p-...` được gán thẳng vào hai node đang chờ. Vào từng node, tìm nguyên nhân, sửa cho bền.\n\n**Từ đã biết:** NotReady và kubelet ([14.6](14-06-worker-node-failure.md)). **Domain:** Troubleshooting. Thời gian: khoảng 20 phút.\n\n**Sau bài này bạn có:** 4/4 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind (cần vào node bằng `docker exec`).\n\n**Đã chạy thử** trên cluster kind v1.37: chuẩn bị rồi chấm cho 0/4, làm theo đáp án cho 4/4. Hai node về Ready khoảng 1 phút sau khi sửa.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/14-07.sh chuan-bi      # chờ khoảng 1 phút\nkubectl get nodes\nkubectl -n lab-node get pods -o wide\n```\n\n## Đề\n\n1. `cka-worker` Ready, kubelet dùng đúng CA của cluster.\n2. `cka-worker2` Ready.\n3. Trên `cka-worker2`, kubelet và containerd tự chạy khi node khởi động lại.\n4. Hai Pod trong `lab-node` Running.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/14-07.sh kiem-tra\nbash scripts/lab/14-07.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nkubectl describe node cka-worker | grep -A6 Conditions      # Unknown, Kubelet stopped posting node status\ndocker exec -it cka-worker bash\nsystemctl status kubelet --no-pager | head -5               # activating (start-pre), khởi động lại liên tục\njournalctl -u kubelet --no-pager | grep 'command failed' | tail -1\n#   failed to run Kubelet: open /etc/kubernetes/pki/ca-moi.crt: no such file or directory\nls /etc/kubernetes/pki                                       # chỉ có ca.crt\nsed -i 's#ca-moi.crt#ca.crt#' /var/lib/kubelet/config.yaml   # 1\nsystemctl restart kubelet; exit\n\ndocker exec -it cka-worker2 bash\nsystemctl status kubelet --no-pager | head -3                # inactive (dead), disabled\nsystemctl status containerd --no-pager | head -3             # inactive, disabled\nsystemctl enable --now containerd                            # 2, 3\nsystemctl enable --now kubelet\nexit\nkubectl get nodes -w                                         # 4: Pod tự chạy khi node Ready\n```\n\nCâu 3: chỉ `start` thì node Ready nhưng chấm không đạt: `systemctl is-enabled` vẫn `disabled`.\n\n</details>\n\n## Luyện thêm\n\n`scripts/su-co/42-worker-node.sh` có ba lỗi trên `cka-worker2`, gây từng lỗi một (`1` đến `3`), trả lại bằng `reset`.\n\n"
+  },
+  "14-08-network-troubleshooting": {
+   "id": "14-08-network-troubleshooting",
+   "kind": "lesson",
+   "num": "14-08",
+   "title": "14.8 · Network Troubleshooting",
+   "src": "lessons/14-08-network-troubleshooting.md",
+   "html": "lessons/14-08-network-troubleshooting.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "wget báo bad address. Tầng nào hỏng?",
+      "q": "Gọi http://shop không được; gọi thẳng ClusterIP của shop thì được. Tầng nào hỏng?",
       "options": [
-       "DNS của cluster",
-       "Selector của Service",
-       "targetPort của Service",
-       "NetworkPolicy ingress"
-      ],
-      "answer": 0,
-      "why": "bad address nghĩa là tên không phân giải được ra IP; chưa có gói tin nào tới Service."
-     },
-     {
-      "q": "Connection refused, EndpointSlice có hai địa chỉ Pod. Kiểm gì tiếp?",
-      "options": [
-       "Số bản của CoreDNS",
-       "Nhãn của các Pod",
-       "Cổng container lắng nghe",
-       "Các NetworkPolicy"
-      ],
-      "answer": 2,
-      "why": "Có endpoint tức selector đúng; bị từ chối ở Pod tức không có gì nghe ở targetPort."
-     },
-     {
-      "q": "download timed out, Service và endpoint đều đúng. Nghi gì?",
-      "options": [
-       "CoreDNS bị tắt",
-       "NetworkPolicy chặn",
-       "Selector sai nhãn",
-       "Image sai phiên bản"
+       "selector của Service",
+       "DNS",
+       "targetPort",
+       "Ứng dụng"
       ],
       "answer": 1,
-      "why": "Gói tin bị bỏ chứ không bị từ chối: dấu hiệu điển hình của NetworkPolicy."
+      "why": "ClusterIP chạy nghĩa là Service, endpoint, Pod đều ổn; chỉ còn phân giải tên."
+     },
+     {
+      "q": "Gọi Pod IP được, EndpointSlice của Service ghi ENDPOINTS rỗng. Sửa gì?",
+      "options": [
+       "CoreDNS",
+       "selector của Service",
+       "NetworkPolicy",
+       "kube-proxy"
+      ],
+      "answer": 1,
+      "why": "Không endpoint nào nghĩa là selector không chọn Pod nào."
      }
     ]
    },
-   "md": "# Bốn sự cố mạng: thực hành\n\nMỗi sự cố cho cùng một lời phàn nàn: Pod `client` không gọi được `http://shop`. Thông báo lỗi của `wget` khác nhau, và chính sự khác nhau đó chỉ ra tầng bị hỏng: DNS, Service, endpoint hay NetworkPolicy.\n\n**Từ đã biết:** trình tự DNS → Service → endpoint → Pod → policy ([bài 43](0043-su-co-mang.md)), EndpointSlice ([bài 32](0032-service-networking-kube-proxy.md)), CoreDNS ([bài 33](0033-coredns.md)), NetworkPolicy ([bài 26](0026-networkpolicy.md)). **Cần có:** cluster `cka`, repo khoá học. **Domain:** Troubleshooting, Services & Networking. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** bảng bốn dòng \"thông báo lỗi của wget → tầng hỏng\" do chính bạn kiểm.\n\n**Đã chạy thử** (2026-11-26) trên cluster kind v1.37.0; thông báo lỗi ghi ở mỗi bước là đầu ra thật.\n\n## Bước 0 · Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nkubectl config use-context kind-cka\nalias su-co='bash scripts/su-co/43-mang.sh'\nalias thu='kubectl -n su-co-mang exec client -- wget -qO- -T3 http://shop'\n```\n\nMỗi sự cố tạo namespace `su-co-mang` với Deployment `shop` (nginx, 2 bản), Pod `client` (busybox) và một lỗi. Sửa xong thì `thu` in ra trang chào của nginx. Sửa Service hay policy, không sửa Deployment `shop` và Pod `client`.\n\n### Sự cố 1\n\n```\nsu-co 1\nthu\nkubectl -n su-co-mang get svc,endpointslices\n```\n\nTriệu chứng: `wget: can't connect to remote host (10.96.x.x): Connection refused`. Tên `shop` đã ra IP (DNS ổn). EndpointSlice của `shop` có ENDPOINTS `<unset>`. Vì sao Service không chọn được Pod nào? So `kubectl -n su-co-mang get svc shop -o wide` (cột SELECTOR) với `kubectl -n su-co-mang get pods --show-labels`.\n\nTôi đã xong sự cố 1\n\n### Sự cố 2\n\n```\nsu-co reset; su-co 2\nthu\nkubectl -n su-co-mang get svc,endpointslices\n```\n\nTriệu chứng: cũng `Connection refused`, nhưng lần này EndpointSlice có hai địa chỉ Pod, cột PORTS là `8080`. Service tìm đúng Pod. nginx trong Pod nghe cổng nào?\n\nTôi đã xong sự cố 2\n\n### Sự cố 3\n\n```\nsu-co reset; su-co 3\nthu\n```\n\nTriệu chứng: `wget: bad address 'shop'`. Tên không ra IP. Service và EndpointSlice vẫn bình thường (hai endpoint, cổng 80). Ai trả lời truy vấn DNS trong cluster? Xem `kubectl -n kube-system get deploy coredns`.\n\nTôi đã xong sự cố 3\n\n### Sự cố 4\n\n```\nsu-co reset; su-co 4\nthu\nkubectl -n su-co-mang get svc,endpointslices\n```\n\nTriệu chứng: `wget: download timed out`. Service và EndpointSlice đúng (hai endpoint, cổng 80), DNS ổn. Gói tin đi rồi mất, không bị từ chối. Thứ gì trong namespace có quyền nuốt gói tin? Xem `kubectl -n su-co-mang get networkpolicy` và nhãn của Pod `client`.\n\nTôi đã xong sự cố 4\n\n### Dọn dẹp\n\n```\nsu-co reset\nkubectl -n kube-system get deploy coredns\n```\n\nMong đợi: `Da xoa su-co-mang va dua CoreDNS ve 2 ban.`; CoreDNS `2/2`.\n\nTôi đã dọn dẹp\n\n## Đáp án (chỉ đọc sau khi làm)\n\n1. Selector của Service là `app=shop-v2`, Pod có nhãn `app=shop`, nên không có endpoint; kube-proxy từ chối kết nối tới ClusterIP không có endpoint. Sửa: `kubectl -n su-co-mang patch svc shop -p '{\"spec\":{\"selector\":{\"app\":\"shop\"}}}'`.\n2. `targetPort: 8080`, nginx nghe 80; kết nối tới Pod bị từ chối vì không có gì nghe ở 8080. Sửa: `kubectl -n su-co-mang patch svc shop --type=json -p '[{\"op\":\"replace\",\"path\":\"/spec/ports/0/targetPort\",\"value\":80}]'`.\n3. CoreDNS bị scale về 0 (`0/0`). Sửa: `kubectl -n kube-system scale deploy coredns --replicas=2`. Gọi thẳng ClusterIP trong lúc hỏng vẫn được: đó là cách tách DNS khỏi Service.\n4. NetworkPolicy `bao-mat` chọn Pod `app=shop` và chỉ cho vào từ Pod `role=frontend`; `client` không có nhãn đó nên gói tin bị bỏ. Sửa theo đề: thêm nhãn cho client (`kubectl -n su-co-mang label pod client role=frontend`) hoặc sửa policy cho phép client. Không xoá policy nếu đề không cho.\n\n## Mẹo phòng thi\n\n- Thông báo lỗi là manh mối đầu tiên: `bad address` là DNS; `Connection refused` là Service không có endpoint hoặc `targetPort` sai (xem EndpointSlice để phân biệt); `timed out` là gói tin bị bỏ, thường do NetworkPolicy.\n- Tách DNS khỏi Service: gọi thẳng ClusterIP (`wget -qO- -T3 <ClusterIP>`), rồi gọi thẳng IP Pod.\n- Service có endpoint mà vẫn không vào được: so `targetPort` với cổng container thật lắng nghe.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)** (20 phút): đúng trình tự trong bài, từng bước một, kèm lệnh kiểm.\n\n",
-   "pair": "0043-su-co-mang"
+   "md": "# Sự cố mạng\n\nGọi một Service thất bại có bốn chỗ hay hỏng, kiểm theo thứ tự: Pod có trả lời trên Pod IP không; Service có endpoint không (selector, targetPort); DNS có phân giải tên không (CoreDNS); NetworkPolicy có chặn không. Mỗi bước loại một tầng.\n\n**Từ đã biết:** Service networking ([9.14](09-14-service-networking.md)), CoreDNS ([9.17](09-17-coredns-in-kubernetes.md)), NetworkPolicy ([7.26](07-26-network-policy.md)). **Từ mới:** thứ tự kiểm của Debug Services. **Domain:** Troubleshooting. Thời gian: khoảng 12 phút, thêm 20 phút luyện.\n\n**Sau bài này bạn có:** từ \"không gọi được Service\", tìm ra tầng hỏng trong bốn lệnh.\n\n## 1. Bốn bước\n\n```\nkubectl -n X get pods -l app=shop -o wide                  # 1. Pod chạy? lấy Pod IP\nkubectl -n X exec client -- wget -qO- -T3 http://<Pod IP>   #    Pod trả lời trên cổng thật?\nkubectl -n X get endpointslices -l kubernetes.io/service-name=shop   # 2. có endpoint? cổng đúng?\nkubectl -n X exec client -- nslookup shop.X.svc.cluster.local         # 3. DNS\nkubectl -n kube-system get pods -l k8s-app=kube-dns\nkubectl -n X get networkpolicy                             # 4. có policy chọn Pod đích?\n```\n\n| Kết quả | Tầng hỏng |\n|---|---|\n| Gọi Pod IP không được | Ứng dụng, hoặc NetworkPolicy chặn |\n| Pod IP được, ENDPOINTS rỗng | selector của Service không khớp label Pod |\n| Có endpoint nhưng cổng khác cổng ứng dụng nghe | `targetPort` sai |\n| Gọi ClusterIP được, gọi tên không được | DNS: CoreDNS không chạy hoặc sai tên namespace |\n\nNguồn: thứ tự kiểm của [Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/). busybox 1.37 `nslookup` không dùng search domain: thử tên đầy đủ (bài 9.18).\n\n## 2. Còn lại\n\n- kube-proxy: `kubectl -n kube-system get pods -l k8s-app=kube-proxy`, log của nó; Pod kube-proxy chết thì Service mới không có luật chuyển tiếp trên node đó.\n- CNI: node NotReady với lỗi mạng, Pod kẹt `ContainerCreating` với event về sandbox network: xem `/etc/cni/net.d` và Pod CNI (bài 9.11).\n\n## 3. Luyện\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/su-co/43-mang.sh 1      # một lỗi mạng trong namespace su-co-mang; thử 1 đến 4\nkubectl -n su-co-mang exec client -- wget -qO- -T3 http://shop\nbash scripts/su-co/43-mang.sh reset\n```\n\nBốn lỗi, mỗi lỗi một tầng trong bảng trên. Đừng đọc script trước.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)** (20 phút), [Debugging DNS Resolution](https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/).\n\n"
   },
   "0044-jsonpath-va-custom-columns": {
    "id": "0044-jsonpath-va-custom-columns",
@@ -6036,22 +5854,22 @@ window.COURSE = {
   "lessons/13-11-overlays.html": "13-11-overlays",
   "lessons/13-12-components.md": "13-12-components",
   "lessons/13-12-components.html": "13-12-components",
-  "lessons/0040-su-co-ung-dung.md": "0040-su-co-ung-dung",
-  "lessons/0040-su-co-ung-dung.html": "0040-su-co-ung-dung",
-  "lessons/0040b-su-co-ung-dung-thuc-hanh.md": "0040b-su-co-ung-dung-thuc-hanh",
-  "lessons/0040b-su-co-ung-dung-thuc-hanh.html": "0040b-su-co-ung-dung-thuc-hanh",
-  "lessons/0041-su-co-control-plane.md": "0041-su-co-control-plane",
-  "lessons/0041-su-co-control-plane.html": "0041-su-co-control-plane",
-  "lessons/0041b-su-co-control-plane-thuc-hanh.md": "0041b-su-co-control-plane-thuc-hanh",
-  "lessons/0041b-su-co-control-plane-thuc-hanh.html": "0041b-su-co-control-plane-thuc-hanh",
-  "lessons/0042-su-co-worker-node.md": "0042-su-co-worker-node",
-  "lessons/0042-su-co-worker-node.html": "0042-su-co-worker-node",
-  "lessons/0042b-su-co-worker-node-thuc-hanh.md": "0042b-su-co-worker-node-thuc-hanh",
-  "lessons/0042b-su-co-worker-node-thuc-hanh.html": "0042b-su-co-worker-node-thuc-hanh",
-  "lessons/0043-su-co-mang.md": "0043-su-co-mang",
-  "lessons/0043-su-co-mang.html": "0043-su-co-mang",
-  "lessons/0043b-su-co-mang-thuc-hanh.md": "0043b-su-co-mang-thuc-hanh",
-  "lessons/0043b-su-co-mang-thuc-hanh.html": "0043b-su-co-mang-thuc-hanh",
+  "lessons/14-01-section-introduction.md": "14-01-section-introduction",
+  "lessons/14-01-section-introduction.html": "14-01-section-introduction",
+  "lessons/14-02-application-failure.md": "14-02-application-failure",
+  "lessons/14-02-application-failure.html": "14-02-application-failure",
+  "lessons/14-03-lab-application-failure.md": "14-03-lab-application-failure",
+  "lessons/14-03-lab-application-failure.html": "14-03-lab-application-failure",
+  "lessons/14-04-control-plane-failure.md": "14-04-control-plane-failure",
+  "lessons/14-04-control-plane-failure.html": "14-04-control-plane-failure",
+  "lessons/14-05-lab-control-plane-failure.md": "14-05-lab-control-plane-failure",
+  "lessons/14-05-lab-control-plane-failure.html": "14-05-lab-control-plane-failure",
+  "lessons/14-06-worker-node-failure.md": "14-06-worker-node-failure",
+  "lessons/14-06-worker-node-failure.html": "14-06-worker-node-failure",
+  "lessons/14-07-lab-worker-node-failure.md": "14-07-lab-worker-node-failure",
+  "lessons/14-07-lab-worker-node-failure.html": "14-07-lab-worker-node-failure",
+  "lessons/14-08-network-troubleshooting.md": "14-08-network-troubleshooting",
+  "lessons/14-08-network-troubleshooting.html": "14-08-network-troubleshooting",
   "lessons/0044-jsonpath-va-custom-columns.md": "0044-jsonpath-va-custom-columns",
   "lessons/0044-jsonpath-va-custom-columns.html": "0044-jsonpath-va-custom-columns",
   "lessons/0044b-jsonpath-thuc-hanh.md": "0044b-jsonpath-thuc-hanh",
