@@ -504,8 +504,14 @@ window.COURSE = {
   {
    "title": "12 · Helm Basics",
    "items": [
-    "0038-helm",
-    "0038b-helm-thuc-hanh"
+    "12-01-helm-introduction",
+    "12-02-installation-and-configuration",
+    "12-03-helm-3-vs-helm-4",
+    "12-04-helm-components",
+    "12-05-helm-charts",
+    "12-06-working-with-helm-basics",
+    "12-07-customizing-chart-parameters",
+    "12-08-lifecycle-management-with-helm"
    ]
   },
   {
@@ -4632,99 +4638,213 @@ window.COURSE = {
    "quizzes": {},
    "md": "# Lab: dựng cluster kubeadm\n\nTrên hai VM đã có runtime và gói: `kubeadm init` trên `cp1`, cấu hình kubectl, cài Calico, cho `w1` join, rồi chạy một Deployment. Script chấm kiểm cluster qua ssh.\n\n**Từ đã biết:** init, CNI, join ([11.1](11-01-deployment-with-kubeadm-introduction.md)). **Cần có:** hai VM đã làm xong [11.3](11-03-demo-deployment-with-kubeadm.md). **Domain:** Cluster Architecture. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** 8/8 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** máy ảo libvirt (bài 11.2, 11.3); không chạy trên kind hay Docker Desktop.\n\n**Chưa chạy thử** trên máy ảo: cần sudo trên máy bạn. Lệnh theo docs kubeadm v1.37 và docs Calico v3.33. Script chấm chỉ đọc cluster qua `ssh cp1` và `ssh w1`. Nó đã được thử trên kind, với ssh giả chuyển lệnh vào node kind: 7/8, chỉ câu Calico không đạt vì kind dùng kindnet. Gặp lỗi, dán nguyên văn cho giáo viên.\n\n## Đề\n\n1. Trên `cp1`: khởi tạo control plane với dải Pod `10.244.0.0/16`, địa chỉ quảng bá `192.168.122.11`, và control-plane endpoint `192.168.122.11:6443`.\n2. Cấu hình kubectl cho user `ubuntu` trên `cp1`.\n3. Cài Calico v3.33.1 bằng operator, dải Pod khớp câu 1.\n4. Cho `w1` join cluster.\n5. Tạo Deployment `web`, image `nginx:1.27`, 2 bản sao.\n\n## Chấm\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/11-04.sh chuan-bi      # chỉ kiểm ssh cp1, ssh w1\nbash scripts/lab/11-04.sh kiem-tra\nbash scripts/lab/11-04.sh don-dep       # xoá deploy web, giữ VM\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nssh cp1\nsudo kubeadm init --pod-network-cidr=10.244.0.0/16 --apiserver-advertise-address=192.168.122.11 \\\n  --control-plane-endpoint=192.168.122.11:6443 | tee init.log            # 1\nmkdir -p $HOME/.kube                                                     # 2\nsudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config\nsudo chown $(id -u):$(id -g) $HOME/.kube/config\nkubectl get nodes                    # cp1 NotReady: chưa có CNI\n\n# 3: Calico; dải mặc định 192.168.0.0/16 trùng mạng VM nên phải sửa\nkubectl create -f https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/v3_projectcalico_org.yaml\nkubectl create -f https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/tigera-operator.yaml\ncurl -O https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/custom-resources.yaml\nsed -i 's#cidr: 192.168.0.0/16#cidr: 10.244.0.0/16#' custom-resources.yaml\nkubectl create -f custom-resources.yaml\nwatch kubectl get tigerastatus       # chờ AVAILABLE True, Ctrl+C\n\nsudo kubeadm token create --print-join-command     # 4: chép dòng in ra\nexit\nssh w1 'sudo kubeadm join 192.168.122.11:6443 --token ... --discovery-token-ca-cert-hash sha256:...'\nssh cp1 kubectl get nodes -o wide\n\nssh cp1 'kubectl create deployment web --image=nginx:1.27 --replicas=2 && kubectl rollout status deploy/web'   # 5\n```\n\nMong đợi: `Your Kubernetes control-plane has initialized successfully!`; sau khi join, hai node Ready, INTERNAL-IP `.11` và `.12`, CONTAINER-RUNTIME `containerd://2.x`. Pod `web` chạy trên `w1` (control plane có taint). Nguồn Calico: [Install Calico on-premises](https://github.com/tigera/docs/blob/main/calico_versioned_docs/version-3.33/getting-started/kubernetes/self-managed-onprem/onpremises.mdx).\n\n</details>\n\n## Mẹo phòng thi\n\nTrong phòng thi, runtime và gói đã có sẵn; câu kubeadm thường chỉ là `init` với vài cờ cho sẵn, hoặc `join`. Đọc kỹ đề yêu cầu cờ nào và CNI nào.\n\n"
   },
-  "0038-helm": {
-   "id": "0038-helm",
+  "12-01-helm-introduction": {
+   "id": "12-01-helm-introduction",
    "kind": "lesson",
-   "num": "0038",
-   "title": "38 · Helm: cài thành phần cluster bằng chart",
-   "src": "lessons/0038-helm.md",
-   "html": "lessons/0038-helm.html",
+   "num": "12-01",
+   "title": "12.1 · Helm Introduction",
+   "src": "lessons/12-01-helm-introduction.md",
+   "html": "lessons/12-01-helm-introduction.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "Release cài với --set replicaCount=3. Lần upgrade sau chỉ ghi --set image.tag=2.0. replicaCount là bao nhiêu?",
+      "q": "Một lần cài chart vào cluster, có tên và có lịch sử, gọi là gì?",
       "options": [
-       "Vẫn 3, Helm luôn giữ giá trị cũ",
-       "Mặc định của chart, vì không có --reuse-values",
-       "Lỗi, vì thiếu replicaCount",
-       "2.0, vì set ghi đè mọi giá trị"
+       "Chart",
+       "Release",
+       "Repository",
+       "Values"
       ],
       "answer": 1,
-      "why": "Không có --reuse-values thì upgrade dùng values.yaml của chart cộng các giá trị mới truyền vào."
+      "why": "Chart là gói; release là bản cài của gói đó trong cluster."
      },
      {
-      "q": "Helm lưu thông tin release ở đâu?",
+      "q": "Helm giúp gì mà kubectl apply -f thư mục YAML không có sẵn?",
       "options": [
-       "Trong một Pod tiller ở kube-system",
-       "Trong file ~/.helm trên máy bạn",
-       "Trong ConfigMap helm-releases của default",
-       "Trong Secret sh.helm.release.v1.<tên>.v<rev> cùng namespace"
+       "Gửi YAML tới API server",
+       "Nhớ cả gói theo revision để nâng và quay lui",
+       "Kiểm tra cú pháp YAML",
+       "Tạo namespace"
       ],
-      "answer": 3,
-      "why": "Docs Advanced: mặc định release lưu dưới dạng Secret trong namespace của release. Không có thành phần Helm nào chạy trong cluster."
-     },
-     {
-      "q": "Đề bảo xuất YAML của chart với values cho sẵn vào /opt/out.yaml, không cài. Lệnh?",
-      "options": [
-       "helm template ... > /opt/out.yaml",
-       "helm install ... > /opt/out.yaml rồi uninstall",
-       "helm get manifest ... > /opt/out.yaml",
-       "helm show values ... > /opt/out.yaml"
-      ],
-      "answer": 0,
-      "why": "helm template render cục bộ, không đụng cluster. get manifest cần release đã cài; show values chỉ in values."
+      "answer": 1,
+      "why": "Helm quản lý cả gói như một release có lịch sử; kubectl apply không biết các object thuộc cùng một gói."
      }
     ]
    },
-   "md": "# Helm: cài thành phần cluster bằng chart\n\nHelm là trình quản lý gói của Kubernetes. Một chart là một gói manifest có chỗ trống; values điền vào chỗ trống; mỗi lần cài là một release có số revision để nâng cấp và quay lui. Trong CKA, Helm chủ yếu để cài phần mềm của bên khác vào cluster.\n\n**Từ đã biết:** Deployment, Service, CRD và operator ([bài 27](0027-crd-va-operator.md)), Secret, kubeconfig ([bài 22](0022-certificates-api-va-kubeconfig.md)). **Từ mới:** chart, values, release, revision, repository, OCI registry, `helm template`. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** chuỗi lệnh từ \"chưa có repo\" tới \"release chạy với values riêng\", và biết release được lưu ở đâu.\n\n## 1. Ba khái niệm\n\n\"Helm is the package manager for Kubernetes\" ([Introduction to Helm](https://helm.sh/docs/topics/architecture/)):\n\n| Khái niệm | Là gì |\n|---|---|\n| **Chart** | Thư mục (hoặc file `.tgz`): `Chart.yaml` (tên, `version` của chart, `appVersion`), `values.yaml` (giá trị mặc định), `templates/` (manifest có chỗ trống `{{ .Values.x }}`), `charts/` (phụ thuộc) ([Charts](https://helm.sh/docs/topics/charts/)) |\n| **Repository** | Nơi chứa chart: máy chủ HTTP có `index.yaml` (thêm bằng `helm repo add`), hoặc OCI registry (`oci://...`, không cần `repo add`) ([Registries](https://helm.sh/docs/topics/registries/)) |\n| **Release** | Một lần cài chart vào cluster, có tên; mỗi install/upgrade/rollback tăng revision. Mặc định lưu dưới dạng Secret `sh.helm.release.v1.<tên>.v<revision>` trong namespace của release ([Advanced](https://helm.sh/docs/topics/advanced/)) |\n\nHelm chỉ chạy trên máy bạn và gọi API server bằng quyền trong kubeconfig; không có thành phần Helm nào chạy trong cluster. Khoá học dùng Helm 4 (máy bạn có v4.3.2).\n\n## 2. Lệnh\n\n```\nhelm repo add podinfo https://stefanprodan.github.io/podinfo\nhelm repo update\nhelm search repo podinfo                       # các chart và phiên bản\nhelm show values podinfo/podinfo | less        # những gì chỉnh được\nhelm install web podinfo/podinfo -n demo --create-namespace --set replicaCount=2\nhelm install web podinfo/podinfo -n demo -f my-values.yaml --version 6.x.y\nhelm list -n demo                              # -A cho mọi namespace\nhelm upgrade web podinfo/podinfo -n demo --reuse-values --set replicaCount=3\nhelm upgrade --install web podinfo/podinfo -n demo      # chưa có thì cài\nhelm history web -n demo\nhelm rollback web 1 -n demo\nhelm get values web -n demo                    # values bạn đã đặt (-a: tất cả)\nhelm get manifest web -n demo                  # YAML thật đã áp\nhelm template web podinfo/podinfo --set replicaCount=2  # in YAML, không đụng cluster\nhelm uninstall web -n demo\n```\n\nNguồn: [Using Helm](https://helm.sh/docs/intro/using_helm/), [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/).\n\n## 3. Values: ai thắng\n\nTừ yếu tới mạnh: `values.yaml` của chart < các file `-f` (file bên phải thắng) < `--set`. Khi `upgrade`, nếu không có `--reuse-values` (hoặc `-f`/`--set` lại), các giá trị đặt ở lần trước bị bỏ, về mặc định của chart: lỗi hay gặp.\n\n## 4. Cài thành phần cluster\n\nPhần mềm hạ tầng (cert-manager, metrics-server, ingress/gateway controller, CSI driver, operator...) thường phát hành bằng chart. Chart của operator thường kèm CRD: có chart cài CRD mặc định, có chart đòi một value để bật (vd cert-manager `crds.enabled=true`). Đọc `helm show values` hoặc README của chart trước khi cài.\n\n## Mẹo phòng thi\n\n- Đề cho tên release, namespace, phiên bản chart: ba thứ đó phải khớp chính xác. `--version` là phiên bản *chart*, không phải phiên bản ứng dụng.\n- Không nhớ tên value: `helm show values <chart> | grep -i <từ khoá>`.\n- Đề \"đừng cài, chỉ lưu YAML vào file\": `helm template ... > /path`.\n- Helm 4 đổi tên cờ: `--atomic` thành `--rollback-on-failure`, `--force` thành `--force-replace`; cờ cũ còn chạy kèm cảnh báo ([Helm 4 Overview](https://helm.sh/docs/overview/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Using Helm](https://helm.sh/docs/intro/using_helm/)** (20 phút): repo, install, values, upgrade, rollback. Trang được mở trong phòng thi.\n\n",
-   "pair": "0038b-helm-thuc-hanh"
+   "md": "# Helm là gì\n\nMột ứng dụng thật cần nhiều manifest: Deployment, Service, ConfigMap, Secret, ServiceAccount... Helm gói chúng thành một chart có chỗ trống, điền giá trị khi cài, và nhớ mỗi lần cài là một release để nâng cấp hoặc quay lui cả gói một lần.\n\n**Từ đã biết:** Deployment, Service (Phần 2), CRD và operator ([7.32](07-32-custom-controllers.md)). **Từ mới:** Helm, chart, values, release. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** nói được Helm giải quyết vấn đề gì mà `kubectl apply -f` không giải quyết.\n\n## 1. Vấn đề\n\nCài một ứng dụng bằng `kubectl apply` nghĩa là tự giữ một thư mục YAML, tự sửa tên, số bản sao, image cho từng môi trường, và tự nhớ đã áp những object nào để gỡ. Docs Helm gọi việc quản lý nhiều manifest như vậy là \"repetitive and error prone\" ([Helm Architecture](https://helm.sh/docs/topics/architecture/)).\n\n## 2. Cách Helm giải\n\n- **Chart:** một gói manifest có chỗ trống, giống gói `.deb` hay `.rpm`.\n- **Values:** giá trị điền vào chỗ trống; chart có sẵn giá trị mặc định, bạn ghi đè khi cài.\n- **Release:** một lần cài chart vào cluster, có tên; mỗi lần nâng cấp hay quay lui tăng số revision.\n\n\"Helm is the package manager for Kubernetes\" ([Helm Architecture](https://helm.sh/docs/topics/architecture/)). Trong CKA, Helm chủ yếu dùng để cài phần mềm của bên khác vào cluster: cert-manager, metrics-server, controller Gateway, CSI driver.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Helm Architecture](https://helm.sh/docs/topics/architecture/)** (5 phút).\n\n"
   },
-  "0038b-helm-thuc-hanh": {
-   "id": "0038b-helm-thuc-hanh",
-   "kind": "lab",
-   "num": "0038b",
-   "title": "38b · Helm: thực hành",
-   "src": "lessons/0038b-helm-thuc-hanh.md",
-   "html": "lessons/0038b-helm-thuc-hanh.html",
+  "12-02-installation-and-configuration": {
+   "id": "12-02-installation-and-configuration",
+   "kind": "lesson",
+   "num": "12-02",
+   "title": "12.2 · Installation and Configuration",
+   "src": "lessons/12-02-installation-and-configuration.md",
+   "html": "lessons/12-02-installation-and-configuration.html",
    "quizzes": {
     "quiz": [
      {
-      "q": "helm rollback web 1 xong, history có thêm dòng nào?",
+      "q": "Helm 4 lấy quyền gọi API server từ đâu?",
       "options": [
-       "Không thêm, revision 1 thành hiện tại",
-       "Revision 1 được ghi đè thành deployed",
-       "Revision mới, mô tả Rollback to 1",
-       "Mọi revision sau 1 bị xoá"
+       "Pod Tiller trong cluster",
+       "kubeconfig trên máy bạn",
+       "ServiceAccount helm",
+       "File values.yaml"
       ],
-      "answer": 2,
-      "why": "Lab: revision 4 deployed, \"Rollback to 1\". Revision 3 thành superseded."
-     },
-     {
-      "q": "Chart OCI oci://quay.io/jetstack/charts/cert-manager cài thế nào?",
-      "options": [
-       "Thẳng bằng helm install với đường oci://, không cần repo add",
-       "Phải helm repo add quay.io trước",
-       "Phải helm pull rồi kubectl apply",
-       "Phải đăng nhập registry dù chart công khai"
-      ],
-      "answer": 0,
-      "why": "Docs Registries: chart OCI dùng thẳng bằng tham chiếu oci://; repo add chỉ cho repo HTTP có index.yaml."
-     },
-     {
-      "q": "Gỡ release cert-manager mà CRD vẫn còn. Vì sao?",
-      "options": [
-       "helm uninstall bị lỗi giữa chừng",
-       "CRD không bao giờ thuộc về release",
-       "kubectl đang giữ CRD trong bộ nhớ đệm",
-       "Chart được thiết kế giữ CRD để không xoá theo mọi custom resource"
-      ],
-      "answer": 3,
-      "why": "Xoá CRD là xoá mọi Certificate, Issuer trong cluster; nhiều chart operator mặc định giữ CRD khi gỡ."
+      "answer": 1,
+      "why": "Helm là client; nó dùng kubeconfig và context như kubectl."
      }
     ]
    },
-   "md": "# Helm: thực hành\n\nCài podinfo từ một repo, nâng cấp và làm mất values do quên `--reuse-values`, quay lui, render bằng `helm template`, rồi cài một thành phần cluster thật: cert-manager từ OCI registry, và cấp một chứng chỉ bằng nó.\n\n**Từ đã biết:** chart, values, release, revision, repo, OCI, `helm template` ([bài 38](0038-helm.md)), CRD và operator ([bài 27](0027-crd-va-operator.md)). **Từ mới:** cert-manager, Issuer, Certificate. **Domain:** Cluster Architecture. Thời gian: khoảng 30 phút.\n\n**Sau bài này bạn có:** một Secret TLS do cert-manager (cài bằng Helm) tự cấp, và lịch sử bốn revision của một release do bạn tạo.\n\n**Đã chạy thử trên máy bạn (2026-11-26)**; \"Mong đợi\" là đầu ra thật. Phiên bản chart có thể đã mới hơn.\n\n## Bước 0 · Nhớ lại trước khi làm\n\nKhông xem bài 38: release lưu ở đâu? Upgrade không có `--reuse-values` thì values cũ ra sao?\n\n### Bước 1 · Repo và chart\n\n```\nhelm version --short\nhelm repo add podinfo https://stefanprodan.github.io/podinfo\nhelm repo update\nhelm search repo podinfo\nhelm show chart podinfo/podinfo | grep -E \"^(name|version|appVersion)\"\nhelm show values podinfo/podinfo | grep -E \"^replicaCount\"\n```\n\nMong đợi: `v4.3.2`. `podinfo/podinfo 6.17.0 6.17.0 Podinfo Helm chart for Kubernetes` (cột CHART VERSION và APP VERSION). `replicaCount: 1` là mặc định của chart.\n\nTôi đã xong bước 1\n\n### Bước 2 · Install\n\n```\nhelm install web podinfo/podinfo -n demo --create-namespace --set replicaCount=2\nkubectl -n demo rollout status deploy/web-podinfo\nhelm list -n demo\nkubectl -n demo get deploy,svc\nkubectl -n demo get secret -l owner=helm\n```\n\nMong đợi: `STATUS: deployed`, `REVISION: 1`, kèm NOTES của chart. `web demo 1 ... deployed podinfo-6.17.0 6.17.0`. Deployment `web-podinfo 2/2`, Service `web-podinfo` cổng `9898/TCP,9999/TCP`. Secret `sh.helm.release.v1.web.v1` kiểu `helm.sh/release.v1`: đó là release.\n\nTôi đã xong bước 2\n\n### Bước 3 · Upgrade làm mất values\n\n```\nhelm upgrade web podinfo/podinfo -n demo --set ui.message=\"xin chao\"\nkubectl -n demo get deploy web-podinfo -o jsonpath='{.spec.replicas}{\"\\n\"}'\nhelm get values web -n demo\nhelm upgrade web podinfo/podinfo -n demo --reuse-values --set replicaCount=3\nkubectl -n demo get deploy web-podinfo -o jsonpath='{.spec.replicas}{\"\\n\"}'\nhelm get values web -n demo\nhelm history web -n demo\n```\n\nMong đợi: sau upgrade đầu, replicas là `1`: `replicaCount=2` của lần trước đã mất; `get values` chỉ còn `ui: message: xin chao`. Với `--reuse-values`: `3`, values có cả `replicaCount: 3` và `ui.message`. History: revision 1, 2 `superseded`; 3 `deployed`.\n\nTôi đã xong bước 3\n\n### Bước 4 · Rollback\n\n```\nhelm rollback web 1 -n demo\nhelm history web -n demo | tail -2\nkubectl -n demo get deploy web-podinfo -o jsonpath='{.spec.replicas}{\"\\n\"}'\n```\n\nMong đợi: `Rollback was a success! Happy Helming!`. Revision mới `4 deployed ... Rollback to 1`; replicas về `2`. Giống `kubectl rollout undo`: quay lui tạo revision mới, không xoá lịch sử.\n\nTôi đã xong bước 4\n\n### Bước 5 · Render không cài\n\n```\nhelm template web podinfo/podinfo --set replicaCount=4 | grep -E \"^kind:|replicas:\"\nhelm get manifest web -n demo | grep -c \"^kind:\"\n```\n\nMong đợi: `kind: Service`, `kind: Deployment`, `replicas: 4`, và vài `kind: Pod`: đó là Pod test của chart (`helm test`), `template` in cả chúng. `get manifest` của release đang chạy: `2` object (Service, Deployment), không có Pod test.\n\nTôi đã xong bước 5\n\n### Bước 6 · Thành phần cluster từ OCI: cert-manager\n\n```\nhelm show chart oci://quay.io/jetstack/charts/cert-manager | grep -E \"^(name|version|appVersion)\"\nhelm install cert-manager oci://quay.io/jetstack/charts/cert-manager -n cert-manager --create-namespace --set crds.enabled=true\nkubectl -n cert-manager rollout status deploy/cert-manager-webhook\nkubectl -n cert-manager get pods\nkubectl get crd | grep cert-manager\n```\n\nMong đợi: chart `cert-manager` `v1.21.3` (không cần `helm repo add` với OCI). Ba Pod `cert-manager-...`, `cert-manager-cainjector-...`, `cert-manager-webhook-...` Running. Sáu CRD: `certificaterequests`, `certificates`, `challenges.acme`, `clusterissuers` (Cluster), `issuers`, `orders.acme`. Thiếu `crds.enabled=true` thì chart này không cài CRD.\n\nTôi đã xong bước 6\n\n### Bước 7 · Dùng operator vừa cài\n\n```\ncat > issuer.yaml <<'EOF'\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata:\n  name: tu-ky\n  namespace: demo\nspec:\n  selfSigned: {}\n---\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata:\n  name: web-tls\n  namespace: demo\nspec:\n  secretName: web-tls\n  dnsNames:\n  - web.lab\n  issuerRef:\n    name: tu-ky\nEOF\nkubectl apply -f issuer.yaml\nsleep 15; kubectl -n demo get certificate web-tls\nkubectl -n demo get secret web-tls -o jsonpath='{.type}{\"\\n\"}'\nkubectl -n demo get secret web-tls -o jsonpath='{.data.tls\\.crt}' | base64 -d | openssl x509 -noout -ext subjectAltName\nhelm list -A\n```\n\nMong đợi: `web-tls READY True SECRET web-tls`. Secret kiểu `kubernetes.io/tls`, chứng chỉ có SAN `DNS:web.lab`: controller của cert-manager đọc custom resource Certificate và tạo Secret. Secret này dùng được cho Ingress TLS (bài 34) hay listener HTTPS (bài 35). `helm list -A`: hai release `cert-manager` và `web`.\n\nTôi đã xong bước 7\n\n### Bước 8 · Gỡ: CRD ở lại\n\n```\nkubectl delete -f issuer.yaml\nhelm uninstall cert-manager -n cert-manager\nkubectl get crd | grep -c cert-manager\nhelm uninstall web -n demo\nkubectl -n demo get secret -l owner=helm\nkubectl get crd -o name | grep cert-manager | xargs kubectl delete\nkubectl delete ns demo cert-manager\n```\n\nMong đợi: sau uninstall vẫn còn `6` CRD: chart này mặc định giữ CRD khi gỡ để không vô tình xoá mọi Certificate trong cluster. Xoá CRD là việc làm có chủ đích (lệnh thứ sáu). Secret của release `web` mất cùng release.\n\nTôi đã xong bước 8\n\n## Mẹo phòng thi\n\nĐề \"cài chart X phiên bản Y vào namespace Z với giá trị W\": `helm install <tên> <repo/chart> --version Y -n Z --create-namespace --set W`, rồi `helm list -n Z` để kiểm cột CHART đúng phiên bản.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Helm: Registries](https://helm.sh/docs/topics/registries/)** (10 phút): cài, đẩy, kéo chart qua OCI.\n\n",
-   "pair": "0038-helm"
+   "md": "# Cài và cấu hình Helm\n\nHelm là một file chạy duy nhất trên máy bạn. Nó đọc kubeconfig như kubectl và gọi API server bằng quyền của bạn; không có thành phần Helm nào chạy trong cluster.\n\n**Từ đã biết:** kubeconfig và context ([7.11](07-11-kubeconfig.md)). **Từ mới:** `helm version`, `helm env`, `--kube-context`, `-n`. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** `helm version --short` in v4.x trong WSL.\n\n**Đã chạy thử** trong WSL của bạn: Helm v4.3.2 đã có sẵn.\n\n## 1. Cài\n\n```\nhelm version --short          # đã có thì bỏ qua phần cài\ncurl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4\nchmod 700 get_helm.sh\n./get_helm.sh\nhelm version --short\n```\n\nScript `get-helm-4` là cách cài chính thức; gói apt do cộng đồng duy trì ([Installing Helm](https://helm.sh/docs/intro/install/)). Kết quả khi chạy thử: `v4.3.2+g8346aaa`.\n\n## 2. Helm nói chuyện với cluster nào\n\n- Mặc định: context hiện tại của kubeconfig, như kubectl.\n- `--kube-context kind-cka`: chọn context khác. `-n`: namespace của release.\n- `helm env`: in thư mục Helm dùng. Khi chạy thử: `HELM_CONFIG_HOME=\"$HOME/.config/helm\"` (danh sách repo), `HELM_CACHE_HOME=\"$HOME/.cache/helm\"` (chart đã tải).\n\n```\nsource <(helm completion bash)        # gợi ý lệnh bằng Tab; thêm vào ~/.bashrc\n```\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Installing Helm](https://helm.sh/docs/intro/install/)** (5 phút).\n\n"
+  },
+  "12-03-helm-3-vs-helm-4": {
+   "id": "12-03-helm-3-vs-helm-4",
+   "kind": "lesson",
+   "num": "12-03",
+   "title": "12.3 · Helm 3 vs Helm 4",
+   "src": "lessons/12-03-helm-3-vs-helm-4.md",
+   "html": "lessons/12-03-helm-3-vs-helm-4.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Script cũ có helm upgrade --atomic. Viết cho Helm 4 thì dùng cờ nào?",
+      "options": [
+       "--force-replace",
+       "--rollback-on-failure",
+       "--reuse-values",
+       "--server-side"
+      ],
+      "answer": 1,
+      "why": "--atomic đổi tên thành --rollback-on-failure; cờ cũ còn chạy nhưng in cảnh báo."
+     }
+    ]
+   },
+   "md": "# Helm 3 và Helm 4\n\nHelm 4 là bản hiện tại. Lệnh cơ bản giữ nguyên, nhưng vài cờ đổi tên và cách áp object đổi sang server-side apply. Helm 3 hết bản vá bảo mật từ 2026-11-11.\n\n**Từ đã biết:** Helm là gì ([12.1](12-01-helm-introduction.md)), server-side apply ([2.27](02-27-kubectl-apply.md)). **Từ mới:** `--rollback-on-failure`, `--force-replace`, `--server-side`. **Domain:** Cluster Architecture. Thời gian: khoảng 5 phút.\n\n**Sau bài này bạn có:** đổi một lệnh Helm 3 có `--atomic` sang dạng Helm 4.\n\n**Đã chạy thử** với Helm v4.3.2: cờ cũ vẫn chạy kèm cảnh báo (đầu ra thật bên dưới).\n\n## 1. Khác biệt cần nhớ\n\n| Việc | Helm 3 | Helm 4 |\n|---|---|---|\n| Lỗi thì tự quay lui | `--atomic` | `--rollback-on-failure` |\n| Thay object bằng cách xoá rồi tạo | `--force` | `--force-replace` |\n| Áp object khi cài mới | client-side (3-way merge) | server-side apply |\n| Bản vá bảo mật | Hết từ 2026-11-11 | Đang hỗ trợ |\n\nNguồn: [Helm 4 Overview](https://helm.sh/docs/overview/) (\"Helm 4 will default to server-side apply when installing a new Chart release\"), [Helm 4 released](https://helm.sh/blog/helm-4-released/).\n\n```\n$ helm upgrade web podinfo-lab/podinfo -n demo2 --atomic --reuse-values\nFlag --atomic has been deprecated, use --rollback-on-failure instead\nRelease \"web\" has been upgraded. Happy Helming!\n```\n\n`helm upgrade --help` của v4.3.2 ghi `--server-side` nhận `true`, `false` hoặc `auto`, mặc định `auto`: release cũ dùng cách nào thì giữ cách đó.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Helm 4 Overview](https://helm.sh/docs/overview/)** (10 phút).\n\n"
+  },
+  "12-04-helm-components": {
+   "id": "12-04-helm-components",
+   "kind": "lesson",
+   "num": "12-04",
+   "title": "12.4 · Helm Components",
+   "src": "lessons/12-04-helm-components.md",
+   "html": "lessons/12-04-helm-components.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Release db trong namespace data đang ở revision 3. Secret của revision này tên gì?",
+      "options": [
+       "helm.db.v3",
+       "sh.helm.release.v1.db.v3",
+       "db-release-3",
+       "sh.helm.release.v3.db.v1"
+      ],
+      "answer": 1,
+      "why": "Mẫu tên: sh.helm.release.v1.<release>.v<revision>; v1 sau release là phiên bản định dạng lưu trữ."
+     },
+     {
+      "q": "Cài chart từ oci://quay.io/... có cần helm repo add trước không?",
+      "options": [
+       "Có, luôn luôn",
+       "Không, dùng thẳng URL oci://",
+       "Chỉ khi chart có CRD",
+       "Chỉ trong Helm 3"
+      ],
+      "answer": 1,
+      "why": "Chart OCI được tham chiếu trực tiếp bằng URL; repo add chỉ dành cho repository HTTP."
+     }
+    ]
+   },
+   "md": "# Các thành phần của Helm\n\nHelm có bốn thứ: CLI `helm` trên máy bạn, chart (gói), repository (nơi chứa chart), và release (bản cài trong cluster). Release được lưu ngay trong cluster dưới dạng Secret, mỗi revision một Secret.\n\n**Từ đã biết:** chart, values, release ([12.1](12-01-helm-introduction.md)), Secret ([5.10](05-10-secrets.md)). **Từ mới:** repository HTTP, OCI registry, revision, Secret `sh.helm.release.v1`. **Domain:** Cluster Architecture. Thời gian: khoảng 6 phút.\n\n**Sau bài này bạn có:** tìm được Secret của một release bằng label.\n\n**Đã chạy thử** trên kind v1.37 với Helm v4.3.2: đầu ra dưới đây là bản thật.\n\n## 1. Repository\n\n- **HTTP:** máy chủ có `index.yaml`. Thêm bằng `helm repo add <tên> <URL>`, rồi dùng `<tên>/<chart>`.\n- **OCI registry:** chart nằm trong registry như image; dùng thẳng `oci://...`, không cần `repo add` ([Registries](https://helm.sh/docs/topics/registries/)). Ví dụ cert-manager: `oci://quay.io/jetstack/charts/cert-manager`.\n\n## 2. Release lưu ở đâu\n\n```\n$ kubectl -n demo2 get secret -l owner=helm --show-labels\nNAME                        TYPE                 ...   LABELS\nsh.helm.release.v1.web.v1   helm.sh/release.v1   ...   modifiedAt=...,name=web,owner=helm,status=deployed,version=1\n```\n\nMỗi revision một Secret `sh.helm.release.v1.<release>.v<revision>` trong namespace của release. Xoá namespace là mất lịch sử release; `helm uninstall` xoá cả các Secret này.\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Helm: Registries](https://helm.sh/docs/topics/registries/)** (10 phút), [Using Helm](https://helm.sh/docs/intro/using_helm/).\n\n"
+  },
+  "12-05-helm-charts": {
+   "id": "12-05-helm-charts",
+   "kind": "lesson",
+   "num": "12-05",
+   "title": "12.5 · Helm Charts",
+   "src": "lessons/12-05-helm-charts.md",
+   "html": "lessons/12-05-helm-charts.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "Đề yêu cầu \"chart phiên bản 6.16.0\". Giá trị này khớp trường nào của Chart.yaml?",
+      "options": [
+       "appVersion",
+       "version",
+       "apiVersion",
+       "kubeVersion"
+      ],
+      "answer": 1,
+      "why": "--version chọn phiên bản chart, tức trường version; appVersion là phiên bản ứng dụng."
+     },
+     {
+      "q": "Giá trị mặc định mà template dùng khi bạn không đặt gì nằm ở đâu?",
+      "options": [
+       "Chart.yaml",
+       "values.yaml của chart",
+       "templates/NOTES.txt",
+       "_helpers.tpl"
+      ],
+      "answer": 1,
+      "why": "values.yaml chứa giá trị mặc định; -f và --set ghi đè lên nó."
+     }
+    ]
+   },
+   "md": "# Bên trong một chart\n\nChart là một thư mục: `Chart.yaml` (tên, phiên bản chart, phiên bản ứng dụng), `values.yaml` (giá trị mặc định), và `templates/` (manifest có chỗ trống). Helm điền values vào template rồi gửi kết quả cho API server.\n\n**Từ đã biết:** thành phần Helm ([12.4](12-04-helm-components.md)). **Từ mới:** `Chart.yaml`, `version` và `appVersion`, `values.yaml`, `templates/`, `{{ .Values.x }}`, `helm create`. **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** phân biệt `version` với `appVersion`, và tìm được value điều khiển số bản sao.\n\n**Đã chạy thử** `helm create` với Helm v4.3.2: danh sách file dưới đây là bản thật.\n\n## 1. Khung chart\n\n```\n$ helm create demo-chart; find demo-chart -type f | sort\ndemo-chart/.helmignore\ndemo-chart/Chart.yaml\ndemo-chart/templates/NOTES.txt\ndemo-chart/templates/_helpers.tpl\ndemo-chart/templates/deployment.yaml\ndemo-chart/templates/hpa.yaml\ndemo-chart/templates/httproute.yaml\ndemo-chart/templates/ingress.yaml\ndemo-chart/templates/service.yaml\ndemo-chart/templates/serviceaccount.yaml\ndemo-chart/templates/tests/test-connection.yaml\ndemo-chart/values.yaml\n$ grep -E '^(apiVersion|name|type|version|appVersion)' demo-chart/Chart.yaml\napiVersion: v2\nname: demo-chart\ntype: application\nversion: 0.1.0\nappVersion: \"1.16.0\"\n```\n\n- `version`: phiên bản của chart, là cái `--version` chọn. `appVersion`: phiên bản ứng dụng bên trong, chỉ để ghi chú ([Charts](https://helm.sh/docs/topics/charts/)).\n- `charts/`: chart phụ thuộc. `templates/tests/`: Pod cho `helm test`.\n\n## 2. Template và values\n\n```\n# templates/deployment.yaml (trích)\nspec:\n  replicas: {{ .Values.replicaCount }}\n# values.yaml\nreplicaCount: 1\n```\n\nTìm tên value không cần mở chart: `helm show values <chart> | grep -i replica`. Xem YAML thật sẽ được tạo: `helm template <tên> <chart>` ([Chart Template Guide](https://helm.sh/docs/chart_template_guide/)).\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Helm: Charts](https://helm.sh/docs/topics/charts/)** (20 phút).\n\n"
+  },
+  "12-06-working-with-helm-basics": {
+   "id": "12-06-working-with-helm-basics",
+   "kind": "lab",
+   "num": "12-06",
+   "title": "12.6 · Working With Helm: Basics",
+   "src": "lessons/12-06-working-with-helm-basics.md",
+   "html": "lessons/12-06-working-with-helm-basics.html",
+   "quizzes": {},
+   "md": "# Lab: repo, install, template, chart OCI\n\nThêm một repository, tìm phiên bản chart, cài một release với giá trị riêng, render chart ra file mà không cài, rồi cài một thành phần cluster thật (cert-manager) từ OCI registry, kèm CRD.\n\n**Từ đã biết:** thành phần Helm, chart ([12.4](12-04-helm-components.md), [12.5](12-05-helm-charts.md)). **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (chỉ dùng kubectl và helm; cần mạng để tải chart và image).\n\n**Đã chạy thử** trên cluster kind v1.37 với Helm v4.3.2: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5. Khi chạy thử, chart podinfo mới nhất là 6.17.0 và cert-manager là v1.21.3.\n\n## Chuẩn bị\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/12-06.sh chuan-bi\n```\n\nCâu 2: ghi vào `~/cka/lab/12-06.txt` dạng `2=...`.\n\n## Đề\n\n1. Thêm repository tên `podinfo-lab`, URL `https://stefanprodan.github.io/podinfo`.\n2. Phiên bản mới nhất của chart `podinfo` trong repo đó là gì?\n3. Cài release `web` từ chart `podinfo-lab/podinfo` phiên bản `6.16.0` vào namespace `lab-helm`, 2 bản sao.\n4. Không cài: render chart đó với `ui.message` là `xin chao` và lưu YAML vào `~/cka/lab/12-06-web.yaml`.\n5. Cài cert-manager từ `oci://quay.io/jetstack/charts/cert-manager` vào namespace `cert-manager`, có cài CRD.\n\n## Chấm và dọn\n\n```\nbash scripts/lab/12-06.sh kiem-tra\nbash scripts/lab/12-06.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nhelm repo add podinfo-lab https://stefanprodan.github.io/podinfo      # 1\nhelm repo update\nhelm search repo podinfo-lab/podinfo                                   # 2: cột CHART VERSION\nhelm search repo podinfo-lab/podinfo --versions | head                 #    mọi phiên bản\nhelm install web podinfo-lab/podinfo --version 6.16.0 -n lab-helm --set replicaCount=2    # 3\nhelm list -n lab-helm                                                  # cột CHART: podinfo-6.16.0\nhelm template web podinfo-lab/podinfo --set ui.message=\"xin chao\" > ~/cka/lab/12-06-web.yaml   # 4\nhelm show values oci://quay.io/jetstack/charts/cert-manager | grep -A3 '^crds:'   # enabled: false\nhelm install cert-manager oci://quay.io/jetstack/charts/cert-manager \\\n  -n cert-manager --create-namespace --set crds.enabled=true          # 5\nkubectl get crd | grep cert-manager\n```\n\nCâu 5: chart cert-manager mặc định `crds.enabled: false` (thấy khi chạy thử), nên thiếu `--set crds.enabled=true` thì không có CRD. Câu 3: namespace `lab-helm` đã có sẵn; namespace chưa có thì thêm `--create-namespace`.\n\n</details>\n\n## Mẹo phòng thi\n\nĐề cho tên release, namespace, phiên bản chart: cả ba phải khớp chính xác. Kiểm lại bằng `helm list -n <ns>`, cột CHART.\n\n"
+  },
+  "12-07-customizing-chart-parameters": {
+   "id": "12-07-customizing-chart-parameters",
+   "kind": "lesson",
+   "num": "12-07",
+   "title": "12.7 · Customizing Chart Parameters",
+   "src": "lessons/12-07-customizing-chart-parameters.md",
+   "html": "lessons/12-07-customizing-chart-parameters.html",
+   "quizzes": {
+    "quiz": [
+     {
+      "q": "values.yaml của chart có replicaCount: 1, my.yaml có 2, lệnh có --set replicaCount=3. Kết quả?",
+      "options": [
+       "1",
+       "2",
+       "3",
+       "Lỗi trùng khoá"
+      ],
+      "answer": 2,
+      "why": "--set mạnh nhất, rồi tới file -f, cuối cùng là values.yaml của chart."
+     },
+     {
+      "q": "Muốn xem chỉ những giá trị bạn đã đặt cho release web?",
+      "options": [
+       "helm show values web",
+       "helm get values web",
+       "helm get manifest web",
+       "helm status web"
+      ],
+      "answer": 1,
+      "why": "get values in USER-SUPPLIED VALUES; thêm -a để in cả giá trị mặc định. show values đọc chart, không đọc release."
+     }
+    ]
+   },
+   "md": "# Đặt giá trị cho chart\n\nCó ba nguồn giá trị, từ yếu tới mạnh: `values.yaml` của chart, file `-f`, rồi `--set`. Cái mạnh hơn ghi đè cái yếu hơn. Cần sửa template thì kéo chart về máy bằng `helm pull --untar`.\n\n**Từ đã biết:** values và template ([12.5](12-05-helm-charts.md)), lab cơ bản ([12.6](12-06-working-with-helm-basics.md)). **Từ mới:** `-f/--values`, `--set`, `helm show values`, `helm get values`, `helm pull`. **Domain:** Cluster Architecture. Thời gian: khoảng 8 phút.\n\n**Sau bài này bạn có:** biết giá trị nào thắng khi cùng một khoá được đặt ở ba nơi.\n\n## 1. Thứ tự ưu tiên\n\n\"values.yaml is the default, which can be overridden by a parent chart's values.yaml, which can in turn be overridden by a user-supplied values file, which can in turn be overridden by --set parameters\" ([Values Files](https://helm.sh/docs/chart_template_guide/values_files/)). Nhiều `-f` hoặc nhiều `--set`: cái bên phải thắng.\n\n```\nhelm show values podinfo-lab/podinfo | grep -n -A2 '^ui:'     # tìm tên khoá\ncat > my.yaml <<'EOF'\nreplicaCount: 2\nui:\n  message: tu file\nEOF\nhelm install web podinfo-lab/podinfo -f my.yaml --set ui.message=\"tu set\"   # message = \"tu set\"\nhelm get values web          # chỉ giá trị bạn đặt\nhelm get values web -a       # mọi giá trị, kể cả mặc định\n```\n\n## 2. --set cho khoá lồng và danh sách\n\n```\n--set ui.message=\"xin chao\"               # khoá lồng: dấu chấm\n--set ingress.hosts[0].host=web.lab       # phần tử danh sách\n--set-string image.tag=1.27               # ép thành chuỗi\n```\n\n## 3. Sửa chính chart\n\n```\nhelm pull podinfo-lab/podinfo --version 6.16.0 --untar   # tạo thư mục ./podinfo\n# sửa podinfo/values.yaml hoặc podinfo/templates/...\nhelm install web ./podinfo\n```\n\n## Kiểm tra bằng cách nhớ lại\n\n<div class=\"portal-quiz\" data-quiz=\"quiz\"></div>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[Helm: Values Files](https://helm.sh/docs/chart_template_guide/values_files/)** (5 phút), [Using Helm](https://helm.sh/docs/intro/using_helm/).\n\n"
+  },
+  "12-08-lifecycle-management-with-helm": {
+   "id": "12-08-lifecycle-management-with-helm",
+   "kind": "lab",
+   "num": "12-08",
+   "title": "12.8 · Lifecycle Management With Helm",
+   "src": "lessons/12-08-lifecycle-management-with-helm.md",
+   "html": "lessons/12-08-lifecycle-management-with-helm.html",
+   "quizzes": {},
+   "md": "# Vòng đời release: upgrade, history, rollback\n\nMỗi `upgrade` và `rollback` tạo một revision mới; `history` liệt kê chúng; `rollback` quay về một revision cũ bằng cách tạo revision mới. Bẫy lớn nhất: upgrade mà không nói gì về values thì values cũ bị bỏ.\n\n**Từ đã biết:** đặt giá trị ([12.7](12-07-customizing-chart-parameters.md)), release Secret ([12.4](12-04-helm-components.md)). **Từ mới:** `helm upgrade`, `--reuse-values`, `--reset-then-reuse-values`, `helm history`, `helm rollback`. **Domain:** Cluster Architecture. Thời gian: khoảng 15 phút.\n\n**Sau bài này bạn có:** 5/5 câu đúng khi chạy `kiem-tra`.\n\n**Chạy trên:** kind hoặc Docker Desktop (cần mạng để tải chart).\n\n**Đã chạy thử** trên cluster kind v1.37 với Helm v4.3.2: chuẩn bị rồi chấm cho 0/5, làm theo đáp án cho 5/5. Đầu ra trong phần 1 là bản thật.\n\n## 1. Ba cách xử lý values khi upgrade\n\nRelease `web` cài với `--set replicaCount=2`. Upgrade chỉ đặt `ui.message`:\n\n```\n$ helm upgrade web podinfo-lab/podinfo --version 6.16.0 -n demo2 --set ui.message=\"xin chao\"\n$ kubectl -n demo2 get deploy web-podinfo -o jsonpath='{.spec.replicas}'\n1\n$ helm get values web -n demo2\nUSER-SUPPLIED VALUES:\nui:\n  message: xin chao\n```\n\n| Cờ | Values của lần trước | Mặc định của chart mới |\n|---|---|---|\n| (không cờ) | Bỏ | Dùng |\n| `--reuse-values` | Giữ | Không dùng: chart mới thêm khoá thì có thể lỗi |\n| `--reset-then-reuse-values` | Giữ | Dùng, rồi ghép values cũ lên trên |\n\nKhi chạy thử, nâng podinfo 6.15.0 lên 6.17.0 bằng `--reuse-values` lỗi: `executing \"podinfo/templates/tests/spiffe.yaml\" at <.Values.spiffe.enabled>: nil pointer evaluating interface {}.enabled`. Chart 6.17.0 có khoá `spiffe` mới, mà values cũ không có. Đổi chart version thì dùng `--reset-then-reuse-values` (mô tả của cờ trong `helm upgrade --help`, [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/)).\n\n## 2. Lab\n\n```\ncd /mnt/d/Workspace/study/k8s-argo\nbash scripts/lab/12-08.sh chuan-bi     # release app: podinfo 6.15.0, replicaCount=2, namespace lab-life\n```\n\nCâu 4–5: ghi vào `~/cka/lab/12-08.txt`.\n\n1. Đặt `ui.message` của `app` thành `phien ban 2`, vẫn chart 6.15.0, vẫn 2 bản sao.\n2. Nâng `app` lên chart 6.17.0, giữ cả hai giá trị trên.\n3. Quay `app` về revision 1.\n4. Lúc này `app` có bao nhiêu revision trong history?\n5. Secret lưu revision 2 của `app` tên gì?\n\n```\nbash scripts/lab/12-08.sh kiem-tra\nbash scripts/lab/12-08.sh don-dep\n```\n\n<details>\n\n<summary>**Đáp án** (mở sau khi đã tự làm)</summary>\n\n```\nhelm -n lab-life upgrade app podinfo-lab/podinfo --version 6.15.0 --reuse-values --set ui.message=\"phien ban 2\"   # 1\nhelm -n lab-life upgrade app podinfo-lab/podinfo --version 6.17.0 --reset-then-reuse-values                       # 2\nhelm -n lab-life rollback app 1                                                                                   # 3\nhelm -n lab-life history app          # 4: đếm số dòng revision; làm đúng một lần mỗi câu thì là 4\nkubectl -n lab-life get secret -l owner=helm,name=app    # 5: sh.helm.release.v1.app.v2\n```\n\nCâu 3: rollback không xoá revision; nó tạo revision mới với DESCRIPTION `Rollback to 1`, giống `kubectl rollout undo`.\n\n</details>\n\n## Đọc kỹ hơn (nguồn chính)\n\n> **[helm upgrade](https://helm.sh/docs/helm/helm_upgrade/)** (10 phút), [helm rollback](https://helm.sh/docs/helm/helm_rollback/).\n\n"
   },
   "0039-kustomize": {
    "id": "0039-kustomize",
@@ -5670,10 +5790,22 @@ window.COURSE = {
   "lessons/11-03-demo-deployment-with-kubeadm.html": "11-03-demo-deployment-with-kubeadm",
   "lessons/11-04-lab-deploy-cluster-kubeadm.md": "11-04-lab-deploy-cluster-kubeadm",
   "lessons/11-04-lab-deploy-cluster-kubeadm.html": "11-04-lab-deploy-cluster-kubeadm",
-  "lessons/0038-helm.md": "0038-helm",
-  "lessons/0038-helm.html": "0038-helm",
-  "lessons/0038b-helm-thuc-hanh.md": "0038b-helm-thuc-hanh",
-  "lessons/0038b-helm-thuc-hanh.html": "0038b-helm-thuc-hanh",
+  "lessons/12-01-helm-introduction.md": "12-01-helm-introduction",
+  "lessons/12-01-helm-introduction.html": "12-01-helm-introduction",
+  "lessons/12-02-installation-and-configuration.md": "12-02-installation-and-configuration",
+  "lessons/12-02-installation-and-configuration.html": "12-02-installation-and-configuration",
+  "lessons/12-03-helm-3-vs-helm-4.md": "12-03-helm-3-vs-helm-4",
+  "lessons/12-03-helm-3-vs-helm-4.html": "12-03-helm-3-vs-helm-4",
+  "lessons/12-04-helm-components.md": "12-04-helm-components",
+  "lessons/12-04-helm-components.html": "12-04-helm-components",
+  "lessons/12-05-helm-charts.md": "12-05-helm-charts",
+  "lessons/12-05-helm-charts.html": "12-05-helm-charts",
+  "lessons/12-06-working-with-helm-basics.md": "12-06-working-with-helm-basics",
+  "lessons/12-06-working-with-helm-basics.html": "12-06-working-with-helm-basics",
+  "lessons/12-07-customizing-chart-parameters.md": "12-07-customizing-chart-parameters",
+  "lessons/12-07-customizing-chart-parameters.html": "12-07-customizing-chart-parameters",
+  "lessons/12-08-lifecycle-management-with-helm.md": "12-08-lifecycle-management-with-helm",
+  "lessons/12-08-lifecycle-management-with-helm.html": "12-08-lifecycle-management-with-helm",
   "lessons/0039-kustomize.md": "0039-kustomize",
   "lessons/0039-kustomize.html": "0039-kustomize",
   "lessons/0039b-kustomize-thuc-hanh.md": "0039b-kustomize-thuc-hanh",
